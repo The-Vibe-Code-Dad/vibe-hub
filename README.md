@@ -23,7 +23,7 @@ Build.ps1 writes to `Release\<version>`. The direct commands write to `Release\l
 - In Hub, A opens a selection, B goes back, X toggles a favorite, Y shows details, LB and RB switch tabs and Menu opens quick controls. Use A or LT and RT to change a focused dropdown.
 - On the desktop, the left stick moves the pointer, A clicks, B right-clicks, the right stick scrolls and X opens QWERTY. Automatic typing follows a controller click in a text field. Hold View and Menu to pause or resume. Press both sticks to return to Hub.
 
-The default Purple Lounge wallpaper shows two gamepads on the coffee table in front of the TV. The Home menu keeps them visible above the first row. Choose a custom background under **Settings → Appearance → Home wallpaper**. Reset restores Purple Lounge for the active player.
+The default Purple Lounge wallpaper looks over the couch toward a coffee table with two controllers and an entertainment center with three consoles. The Home menu keeps the TV and controllers visible above the first row. Choose a custom background under **Settings → Appearance → Home wallpaper**. Reset restores Purple Lounge for the active player.
 
 ## Resume game
 

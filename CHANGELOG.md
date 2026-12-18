@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.3
+
+- Reframed Purple Lounge from behind one end of the sofa. The new artwork shows two hand-sized controllers on a coffee table and three consoles in the entertainment center.
+- Adjusted the home screen framing to keep the TV, consoles and controllers visible with four Resume game cards.
+
 ## 2.1.2
 
 - Moved both controllers onto a walnut coffee table in the Purple Lounge wallpaper.

@@ -195,18 +195,18 @@ header .brand span{margin-left:-.28rem}.blades .pick:not(.current){text-shadow:0
 @media(min-width:1160px){.console-grid:has(.platform:nth-child(6)){grid-template-columns:repeat(6,minmax(0,1fr))}.console-grid:has(.platform:nth-child(6)) .face{height:min(17.6vh,10vw)}}
 
 
-/* The front edge of the coffee table is 27.2% of the panorama width from the top. */
+/* Keep the gamepads above the first row and the TV clear of the header controls. */
 .at-home.lounge{
- --scene-width:clamp(130vh,100vw,157vh);
+ --scene-width:min(clamp(123vh,100vw,145vh),calc(var(--table-y)*4.5));
  --table-y:max(27vh,var(--table-edge,36vh));
  isolation:isolate;
  background:radial-gradient(ellipse at 40% 0%,#52225a 0%,#2e102f 37%,#190923 62%,#0f0918 88%);
 }
 .at-home.lounge:before,.at-home.lounge:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
 .at-home.lounge:before{
- width:var(--scene-width);left:50%;right:auto;transform:translateX(-50%);
- background:var(--wallpaper) center min(0px,calc(var(--table-y) - var(--scene-width)*.272 - .7rem)) / 100% auto no-repeat;
- mask-image:linear-gradient(to right,transparent,black 12%,black 88%,transparent),linear-gradient(black 0%,black calc(var(--table-y) - 1.1rem),transparent min(calc(var(--table-y) + var(--scene-width)*.057 - .7rem),calc(var(--scene-width)/3)));
+ width:var(--scene-width);left:50%;right:auto;transform:translateX(-53%);
+ background:var(--wallpaper) center min(0px,calc(var(--table-y) - var(--scene-width)*.255 - .16rem)) / 100% auto no-repeat;
+ mask-image:linear-gradient(to right,transparent,black 12%,black 88%,transparent),linear-gradient(black 0%,black calc(var(--table-y) - 1.1rem),transparent min(calc(var(--table-y) + var(--scene-width)*.076 - .16rem),calc(var(--scene-width)/3)));
  mask-composite:intersect;
 }
 .at-home.lounge:after{background:linear-gradient(180deg,#0c0519d9 0%,#0f061f7a 7%,transparent 14%,transparent 25%,#18071e2e 37%,#18071d68 54%,#0c08170a 94%)}
