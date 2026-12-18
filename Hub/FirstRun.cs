@@ -5,7 +5,7 @@ partial class Hub {
   working=true;setupScan=stop;
   try{
    var fresh=new Library{cancellation=stop.Token};
-   await Task.Run(()=>{if(games){fresh.Scan(s);fresh.Recommend(s);}else fresh.FindPrograms(s);});
+   await Task.Run(()=>{if(games){fresh.Scan(s);fresh.Catalogue(s);fresh.Recommend(s);}else fresh.FindPrograms(s);});
    stop.Token.ThrowIfCancellationRequested();
    fresh.cancellation=default;
    return fresh;
@@ -30,7 +30,11 @@ partial class Hub {
   }
   return Library.Initial();
  }
- object CurrentLibrary()=>new{games=lib.games.Values,cfg,lib.esPath,lib.warnings,lib.review,lib.suggestions,lib.counts,systems=Library.Platforms};
+ object CurrentLibrary(){
+  Env.Save("catalog.json",lib.games);
+  var checks=cfg.players.Concat(cfg.overrides).ToDictionary(x=>x.Key,x=>Library.Available(x.Value));
+  return new{games=lib.games.Values,cfg,checks,lib.esPath,lib.warnings,lib.review,lib.suggestions,lib.counts,systems=Library.Platforms};
+ }
  bool ExportFolders(){
   if(cfg.sources.Count==0)throw new IOException("Link a game folder before exporting a map.");
   using var save=new SaveFileDialog{Filter="VibeHub folder map|*.vibefolders",FileName="My game folders.vibefolders"};

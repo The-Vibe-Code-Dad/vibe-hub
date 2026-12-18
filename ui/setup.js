@@ -64,6 +64,10 @@ const setupFlow=(()=>{
     const p=c.players[m.system],list=(m.choices||[]).filter(o=>o.key!=='custom'||p),found=list.find(o=>selected(o,p));
     const suggestion=found||list.find(o=>o.installed)||list[0];
     let note=!m.rom?'Uses the existing launcher':found?'Selected · '+found.title:p?'Check program · '+p.exe:suggestion?(suggestion.installed?'Detected · ':'Suggested · ')+suggestion.title:'Choose a compatible launcher';
+    if(!m.online)note='Offline · Reconnect or relink';
+    else if(['PlayStation 4','PlayStation 5','Xbox Series X|S'].includes(m.system))note='Catalog only · Test compatibility in Details';
+    else if(m.rom&&!found)note='Needs setup · '+note;
+    else if(m.rom)note='Ready to test · '+found.title;
     return sub(m.system+' · '+m.count,note,m.rom?button('pick',p?'Change':'Options','chevron-right','',m.system):'',found?'circle-check':'gamepad-2')
    }).join('')}
    <small>Only selected programs will be used. Some games need firmware or extra setup. Nothing is downloaded.</small>`

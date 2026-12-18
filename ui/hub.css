@@ -248,5 +248,23 @@ header .brand span{margin-left:-.28rem}.blades .pick:not(.current){text-shadow:0
 .su-busy{background:#120d1cf5;inset:0;display:grid;place-items:center;align-content:center;gap:1.2rem;position:absolute;font-weight:600}
 @media(max-height:760px){.su-banner{padding:.6rem 1.5rem;min-height:4.5rem;gap:.2rem}.su-body{gap:.68rem;padding:.8rem 1.5rem}.su-progress,.su-nav{padding:.75rem 1.5rem}.su-progress{padding-bottom:0}.su-banner .brand svg{height:28px}}
 @media(max-width:880px){.su-help{display:none}}
+.extras {gap:.85rem;overflow-wrap:anywhere}
+.extras .inset,.inset.extras{border-radius:1.35rem;background:color-mix(in srgb,var(--ac) 10%,#1c1924);padding:1.25rem}
+.extras label{display:grid;gap:.4rem}
+.extras button,.inset.extras button{min-height:48px}
+.extras progress{accent-color:var(--ac);width:100%;margin:.6rem 0}
+.extras pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.extras :focus-visible,.padmode .extras :focus{outline:3px solid var(--ac);outline-offset:3px}
+.extras input{min-width:0;max-width:100%;width:100%}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+.update-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+.updates .inset{background:#ffffff0a;padding:1rem 1.2rem}
+.updates .lead{background:linear-gradient(95deg,#21152f 3%,#21152fed 44%,#21152f36),url("lounge-room.png") center 54%/cover}
+.updates .lead b{font-size:.76rem;color:#e8bcff;letter-spacing:.12em}
+.updates .lead h2{margin:.3rem 0}
+.updates .lead p{color:#f4ecff;max-width:69%}
+.updates p{font-size:.95rem;line-height:1.38;margin-top:.4rem;color:#d2d7e2}
+.updates .row svg{color:var(--ac)}
+@media(max-width:660px){.update-grid{grid-template-columns:1fr}.updates .lead p{max-width:90%}}
 
 

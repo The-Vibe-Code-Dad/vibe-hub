@@ -138,6 +138,7 @@ class PadWindow : Shell {
   var value=Math.Clamp((Math.Abs((double)v)/32768-dead)/(1-dead),0,1);
   return Math.Sign(v)*Math.Pow(value,1.65);
  }
+ bool rearm=true;
  void Step(){
   var now=Environment.TickCount64;var dt=Math.Clamp(now-lastTime,1,50)/1000d;lastTime=now;
   var fg=Native.GetForegroundWindow();
@@ -151,7 +152,8 @@ class PadWindow : Shell {
    report=now+280;Send(new{status=true,connected,paused,game,battery=pad.Battery,slot=pad.index+1,buttons=p.Keys,x=p.lx/32768d,y=p.ly/32768d,rx=p.rx/32768d,ry=p.ry/32768d});
   }
   var keys=p.Keys; int rising=keys&~previous; previous=keys;
-  if(!connected){menuKey=viewKey=false;navHeld=0;Release();pad.Edges(0);return;}
+  if(!connected){rearm=true;++clickId;menuKey=viewKey=false;navHeld=0;Release();pad.Edges(0);return;}
+  if(rearm){rearm=keys!=0;Release();return;}
   if((keys&48)==48){
    if(chord==0)chord=now;
    if(now-chord>520&&now>toggleAt){Pause();toggleAt=now+1500;chord=long.MaxValue/2;}
@@ -161,7 +163,7 @@ class PadWindow : Shell {
    if((block&192)==0){Release();board.Hide();Env.Companion("Hub");}block=192;return;
   }
   if((block&keys)!=0)return;block=0;
-  if(board.Visible){menuKey=viewKey=false;Release();swallow&=p.Nav;board.Input(lastEdges(p.Nav&~swallow));return;}
+  if(board.Visible){menuKey=viewKey=false;Release();swallow&=p.Nav;board.Input(lastEdges(p.Nav&~swallow));if(!board.Visible)rearm=true;return;}
   navHeld=0;
   if(paused||game||hub){menuKey=viewKey=false;Release();pad.Edges(keys);return;}
   if((rising&16384)!=0){Release();ShowBoard();return;}

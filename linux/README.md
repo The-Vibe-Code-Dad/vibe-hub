@@ -1,4 +1,4 @@
-# VibeHub and Vibe Pad for Linux · 2.3.0
+# VibeHub and Vibe Pad for Linux · 2.4.0
 
 The Debian package targets Debian 12 and Ubuntu 24.04 desktop installations. It provides **VibeHub** and **Vibe Pad** in the applications menu. Both windows share one local session. New libraries begin empty.
 
@@ -7,7 +7,7 @@ The Debian package targets Debian 12 and Ubuntu 24.04 desktop installations. It 
 Open a terminal in the directory containing the downloaded package.
 
 ```sh
-sudo apt install ./VibeHub-2.3.0-Linux-all.deb
+sudo apt install ./VibeHub-2.4.0-Linux-all.deb
 vibehub
 ```
 
@@ -19,8 +19,8 @@ Use the system Python 3.10 or later with PyGObject, GTK 3, WebKitGTK 4.1, the AT
 
 ```sh
 sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0 python3-xlib libsdl2-2.0-0 xdg-utils at-spi2-core
-tar -xzf VibeHub-2.3.0-Linux.tar.gz
-cd VibeHub-2.3.0-Linux
+tar -xzf VibeHub-2.4.0-Linux.tar.gz
+cd VibeHub-2.4.0-Linux
 ./vibehub
 ```
 
@@ -42,10 +42,14 @@ Use `./vibepad` for desktop controls. To install the archive for just your accou
 - Press both sticks to bring Hub back while leaving a launched game running. Pause the game first. This does not freeze the process. X11 can reactivate a directly launched game window. On Wayland you may need the desktop switcher. Launchers that detach, including Steam, may require reopening the game through the launcher and can report approximate play time.
 - The four most recent games use available save images or game art. On X11, VibeHub can capture a matching foreground game window from a directly launched process. A new capture replaces the previous image. Wayland uses local images. Linked saves and compatible RetroArch states can be used independently of captures.
 
+## Save & switch and add-ons
+
+The [2.4.0 guide](../docs/guide-2.4.0.md) covers private saves, supported handoffs, local thumbnails and achievements. Use **Menu → Add-ons & recovery** to select Linux Ludusavi or install it on your PATH. The Debian and portable packages do not bundle an emulator or Ludusavi. For unsupported sessions use the game’s own menu to save and quit. A Wayland compositor can prevent foreground activation and the hotkey retry.
+
 ## Data and removal
 
 Profiles, artwork, sources and generated previews live under `$XDG_DATA_HOME/vibe-pc`, normally `~/.local/share/vibe-pc`. Keep backups of saves and states separately. To quit the background session run `vibehub --quit` or use the portable launcher with the same flag. Turn off both sign-in switches before removing the application. Remove the Debian package with `sudo apt remove vibe-pc`. The package does not remove personal data.
 
 ## Development
 
-From the source root run `python3 linux/test_linux.py` for isolated library tests. Run `python3 linux/build.py` to create both Linux packages under Release. The native host serves the shared interface in WebKitGTK using a private URI scheme. No HTTP server is required. Linux emulator names are in `linux/programs.json`, with core and format rules in `ui/emulators.json`.
+From the source root run `python3 linux/test_linux.py` for isolated library tests and `python3 linux/test_release.py` for release regression tests. Run `python3 linux/build.py` to create both Linux packages under Release. The native host serves the shared interface in WebKitGTK using a private URI scheme. No HTTP server is required. Linux emulator names are in `linux/programs.json`, with core and format rules in `ui/emulators.json`.

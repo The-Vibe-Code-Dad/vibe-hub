@@ -130,7 +130,7 @@ partial class Library {
   if(platform==null){
    bool romDir=Regex.IsMatch(path,@"[\\/](?:[^\\/]*\broms?|isos?|retro games|emulation)[\\/]",RegexOptions.IgnoreCase);
    switch(ext){
-    case "zip":platform=ArchiveSystem(path);if(platform==null){if(romDir)review[id]=path;return false;}break;
+    case "zip":platform=ArchiveSystem(path);if(platform==null||platform=="Other"){review[id]=path;return false;}break;
     case "7z":case "7zip":case "rar":if(romDir)review[id]=path;return false;
     case "iso":case "bin":case "img":case "ciso":
      if(ext=="bin"&&new FileInfo(path).Length<1048576&&!romDir)return false;
@@ -143,7 +143,7 @@ partial class Library {
      if(!romDir)return false;
      if(ext=="md"&&new FileInfo(path).Length<32768)return false;
      review[id]=path;return false;
-    default:platform=formats[ext];break;
+    default:if(!formats.TryGetValue(ext,out platform))return false;break;
    }
   }
   Rom(path,platform);return true;

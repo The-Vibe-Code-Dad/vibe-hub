@@ -20,13 +20,17 @@ partial class Hub:Shell {
   public long begin=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),played,updated=Environment.TickCount64,sent;
   public EventWaitHandle? active;
   public long last;
-  public bool capture=true,focused;
+  public bool capture=true,focused,busy;
+  public string? slot,backup;
+  public string? tool;
   public nint capturedWindow;
   public GamePreview? preview;
-  public object Info()=>new{owner,key,id=game.id,game.name,begin,last,seconds=played/1000};
+  public object Info()=>new{owner,key,id=game.id,game.name,begin,last,seconds=played/1000,managed=slot!=null,detached=proc==null};
  }
  readonly List<GameSession> sessions=[];
  public Hub():base("Hub"){
+  var localTool=Path.Combine(Env.Root,"Tools","Ludusavi","ludusavi.exe");
+  if(cfg.ludusavi==""&&File.Exists(localTool))cfg.ludusavi=localTool;
   var area=Screen.PrimaryScreen!.WorkingArea;
   ClientSize=new(Math.Min(area.Width-60,1550),Math.Min(area.Height-75,925));MinimumSize=new(790,545);
   if(launchFull){
@@ -87,6 +91,7 @@ partial class Hub:Shell {
   var fg=Native.GetForegroundWindow();var pid=Native.Pid(fg);
   foreach(var s in sessions.ToArray()){
    var now=Environment.TickCount64;
+   if(s.busy)continue;
    bool end=false,focus=false;
    try{
     if(s.game.kind=="steam"){
@@ -117,8 +122,9 @@ partial class Hub:Shell {
     s.sent=now;Send(new{session=s.Info(),end});
    }
    if(end){
+    if(s.proc!=null&&s.proc.HasExited&&s.proc.ExitCode==0)AfterExit(s);
     sessions.Remove(s);KeepRunning();s.active?.Dispose();s.proc?.Dispose();
-    if(s.game.kind!="app"&&(fg==0||WindowState==FormWindowState.Minimized)&&sessions.Count==0)Open();
+    if(s.proc!=null&&s.game.kind!="app"&&(fg==0||WindowState==FormWindowState.Minimized)&&sessions.Count==0)Open();
    }
   }
  }
@@ -150,7 +156,7 @@ partial class Hub:Shell {
   working=true;
   try{
    var fresh=new Library();var options=JsonSerializer.Deserialize<Setup>(JsonSerializer.Serialize(cfg))!;
-   await Task.Run(()=>{fresh.Scan(options);fresh.Recommend(options);});lib=fresh;
+   await Task.Run(()=>{fresh.Scan(options);fresh.Catalogue(options);fresh.Recommend(options);});lib=fresh;
    Reconnect();
    return CurrentLibrary();
   }finally{working=false;}
@@ -188,7 +194,7 @@ partial class Hub:Shell {
   if(file==null||file.Length>60000000)throw new Exception("No Vibe profiles found.");
   using var data=file.Open();var obj=JsonNode.Parse(data);
   if(obj?["players"] is not JsonArray list||list.Count==0||list.Any(a=>a.S("name").Length==0||a.S("id").Length==0))throw new Exception("Invalid profile backup.");
-  if(MessageBox.Show(this,"Replace the player profiles on this PC? Your previous profiles will be kept in the data folder.","Restore players",MessageBoxButtons.YesNo)!=DialogResult.Yes)return null;
+  if(MessageBox.Show(this,"Replace all players with "+string.Join(", ",list.Select(x=>x.S("name")))+"? Undo will be available in Settings.","Restore players",MessageBoxButtons.YesNo)!=DialogResult.Yes)return null;
   foreach(var item in zip.Entries){
    if(!Regex.IsMatch(item.FullName,@"^Art/[0-9a-f]{32}\.[a-z0-9]{2,4}$")||item.Length>134217728||(!Audio(item.Name)&&!Library.ImageFile(item.Name)))continue;
    string dest=Path.Combine(assets,item.Name);if(!File.Exists(dest))item.ExtractToFile(dest);
@@ -199,7 +205,24 @@ partial class Hub:Shell {
  }
  protected override async Task<object?> Request(string op,JsonNode d){
   string id=d.S("game"),sys=d.S("system");
+  if(op is "setup" or "backup" or "restore" or "add" or "addFolder" or "player" or "addLauncher" or "linkSave" or "extras" or "art" or "music" or "shots" or "exportFolders"){
+   if(!Env.Active("PadAlive"))Env.Companion("Pad",true);
+  }
   switch(op){
+   case "extras":return await Extras(d);
+   case "handoff":return await Handoff(d);
+   case "recoverState":{
+    if(!Current(d)||sessions.Any(x=>x.game.id==id))throw new IOException("Switch to the correct profile and exit the game before restoring.");
+    var game=lib.games[id];
+    var slot=Path.Combine(store.Slot(d.S("owner"),game),Path.GetFileNameWithoutExtension(game.path)+".state.auto");
+    string backup=slot+(d.B("previous")?".previous":".handoff");
+    if(!StateCheck.Valid(backup))throw new IOException("No valid recovery file found for this game and player.");
+    var tmp=slot+".restore";
+    File.Copy(backup,tmp,true);
+    if(!StateCheck.Valid(tmp))throw new IOException("Recovery file changed.");
+    if(File.Exists(slot))File.Replace(tmp,slot,slot+".before-recovery");else File.Move(tmp,slot);
+    return true;
+   }
    case "setup":return await SetupCommand(d);
    case "exportFolders":return ExportFolders();
    case "previewSetting":{
@@ -239,7 +262,7 @@ partial class Hub:Shell {
    case "dismiss":Env.Signal("HideBoard");break;
    case "link":{
     string url=d.S("key") switch{
-     "cores"=>"https://docs.libretro.com/guides/download-cores/","wifi"=>"ms-settings:network-wifi","bt"=>"ms-settings:bluetooth","display"=>"ms-settings:display","audio"=>"ms-settings:sound","quiet"=>"ms-settings:notifications","power"=>"ms-settings:powersleep",
+     "ludusavi"=>"https://github.com/mtkennerly/ludusavi/releases/latest","cores"=>"https://docs.libretro.com/guides/download-cores/","wifi"=>"ms-settings:network-wifi","bt"=>"ms-settings:bluetooth","display"=>"ms-settings:display","audio"=>"ms-settings:sound","quiet"=>"ms-settings:notifications","power"=>"ms-settings:powersleep",
      "friends"=>"steam://open/friends","big"=>"steam://open/bigpicture","discord"=>"https://discord.com/channels/@me","retro"=>"https://retroachievements.org/","steam"=>"https://steamcommunity.com/my/games/","data"=>Env.Data,
      "achievements" when Regex.IsMatch(id,@"^\d+$")=>"https://steamcommunity.com/my/stats/"+id+"/?tab=achievements",
      "time"=>"https://howlongtobeat.com/?q="+Uri.EscapeDataString(d.S("title")),
@@ -250,7 +273,7 @@ partial class Hub:Shell {
    case "searchArt":return await Online(d.S("title"));
    case "getArt":return await Download(id);
    case "backup":Backup();break;
-   case "restore":return RestorePlayers();
+   case "restore":if(sessions.Count>0)throw new IOException("Finish running games first.");return RestorePlayers();
    case "art":case "music":case "shots":{
     using var pick=new OpenFileDialog{Filter=op=="music"?"Audio|*.mp3;*.ogg;*.wav;*.m4a":"Pictures|*.png;*.webp;*.jpg;*.jpeg;*.bmp;*.gif",Multiselect=op=="shots"};
     if(pick.ShowDialog(this)!=DialogResult.OK)return null;
@@ -286,9 +309,12 @@ partial class Hub:Shell {
     cfg.players[sys]=new(exe,d.S("args"));break;
    }
    case "play":{
+    if(!Current(d))throw new IOException("Switch to the current player first.");
+    if(sessions.Any(x=>x.busy))throw new IOException("Wait for Save & switch to finish.");
     var g=lib.games[id];
     var active=sessions.FirstOrDefault(s=>s.game.id==id);
     if(active!=null){
+     if(active.busy)throw new IOException("Save in progress.");
      if(active.game.kind!="app"&&active.owner!=d.S("owner"))throw new Exception("This game is open for another player. Switch profiles to resume it.");
      active.proc?.Refresh();
      var w=active.proc?.MainWindowHandle??IntPtr.Zero;
@@ -296,17 +322,22 @@ partial class Hub:Shell {
      if(g.kind!="app")throw new Exception("Waiting for the game window.");
      Library.Launch(g,cfg);return true;
     }
-    string extra=g.kind=="rom"?store.Arguments(d.S("owner"),g,cfg,d.B("resume"),d.B("autoState",true),d.B("capture",true)):"";
+    string extra=g.kind=="rom"&&!d.B("hardcore")?store.Arguments(d.S("owner"),g,cfg,d.B("resume"),d.B("autoState",true),d.B("capture",true),d["approved"]?.GetValue<long>()??0,d.B("privateSaves")):"";
+    string? automatic=d.B("automatic")&&cfg.ludusavi!=""&&g.kind!="app"?BackupName(d,g):null;
     var p=Library.Launch(g,cfg,extra);
     if(g.kind=="steam"){p?.Dispose();p=null;}
     if(p!=null||g.kind=="steam"){
-     var session=new GameSession(d.S("owner"),g,p){capture=d.B("capture",true)};Guard(session);sessions.Add(session);KeepRunning();MonitorGames();
+     var session=new GameSession(d.S("owner"),g,p){capture=d.B("capture",true)};
+     if(extra.Contains("--appendconfig="))session.slot=Path.Combine(store.Slot(session.owner,g),Path.GetFileNameWithoutExtension(g.path)+".state.auto");
+     if(automatic!=null){session.backup=automatic;session.tool=cfg.ludusavi;}
+     Guard(session);sessions.Add(session);KeepRunning();MonitorGames();
     }
     return true;
    }
    case "stop":{
     var session=sessions.FirstOrDefault(s=>s.game.id==id);
-    if(session?.proc?.CloseMainWindow()!=true)throw new Exception("Return to the game and close it there.");return true;
+    if(!Current(d)||session==null||session.busy||session.owner!=d.S("owner")||session.key!=d.S("session"))throw new IOException("Only the current game's owner may request a close.");
+    if(session.proc?.CloseMainWindow()!=true)throw new Exception("Return to the game and close it there.");return true;
    }
   }
   if(op is "add" or "addLauncher" or "addFolder" or "player" or "source" or "unlink" or "usePlayer" or "classify"){Env.Save("sources.json",cfg);return await Scan();}

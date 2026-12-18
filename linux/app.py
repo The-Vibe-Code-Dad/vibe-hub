@@ -25,6 +25,41 @@ from controls import Controller, XDesktop, Portal, Keyboard, WAYLAND, NAMES
 from web import View, configure
 
 
+from statecheck import valid
+
+
+def signature(file):
+    if file.is_file() and not file.is_symlink():
+        st=file.stat()
+        return (st.st_size,st.st_mtime_ns)
+    return (0,0)
+
+
+def save_ready(file,before,attempts):
+    for _ in range(attempts):
+        time.sleep(.15)
+        snap=signature(file)
+        if snap!=before and snap[0]>0:
+            time.sleep(.4)
+            if signature(file)!=snap:
+                continue
+            temp=file.with_suffix(".handoff.tmp")
+            try:
+                shutil.copyfile(file,temp)
+                with temp.open("r+b") as stream:
+                    os.fsync(stream.fileno())
+                if signature(file)==snap and temp.stat().st_size==snap[0] and valid(temp):
+                    temp.replace(str(file)+".handoff")
+                    return True
+            finally:
+                temp.unlink(missing_ok=True)
+    return False
+
+
+def current(d):
+    return bool(d.get("owner")) and (read("profiles") or {}).get("current")==d["owner"]
+
+
 def now():
     return int(time.time()*1000)
 
@@ -62,6 +97,7 @@ class Vibe(Gtk.Application):
         self.pad_on=True
         self.settings=read("pad",{})
         self.speed_x=self.speed_y=self.wheel=self.last_tick=self.last_status=self.combo=0
+        self.rearm=True
         self.click_at=0
         self.buttons=set()
         self.editor=None
@@ -179,7 +215,7 @@ class Vibe(Gtk.Application):
         if op=="setup" and d.get("cmd")=="stopScan":
             self.service.stop.set()
             return done()
-        heavy=op in {"setup","scan","add","addLauncher","addFolder","unlink","source","classify","player","usePlayer",
+        heavy=op in {"extras","handoff","setup","scan","add","addLauncher","addFolder","unlink","source","classify","player","usePlayer",
                      "backup","restore","exportFolders","art","music","shots","getArt","searchArt"} or view.role=="hub" and op=="init"
         if heavy and self.busy:
             return done(error="A library operation is already running.")
@@ -242,6 +278,26 @@ class Vibe(Gtk.Application):
                     self.desktop.close()
                 self.close_view("pad")
             return True
+        if op=="extras":
+            return self.service.extras(d, set(self.sessions))
+        if op=="recoverState":
+            game=d["game"]
+            if game in self.sessions or not current(d):
+                raise ValueError("Exit the game before recovering.")
+            dest=self.service.slot(d["owner"],game)/(Path(lib.games[game]["path"]).stem+".state.auto")
+            state=Path(str(dest)+(".previous" if d.get("previous") else ".handoff"))
+            if not valid(state):
+                raise ValueError("No valid recovery state found.")
+            tmp=Path(str(dest)+".restore")
+            shutil.copyfile(state,tmp)
+            if not valid(tmp):
+                raise ValueError("Recovery file changed.")
+            if dest.exists():
+                shutil.copyfile(dest,str(dest)+".before-recovery")
+            tmp.replace(dest)
+            return True
+        if op=="handoff":
+            return self.handoff(d)
         if op=="init":
             return dict(version=VERSION,library=lib.scan().state(),players=read("profiles"),
                         startup=startup("hub"),padStart=startup("pad"),launchFull=self.launch_full,full=self.full,
@@ -266,6 +322,8 @@ class Vibe(Gtk.Application):
             return self.service.setup(d)
         elif op in ("scan","add","addFolder","addLauncher","classify","source","unlink","player","usePlayer"):
             return self.service.update(op,d)
+        elif op=="restore" and self.sessions:
+            raise ValueError("Finish running games first.")
         elif op=="linkSave":
             return self.service.save_link(d)
         elif op=="resumeMeta":
@@ -278,9 +336,14 @@ class Vibe(Gtk.Application):
             self.play(d)
         elif op=="stop":
             s=self.sessions.get(d["game"])
-            if not s or not s["proc"] or s["proc"].poll() is not None:
-                raise ValueError("Close the game in its own window.")
-            s["proc"].terminate()
+            if not s or s.get("busy") or not current(d) or s["info"]["owner"]!=d["owner"] or s["info"]["key"]!=d.get("session"):
+                raise ValueError("Only the active player who started a game can close it.")
+            if not s["xid"] or not hasattr(self.desktop,"activate"):
+                raise ValueError("Use the desktop switcher to save and quit in game.")
+            self.desktop.activate(s["xid"])
+            s["parked"]=False
+            self.views["hub"].window.iconify()
+            return "manual"
         elif op=="transport":
             self.tap({"prev":"XF86AudioPrev","play":"XF86AudioPlay","next":"XF86AudioNext","up":"XF86AudioRaiseVolume",
                       "down":"XF86AudioLowerVolume","mute":"XF86AudioMute"}[d["key"]])
@@ -300,7 +363,7 @@ class Vibe(Gtk.Application):
                     return
             raise ValueError("Open your desktop’s settings to change this option.")
         title=quote(d.get("title",""))
-        url={"data":DATA.as_uri(),"cores":"https://docs.libretro.com/guides/download-cores/",
+        url={"ludusavi":"https://github.com/mtkennerly/ludusavi/releases/latest","data":DATA.as_uri(),"cores":"https://docs.libretro.com/guides/download-cores/",
              "friends":"steam://open/friends","big":"steam://open/bigpicture","discord":"https://discord.com/channels/@me",
              "retro":"https://retroachievements.org/","steam":"https://steamcommunity.com/my/games/",
              "achievements":"https://steamcommunity.com/my/stats/"+quote(str(d.get("game",""))),
@@ -308,31 +371,42 @@ class Vibe(Gtk.Application):
         Gio.AppInfo.launch_default_for_uri(url,None)
 
     def play(self,d):
+        if not current(d):
+            raise ValueError("Switch to the current player first.")
+        if any(s.get("busy") for s in self.sessions.values()):
+            raise ValueError("Wait for Save & switch to finish.")
         key=d["game"]
         lib=self.service.lib
         g=lib.games[key]
         hub=self.views["hub"].window
         if key in self.sessions:
             s=self.sessions[key]
-            if d["owner"]!=s["info"]["owner"]:
+            if s.get("busy") or d["owner"]!=s["info"]["owner"]:
                 raise ValueError("Switch to the player who opened this game.")
             if s["xid"] and hasattr(self.desktop,"activate"):
                 self.desktop.activate(s["xid"])
+            elif not s.get("proc"):
+                raise ValueError("Open the launcher to return to this title.")
             s["parked"]=False
             hub.iconify()
             return
         p=Path(g["path"])
-        proc=None
+        job=self.service.backup_job(d,g)
+        proc=slot=None
         if g["kind"]=="steam":
             Gio.AppInfo.launch_default_for_uri("steam://rungameid/"+str(int(g["steam"])),None)
         elif not p.exists():
             raise ValueError("Reconnect the game drive and rescan.")
         elif g["kind"]=="rom":
-            player=lib.cfg["players"].get(g["platform"])
+            player=lib.player_for(g)
             if not available(player):
                 raise ValueError("Choose a compatible emulator in Settings.")
-            args=arguments(player,p)+self.service.checkpoint_args(d)
-            proc=subprocess.Popen(args,cwd=Path(args[0]).parent,start_new_session=True)
+            launch=arguments(player,p)
+            extra=self.service.checkpoint_args(d) if not any(a.startswith(("--appendconfig","--savestate")) for a in launch) else []
+            args=launch+extra
+            if "--appendconfig" in extra and not d.get("hardcore"):
+                slot=self.service.slot(d["owner"],key)/(p.stem+".state.auto")
+            proc=subprocess.Popen(args,cwd=Path(args[0]).parent,start_new_session=True,stdin=subprocess.PIPE if slot else None)
         elif p.suffix==".desktop":
             entry=Gio.DesktopAppInfo.new_from_filename(str(p))
             if not entry:
@@ -343,11 +417,66 @@ class Vibe(Gtk.Application):
         if g["kind"]=="app":
             return
         begin=now()
-        info=dict(key=uuid4().hex,id=key,owner=d["owner"],name=g["name"],begin=begin,last=begin,seconds=0)
-        self.sessions[key]=dict(proc=proc,info=info,parked=False,xid=0,capture=d.get("capture",True),
+        info=dict(key=uuid4().hex,id=key,owner=d["owner"],name=g["name"],begin=begin,last=0,seconds=0,managed=bool(slot),detached=not proc)
+        self.sessions[key]=dict(proc=proc,info=info,slot=slot,backup=job,parked=False,xid=0,capture=d.get("capture",True),
                                 played=0,updated=begin,sent=begin,frame=0)
         self.views["hub"].send(session=info,end=False)
         hub.iconify()
+
+    def auto_backup(self,job):
+        try:
+            self.service.ludusavi(*job,False)
+            message="Ludusavi backup completed"
+        except Exception:
+            message="Automatic backup failed. Check Ludusavi."
+        GLib.idle_add(lambda:self.views["hub"].send(notice=message))
+
+    def handoff(self,d):
+        s=self.sessions.get(d["game"])
+        if not s or s["info"]["key"]!=d.get("session") or not current(d) or not s.get("slot") or s.get("busy"):
+            raise ValueError("Leave this game running until it can be saved manually.")
+        proc=s["proc"]
+        def command(value):
+            proc.stdin.write((value+"\n").encode())
+            proc.stdin.flush()
+        s["busy"]=True
+        try:
+            self.ui_call(lambda:self.capture(s))
+            slot=s["slot"]
+            before=signature(slot)
+            if before[0]:
+                shutil.copyfile(slot,str(slot)+".previous")
+            command("SAVE_STATE")
+            if not save_ready(slot,before,12):
+                if not s["xid"] or not hasattr(self.desktop,"activate"):
+                    raise ValueError("No new checkpoint. Game left open.")
+                self.ui_call(lambda:self.desktop.activate(s["xid"]))
+                time.sleep(.45)
+                def hotkey():
+                    if self.desktop.active()[:2]!=(proc.pid,s["xid"]) or not current(d):
+                        raise ValueError("Game window unavailable. Game left open.")
+                    code=Gdk.keyval_from_name("F2")
+                    self.desktop.key(code,True)
+                    GLib.timeout_add(125,lambda:self.desktop.key(code,False) and False)
+                before=signature(slot)
+                self.ui_call(hotkey)
+                if not save_ready(slot,before,28):
+                    raise ValueError("No new checkpoint. Game left open.")
+            if not current(d):
+                raise ValueError("Player changed. Game left open.")
+            command("QUIT")
+            try:
+                if proc.wait(timeout=8)!=0:
+                    raise ValueError("Exit could not be verified. A recovery copy was kept.")
+            except subprocess.TimeoutExpired:
+                raise ValueError("Checkpoint saved. Quit in game to finish switching.")
+            return True
+        finally:
+            def finish():
+                s["busy"]=False
+                self.monitor()
+                self.show("hub")
+            self.ui_call(finish)
 
     def monitor(self):
         pid,xid,_=self.desktop.active()
@@ -355,14 +484,26 @@ class Vibe(Gtk.Application):
         for key,s in list(self.sessions.items()):
             info=s["info"]
             proc=s["proc"]
-            end=proc.poll() is not None if proc else time_ms-info["begin"]>90000
-            if proc and pid==proc.pid and xid:
+            if s.get("busy"):
+                continue
+            if not proc and pid and xid:
+                try:
+                    root=Path(self.service.lib.games[key]["path"]).resolve()
+                    exe=Path("/proc",str(pid),"exe").resolve(strict=True)
+                    if root.is_dir() and exe.is_relative_to(root):
+                        s["tracked"]=pid
+                        info["detached"]=False
+                except (OSError,KeyError):
+                    pass
+            watched=s.get("tracked")
+            end=proc.poll() is not None if proc else not Path("/proc",str(watched)).exists() if watched else time_ms-info["begin"]>90000
+            if xid and ((proc and pid==proc.pid) or watched==pid and watched):
                 s["xid"]=xid
                 s["parked"]=False
                 if s["capture"] and time_ms-s["frame"]>8000:
                     s["frame"]=time_ms
                     self.capture(s)
-            active=not s["parked"] and not end and (not pid or proc and pid==proc.pid)
+            active=not s["parked"] and not end and bool(pid and (proc and pid==proc.pid or watched==pid))
             if active:
                 s["played"]+=min(1500,time_ms-s["updated"])
                 info.update(last=time_ms,seconds=s["played"]//1000)
@@ -372,7 +513,9 @@ class Vibe(Gtk.Application):
                 s["sent"]=time_ms
             if end:
                 self.sessions.pop(key)
-                if not self.sessions:
+                if proc and proc.returncode==0 and s.get("backup"):
+                    threading.Thread(target=self.auto_backup,args=(s["backup"],),daemon=True).start()
+                if not self.sessions and (proc or watched):
                     self.show("hub")
         return True
 
@@ -380,7 +523,7 @@ class Vibe(Gtk.Application):
         if WAYLAND or not s["xid"] or not s["capture"] or not s["proc"]:
             return
         try:
-            from gi.repository import GdkX11
+            from gi.repository import GdkX11, GdkPixbuf
             if self.desktop.active()[:2]!=(s["proc"].pid,s["xid"]):
                 return
             window=GdkX11.X11Window.foreign_new_for_display(Gdk.Display.get_default(),s["xid"])
@@ -393,7 +536,8 @@ class Vibe(Gtk.Application):
                 slot.mkdir(parents=True,exist_ok=True)
                 tmp=slot/"latest.tmp"
                 pix.scale_simple(600,max(1,int(600*h/w)),2).savev(str(tmp),"jpeg",["quality"],["85"])
-                tmp.replace(slot/"preview.jpg")
+                if tmp.stat().st_size and GdkPixbuf.Pixbuf.get_file_info(str(tmp))[0]:
+                    tmp.replace(slot/"preview.jpg")
                 for old in sorted(slot.parent.glob("*/preview.jpg"),key=lambda p:p.stat().st_mtime,reverse=True)[4:]:
                     old.unlink(missing_ok=True)
         except Exception:
@@ -474,7 +618,7 @@ class Vibe(Gtk.Application):
             self.last_status=t+(.09 if pad and pad.window.get_visible() else 1.5)
             self.active=self.desktop.active()
             if hub:
-                hub.send(status=True,connected=bool(self.pad.ptr),charge="",pc=-1,
+                hub.send(status=True,desktop=self.desktop.ready and self.pad_on and not self.paused,connected=bool(self.pad.ptr),charge="",pc=-1,
                          network=Gio.NetworkMonitor.get_default().get_network_available())
         pid,_,fullscreen=self.active
         playing=any(not s["parked"] and (not pid or not s["proc"] or pid==s["proc"].pid) for s in self.sessions.values())
@@ -491,6 +635,12 @@ class Vibe(Gtk.Application):
             pad.send(status=True,paused=self.paused,connected=bool(self.pad.ptr),game=game,slot=1,
                      battery="" if self.desktop.ready else "Connect desktop for global controls",buttons=mask,x=x,y=-y,rx=rx,ry=-ry)
         if not self.pad.ptr:
+            self.rearm=True
+            self.click_at=0
+            self.release()
+            return
+        if getattr(self,"rearm",False):
+            self.rearm=bool(mask or nav)
             self.release()
             return
         if mask&192==192:
@@ -498,13 +648,15 @@ class Vibe(Gtk.Application):
                 self.release()
                 self.board.hide()
                 for s in self.sessions.values():
-                    if not s["parked"] and (not pid or not s["proc"] or s["proc"].pid==pid):
+                    if not s["parked"] and (not pid or s["proc"] and s["proc"].pid==pid or s.get("tracked")==pid):
                         self.capture(s)
                         s["parked"]=True
-                        s["info"]["last"]=now()
+                        if pid and not s["info"].get("detached"):
+                            s["info"]["last"]=now()
                         hub.send(session=s["info"],parked=True)
                 self.show("hub")
             self.sticks=True
+            self.rearm=True
             return
         self.sticks=False
         if mask&48==48:
@@ -513,6 +665,7 @@ class Vibe(Gtk.Application):
             if self.combo>0 and t-self.combo>.62:
                 self.paused=not self.paused
                 self.combo=-1
+                self.rearm=True
                 self.release()
             return
         self.combo=0
@@ -520,6 +673,9 @@ class Vibe(Gtk.Application):
             self.release()
             if edge:
                 self.board.input(edge)
+                if not self.board.window.is_visible():
+                    self.rearm=True
+                    self.click_at=0
             return
         if in_hub:
             self.release()
@@ -545,8 +701,14 @@ class Vibe(Gtk.Application):
             self.desktop.connect(self.alert)
             return
         if not self.pad_on or self.paused or game or not self.desktop.ready:
+            self.click_at=0
+            self.suppressed=mask
             self.release()
             return
+        if getattr(self,"suppressed",0)&mask:
+            self.release()
+            return
+        self.suppressed=0
         dead=min(.85,max(.05,self.settings.get("dead",21)*.01))
         def axis(value):
             return (1 if value>=0 else -1)*max(0,(abs(value)-dead)/(1-dead))**1.65

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.4.0 · Windows and Linux
+
+- Added Save & switch for managed RetroArch sessions, a checked recovery copy before normal exit, player checks on ordinary close requests and private in-game save folders as an option.
+- Prioritized private progress over stale links, rejected damaged imports, added shared-state confirmation and provided save export, recovery and profile restore undo.
+- Added per-game emulator choices, launch checks, two-way folder maps, offline catalog retention, consistent ZIP handling, multi-disc groups and improved detached launcher tracking.
+- Added optional Ludusavi backup, local RetroArch thumbnails and per-player RetroAchievements progress with a Hardcore safety setting.
+- Added TV and Handheld presets, smart collections, D-pad tile editing and in-app patch notes. Suppressed held buttons after keyboard dismissal.
+- See [known limits and setup](docs/guide-2.4.0.md) before testing with valuable saves.
+
 ## 2.3.0
 
 - Added a Linux host for VibeHub and Vibe Pad with Debian and portable packages. Windows binaries remain at 2.2.0.

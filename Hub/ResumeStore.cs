@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using System.IO.Compression;
 
-record ResumeSave(string file,string picture,string mode,long written);
+record ResumeSave(string file,string picture,string mode,long written,bool shared=false,bool incompatible=false);
 sealed class ResumeStore {
  readonly string root;
  readonly Dictionary<string,string> linked;
@@ -68,7 +68,7 @@ sealed class ResumeStore {
   ReplaceFile(Path.Combine(root,"links.json"),JsonSerializer.SerializeToUtf8Bytes(linked));
  }
  public bool HasLink(string owner,string id)=>linked.ContainsKey(Key(owner,id));
- static string Emulator(Title game,Setup cfg)=>game.kind=="rom"?cfg.players.GetValueOrDefault(game.platform)?.exe??"":"";
+ static string Emulator(Title game,Setup cfg)=>game.kind=="rom"?cfg.For(game)?.exe??"":"";
  static string App(string path)=>Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
  static string? DiscId(Title g){
   if(Path.GetExtension(g.path).ToLowerInvariant() is ".iso" or ".gcm")try{
@@ -104,7 +104,10 @@ sealed class ResumeStore {
   string folder=Path.GetDirectoryName(exe)??"";
   string? chosen=linked.GetValueOrDefault(Key(owner,g.id));
   IEnumerable<string> files=[];
-  if(chosen!=null)files=[chosen];
+  string slot=Path.Combine(StateDir(owner,g),stem+".state.auto");
+  bool own=app=="retroarch"&&File.Exists(slot)&&new FileInfo(slot).Length>0;
+  if(own)files=[slot];
+  else if(chosen!=null)files=[chosen];
   else{
    if(g.kind=="rom"&&app=="retroarch"){
     var states=RetroRoot(folder,"savestate_directory","states");
@@ -134,30 +137,60 @@ sealed class ResumeStore {
    }
    var picture=new[]{f+".png",f+".jpg",f+".jpeg",f+".webp",Path.ChangeExtension(f,".png"),Path.ChangeExtension(f,".jpg")}
     .FirstOrDefault(x=>File.Exists(x)&&new FileInfo(x).Length is >0 and <25000000)??"";
-   best=new(f,picture,mode,modified);
+   var stamp=Path.Combine(StateDir(owner,g),"core.id");
+   bool mismatch=own&&File.Exists(stamp)&&File.ReadAllText(stamp)!=Fingerprint(cfg.For(g));
+   best=new(f,picture,mode,modified,!own&&mode!="game",mismatch);
   }catch(IOException){}catch(UnauthorizedAccessException){}
   return best;
  }
- public string Arguments(string owner,Title g,Setup cfg,bool resume,bool autoState,bool capture=true){
-  var app=App(Emulator(g,cfg));var args=cfg.players.GetValueOrDefault(g.platform)?.args??"";
+ static string Fingerprint(Player? p){
+  if(p==null)return "";
+  var core=Regex.Match(p.args,"(?:^|\\s)(?:-L|--libretro)\\s+(?:\"([^\"]+)\"|(\\S+))");
+  var file=core.Success?Path.Combine(Path.GetDirectoryName(p.exe)??"",core.Groups[1].Success?core.Groups[1].Value:core.Groups[2].Value):p.exe;
+  return Library.Id(p.exe+"|"+p.args+"|"+File.GetLastWriteTimeUtc(file).Ticks);
+ }
+ public string Slot(string owner,Title g)=>StateDir(owner,g);
+ public string Arguments(string owner,Title g,Setup cfg,bool resume,bool autoState,bool capture=true,long approved=0,bool privateSaves=false){
+  if(!autoState&&App(Emulator(g,cfg))=="retroarch")return "";
+  var chosen=resume?Find(owner,g,cfg):null;
+  if(chosen?.incompatible==true)throw new IOException("Checkpoint belongs to a different core or version. Switch back to the original core.");
+  if(chosen?.shared==true&&approved!=chosen.written&&autoState)throw new IOException("Review the shared state before loading it.");
+  var app=App(Emulator(g,cfg));var args=cfg.For(g)?.args??"";
   if(app=="dolphin"){
    string extra=" -C Dolphin.Interface.PauseOnFocusLost=True";
-   if(resume&&!args.Contains("--save_state")&&Find(owner,g,cfg) is {mode:"dolphin"} save)extra+=" --save_state=\""+save.file+"\"";
+   if(resume&&!args.Contains("--save_state")&&chosen is {mode:"dolphin"} save&&approved==save.written)extra+=" --save_state=\""+save.file+"\"";
    return extra;
   }
   if(app!="retroarch"||!autoState||args.Contains("--appendconfig")||args.Contains("--savestate"))return "";
   string dir=Directory.CreateDirectory(StateDir(owner,g)).FullName;
   string autoFile=Path.Combine(dir,Path.GetFileNameWithoutExtension(g.path)+".state.auto");
-  var state=resume?Find(owner,g,cfg):null;
+  var stamp=Path.Combine(dir,"core.id");var fingerprint=Fingerprint(cfg.For(g));
+  if(File.Exists(autoFile)&&new FileInfo(autoFile).Length>0){
+   if(File.Exists(stamp)&&File.ReadAllText(stamp)!=fingerprint)
+    throw new IOException("Different core or version. Restore the original core or disable RetroArch checkpoints before opening.");
+   if(!StateCheck.Valid(autoFile))throw new IOException("Unrecognized or damaged checkpoint. Recover a previous copy in Save & backup or disable Hub checkpoints.");
+   File.Copy(autoFile,autoFile+".previous",true);
+  }
+  var state=chosen;
   bool load=state?.mode=="retro";
   if(load&&!string.Equals(state!.file,autoFile,StringComparison.OrdinalIgnoreCase)){
    // Copy the chosen slot into VibeHub's own auto slot. Never write to the original.
    var tmp=autoFile+".import";
-   try{File.Copy(state.file,tmp,true);File.Move(tmp,autoFile,true);}
+   try{
+    if(File.Exists(autoFile)&&new FileInfo(autoFile).Length>0)throw new IOException("Checkpoint changed. Refresh before importing.");
+    File.Copy(state.file,tmp,true);
+    if(!StateCheck.Valid(tmp))throw new IOException("Unrecognized or damaged state. The private slot was left unchanged.");
+    if(new FileInfo(tmp).Length==0||new DateTimeOffset(File.GetLastWriteTimeUtc(state.file)).ToUnixTimeMilliseconds()!=approved)
+     throw new IOException("State changed or empty. Review it again.");
+    File.Move(tmp,autoFile,true);
+   }
    finally{if(File.Exists(tmp))File.Delete(tmp);}
   }
+  ReplaceFile(stamp,Encoding.UTF8.GetBytes(fingerprint));
   var path=Path.Combine(dir,"vibe.cfg");
+  string saves=privateSaves?"savefile_directory = \""+dir.Replace('\\','/')+"\"\nsort_savefiles_enable = \"false\"\nsort_savefiles_by_content_enable = \"false\"\nsavefiles_in_content_dir = \"false\"":"";
   File.WriteAllLines(path,[
+   saves,"stdin_cmd_enable = \"true\"","state_slot = \"-1\"","savestate_auto_index = \"false\"","input_save_state = \"f2\"",
    "config_save_on_exit = \"false\"","pause_nonactive = \"true\"","savestate_auto_save = \"true\"",
    "savestate_auto_load = \""+(load?"true":"false")+"\"","savestate_directory = \""+dir.Replace('\\','/')+"\"",
    "savestates_in_content_dir = \"false\"","sort_savestates_enable = \"false\"","sort_savestates_by_content_enable = \"false\"",

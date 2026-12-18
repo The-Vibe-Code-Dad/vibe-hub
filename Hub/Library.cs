@@ -1,10 +1,14 @@
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
 using System.Xml.Linq;
-record Title(string id,string name,string platform,string path,string kind,bool online,string art="",string logo="",string summary="",string steam="",string[]? shots=null);
+record Title(string id,string name,string platform,string path,string kind,bool online,string art="",string logo="",string summary="",string steam="",string[]? shots=null,long added=0);
 record Player(string exe,string args);
 record Source(string path,string platform="",bool deep=true,string origin="");
 class Setup {
+ public Dictionary<string,Player> overrides {get;set;}=new();
+ public string thumbnails {get;set;}="";
+ public string ludusavi {get;set;}="";
+ public Player? For(Title g)=>overrides.GetValueOrDefault(g.id)??players.GetValueOrDefault(g.platform);
  public List<Source> sources {get;set;}=[];
  public Dictionary<string,Player> players {get;set;}=new();
  public List<string> launchers {get;set;}=[];
@@ -60,7 +64,7 @@ partial class Library {
   foreach(var path in cfg.manual){
    if(Path.GetExtension(path).ToLowerInvariant() is ".exe" or ".lnk"){
     var id=Id(path);games.TryAdd(id,new(id,Clean(path),"PC",path,"pc",File.Exists(path),"",Media(path)));
-   }else if(Modern(path))Inspect(path,"");else Rom(path,"");
+   }else Inspect(path,"");
   }
  }
  void ScanDir(Source s){
@@ -147,8 +151,8 @@ partial class Library {
   if(g.kind=="steam")return Env.Start("steam://rungameid/"+g.steam);
   if(!File.Exists(g.path))throw new IOException("File is offline. Reconnect its drive and rescan.");
   if(g.kind!="rom")return Env.Start(g.path);
-  if(!cfg.players.TryGetValue(g.platform,out var p)||!Available(p))throw new InvalidOperationException("Choose a launcher or emulator for "+g.platform+" in Settings.");
+  if(cfg.For(g) is not Player p||!Available(p))throw new InvalidOperationException("Choose a launcher or emulator for "+g.platform+" in Settings.");
   var args=p.args.Trim();if(args=="{none}")args="";else if(!args.Contains("{rom}")&&!args.Contains("{folder}"))args+=" \"{rom}\"";
-  return Process.Start(new ProcessStartInfo(p.exe,args.Replace("{folder}",Path.GetDirectoryName(g.path)!).Replace("{rom}",g.path)+options){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(p.exe)!});
+  return Process.Start(new ProcessStartInfo(p.exe,args.Replace("{folder}",Path.GetDirectoryName(g.path)!).Replace("{rom}",g.path)+options){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(p.exe)!,RedirectStandardInput=options.Contains("--appendconfig=")});
  }
 }

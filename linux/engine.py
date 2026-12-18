@@ -27,7 +27,7 @@ IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
 AUDIO = (".mp3", ".wav", ".ogg", ".m4a")
 DEFAULTS = dict(sources=[], launchers=[], manual=[], players={}, labels={}, programFolders=[],
                 shortcuts=False, esde=False, steam=False, esHome="", esRoms="", esOrigin="",
-                steamHome="", setupVersion=0)
+                steamHome="", setupVersion=0, overrides={}, thumbnails="", ludusavi="")
 
 
 def read(name, default=None):
@@ -114,9 +114,10 @@ def available(player):
     if not player or not runnable(player["exe"]):
         return False
     args = shlex.split(player["args"])
-    if "-L" in args:
-        i = args.index("-L")+1
-        return i < len(args) and Path(args[i]).is_file()
+    for flag in ("-L","--libretro"):
+        if flag in args:
+            i=args.index(flag)+1
+            return i<len(args) and (Path(player["exe"]).parent/args[i]).is_file()
     return True
 
 
@@ -218,6 +219,44 @@ def classify(path, preset):
     return FORMATS.get(ext)
 
 
+def core_note(so,exe):
+    # Core metadata is optional and may be supplied by the distribution.
+    settings={}
+    for root in (CONFIG/"retroarch",Path(exe).parent):
+        try:
+            for line in (root/"retroarch.cfg").read_text(errors="replace").splitlines():
+                if "=" in line:
+                    k,v=line.split("=",1)
+                    settings[k.strip()]=v.strip().strip('"')
+        except OSError:
+            pass
+    def location(key,default):
+        value=settings.get(key)
+        if not value or value=="default":
+            return default
+        return Path(exe).parent/Path(value.removeprefix(":/")).expanduser()
+    info=location("libretro_info_path",CONFIG/"retroarch/info")
+    system=location("system_directory",CONFIG/"retroarch/system")
+    for root in (info,so.parent,Path(exe).parent/"info",Path("/usr/share/libretro/info")):
+        try:
+            data=(root/(so.stem+".info")).read_text(errors="replace")
+            fields=dict(re.findall(r'(?m)^\s*(\w+)\s*=\s*"([^"]*)"',data))
+            formats=fields.get("supported_extensions","")
+            notes=["Supported formats · "+formats.upper()] if formats else []
+            for key,value in fields.items():
+                if not re.fullmatch(r"firmware\d+_path",key) or not value:
+                    continue
+                if fields.get(key[:-4]+"opt","false").lower()=="true":
+                    continue
+                rel=Path(value)
+                if not rel.is_absolute() and ".." not in rel.parts and not (system/rel).is_file():
+                    notes.append("Check required firmware · "+value)
+            return "".join("\n"+n for n in notes)
+        except OSError:
+            continue
+    return ""
+
+
 def retro_dirs(exe):
     cfg = CONFIG/"retroarch"
     settings = {}
@@ -263,6 +302,8 @@ class Library:
     def add(self, p, system, kind="rom", name="", art="", summary="", steam=""):
         key = "steam"+steam if steam else game_id(p, self.roots) if kind == "rom" else identity(p)
         if key in self.games:
+            if str(p)!=self.games[key]["path"]:
+                self.warnings.append("Conflicting game identity · "+str(p))
             return True
         if kind == "rom":
             system = classify(p, self.cfg["labels"].get(key,system))
@@ -308,9 +349,51 @@ class Library:
                 self.add(p,"PC","pc")
             else:
                 self.add(p,"")
+        self.catalog()
         self.discover()
         self.recommend()
         return self
+
+    def player_for(self,game):
+        return self.cfg.get("overrides",{}).get(game["id"]) or self.cfg["players"].get(game["platform"])
+
+    def catalog(self):
+        # Keep disconnected sources, never reintroduce explicitly removed folders.
+        old=read("catalog",{})
+        offline={Path(s["path"]) for s in self.cfg["sources"] if not Path(s["path"]).is_dir()}
+        for key,g in old.items():
+            if key not in self.games and g.get("kind")=="rom" and any(Path(g["path"]).is_relative_to(f) for f in offline):
+                self.games[key]=dict(g,online=False,art="",shots=[])
+        import time
+        now=int(time.time()*1000)
+        thumb=self.cfg.get("thumbnails")
+        roots=[Path(thumb)] if thumb else [CONFIG/"retroarch/thumbnails"]
+        art={}
+        for root in roots:
+            if not root.is_dir():
+                continue
+            for group in [root,*root.iterdir()]:
+                if group.is_symlink() or not group.is_dir():
+                    continue
+                for category in ("Named_Boxarts","Named_Titles","Named_Snaps"):
+                    path=group/category
+                    if path.is_dir():
+                        for file in path.iterdir():
+                            if file.suffix.lower() in IMAGES and file.is_file() and not file.is_symlink():
+                                art.setdefault(file.stem.casefold(),[]).append((group.name,category,file))
+        for key,g in self.games.items():
+            g["added"]=old.get(key,{}).get("added",now)
+            if g["kind"]!="rom" or g["art"] or not g["online"]:
+                continue
+            for name in [Path(g["path"]).stem,g["name"]]:
+                options=art.get(re.sub(r'[&*/:' + chr(34) + r'<>?\\|]',"_",name.casefold()),[])
+                if not options:
+                    continue
+                matches=[x for x in options if g["platform"].casefold() in x[0].casefold()]
+                if not matches and len({x[0] for x in options})>1:
+                    continue
+                g["art"]=self.asset((matches or options)[0][2])
+                break
 
     def es_games(self):
         settings = es_settings(self.es)
@@ -412,7 +495,7 @@ class Library:
                 for exe, dirs in ras:
                     so = next((d/(core+"_libretro.so") for d in dirs if (d/(core+"_libretro.so")).is_file()),None)
                     if so:
-                        add(title,str(so)+"\n"+exe,dict(exe=exe,args="-L "+shlex.quote(str(so))+' "{rom}"'))
+                        add(title,str(so)+"\n"+exe+core_note(so,exe),dict(exe=exe,args="-L "+shlex.quote(str(so))+' "{rom}"'))
                     else:
                         add(title,"Missing core · Check RetroArch or your distribution’s libretro packages.\n"+exe)
             if selected and not any(x["current"] for x in options):
@@ -422,7 +505,9 @@ class Library:
             self.suggestions[sys] = sorted(options,key=lambda o:(not o["installed"],not o["current"]))
 
     def state(self):
-        return dict(cfg=self.cfg,games=list(self.games.values()),suggestions=self.suggestions,
+        write("catalog",self.games)
+        checks={k:available(v) for k,v in {**self.cfg["players"],**self.cfg.get("overrides",{})}.items()}
+        return dict(cfg=self.cfg,games=list(self.games.values()),checks=checks,suggestions=self.suggestions,
                     systems=SYSTEMS,review=self.review,counts=self.counts,warnings=self.warnings,esPath=self.esPath)
 
     def wizard(self,pending):

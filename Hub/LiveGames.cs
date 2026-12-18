@@ -45,7 +45,7 @@ partial class Hub {
      foreach(var stale in previews.Where(x=>x.Value==picture).Select(x=>x.Key).ToList())previews.Remove(stale);
      previews[key]=picture;image="/media/"+key;
     }
-    results[id]=new{image,linked=store.HasLink(owner,id),save=save?.written??0,mode=save?.mode??"",file=Path.GetFileName(save?.file),capture=usePreview};
+    results[id]=new{image,shared=save?.shared??false,incompatible=save?.incompatible??false,linked=store.HasLink(owner,id),save=save?.written??0,mode=save?.mode??"",file=Path.GetFileName(save?.file),capture=usePreview};
    }catch(Exception e){Env.Log(e);}
   }
   return results;

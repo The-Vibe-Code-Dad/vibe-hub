@@ -19,8 +19,8 @@ ART = DATA/"Art"
 RESUME = DATA/"Resume"
 
 
-class Cancelled(Exception):
-    pass
+from extras import Cancelled, Extras
+from statecheck import valid
 
 
 def download(url, limit=12*1024*1024):
@@ -41,11 +41,13 @@ def app_file(path, desktop=False):
     return str(path)
 
 
-class Service:
+class Service(Extras):
     def __init__(self, pick, confirm):
         ART.mkdir(parents=True,exist_ok=True)
         self.pick,self.confirm = pick,confirm
         self.lib = Library({**copy.deepcopy(DEFAULTS),**read("sources",{})})
+        if not self.lib.cfg.get("ludusavi"):
+            self.lib.cfg["ludusavi"]=shutil.which("ludusavi") or ""
         self.draft = None
         self.pending = []
         self.stop = threading.Event()
@@ -209,12 +211,16 @@ class Service:
             db=json.loads(z.read("profiles.json"))
             if not db.get("players") or not all(isinstance(p.get("id"),str) and isinstance(p.get("name"),str) for p in db["players"]):
                 raise ValueError("Invalid profiles.")
-            if not self.confirm("Replace local players with this backup?"):
+            if not self.confirm("Replace all players with "+", ".join(p["name"] for p in db["players"])+"? Undo is available in Settings."):
                 return None
             for item in z.infolist():
                 p=Path(item.filename)
                 if re.fullmatch(r"Art/[0-9a-f]{32}\.[a-z0-9]+",item.filename) and p.suffix in AUDIO+IMAGES and not (ART/p.name).exists():
                     (ART/p.name).write_bytes(z.read(item))
+            previous=read("profiles")
+            if previous:
+                import time
+                write("before-restore-"+str(time.time_ns()),previous)
             write("profiles",db)
             return db
 
@@ -267,7 +273,7 @@ class Service:
         slot=self.slot(owner,key)
         linked=self.links.get(identity((owner,key)))
         info=dict(linked=bool(linked))
-        player=self.lib.cfg["players"].get(game["platform"],{})
+        player=self.lib.player_for(game) or {}
         app=Path(player.get("exe","")).name.lower()
         dirs=[p.parent,slot]
         if app.startswith("retroarch"):
@@ -276,14 +282,23 @@ class Service:
                 dirs.append(root)
                 if root.is_dir():
                     dirs.extend(x for x in root.iterdir() if x.is_dir())
-        if linked:
+        private=slot/(p.stem+".state.auto")
+        def usable(path):
+            return path.is_file() and not path.is_symlink() and path.stat().st_size>0
+        own=app.startswith("retroarch") and usable(private)
+        if own:
+            files=[private]
+        elif linked:
             files=[Path(linked)] if Path(linked).is_file() else []
         else:
             files=[x for root in dirs if root.is_dir() for x in root.iterdir() if x.is_file()
                    and x.name.startswith(p.stem+".") and re.fullmatch(r"sav|save|srm|state(\.auto|\d*)|dsv|s\d\d|gci",x.name[len(p.stem)+1:],re.I)]
+        files=[f for f in files if usable(f)]
         if files:
             newest=max(files,key=lambda f:f.stat().st_mtime)
             mode="retro" if app.startswith("retroarch") and re.search(r"\.state(\.auto|\d*)$",newest.name) else "dolphin" if app.startswith("dolphin") and re.search(r"\.s\d\d$",newest.name) else "game"
+            stamp=slot/"core.id"
+            info.update(shared=not own and mode!="game",incompatible=own and stamp.exists() and stamp.read_text()!=self.fingerprint(player))
             info.update(file=str(newest),save=int(newest.stat().st_mtime*1000),mode=mode)
             for pic in [Path(str(newest)+".png"),newest.with_suffix(".png"),Path(str(newest)+".jpg")]:
                 if pic.is_file():
@@ -310,23 +325,61 @@ class Service:
             info.update(image="/media/"+token,capture=True)
         return info
 
+    @staticmethod
+    def fingerprint(player):
+        file=Path(player["exe"])
+        args=shlex.split(player["args"])
+        for flag in ("-L","--libretro"):
+            if flag in args and args.index(flag)+1<len(args):
+                file=file.parent/args[args.index(flag)+1]
+        return identity((player["exe"],player["args"],file.stat().st_mtime_ns if file.is_file() else 0))
+
     def checkpoint_args(self,d):
         owner,key=d["owner"],d["game"]
         game=self.lib.games[key]
-        exe=Path(self.lib.cfg["players"][game["platform"]]["exe"]).name.lower()
+        player=self.lib.player_for(game)
+        exe=Path(player["exe"]).name.lower()
+        if d.get("hardcore"):
+            return []
         save=self.metadata(owner,key) if d.get("resume") else {}
+        if save.get("shared") and d.get("approved")!=save["save"] and (d.get("autoState",True) or exe.startswith("dolphin")):
+            raise ValueError("Review this shared state first.")
         if exe.startswith("dolphin") and save.get("mode")=="dolphin":
             return ["--save_state="+save["file"]]
         if not exe.startswith("retroarch") or not d.get("autoState",True):
             return []
         slot=self.slot(owner,key)
         slot.mkdir(parents=True,exist_ok=True)
+        dest=slot/(Path(game["path"]).stem+".state.auto")
+        stamp=slot/"core.id"
+        token=self.fingerprint(player)
         load=save.get("mode")=="retro"
-        if load:
-            dest=slot/(Path(game["path"]).stem+".state.auto")
-            if Path(save["file"]).resolve()!=dest.resolve():
-                shutil.copyfile(save["file"],dest)
+        def copy_verified(src,target,approved=None):
+            temp=target.with_name(uuid4().hex+".tmp")
+            try:
+                shutil.copyfile(src,temp)
+                if not valid(temp):
+                    raise ValueError("Unknown or damaged state. Use a recovery copy or disable Hub checkpoints.")
+                if not temp.stat().st_size or (approved is not None and (int(src.stat().st_mtime*1000)!=approved or target.exists() and target.stat().st_size)):
+                    raise ValueError("State changed. Refresh before importing.")
+                temp.replace(target)
+            finally:
+                temp.unlink(missing_ok=True)
+        if dest.is_symlink():
+            raise ValueError("Invalid checkpoint path.")
+        if dest.exists() and dest.stat().st_size:
+            if stamp.exists() and stamp.read_text()!=token:
+                raise ValueError("Core or version changed. Use the original core or disable checkpoints.")
+            copy_verified(dest,Path(str(dest)+".previous"))
+        elif load:
+            copy_verified(Path(save["file"]),dest,save["save"])
+        tmp=slot/"core.tmp"
+        tmp.write_text(token)
+        tmp.replace(stamp)
         override=slot/"vibe.cfg"
-        override.write_text('savestate_directory = "'+str(slot)+'"\nsort_savestates_enable = "false"\nsort_savestates_by_content_enable = "false"\nsavestate_auto_save = "true"\nsavestate_auto_load = "'+str(load).lower()+'"\npause_nonactive = "true"\n')
+        override.write_text('stdin_cmd_enable = "true"\nstate_slot = "-1"\nsavestate_auto_index = "false"\ninput_save_state = "f2"\nconfig_save_on_exit = "false"\nsavestates_in_content_dir = "false"\nsavestate_directory = "'+str(slot)+'"\nsort_savestates_enable = "false"\nsort_savestates_by_content_enable = "false"\nsavestate_auto_save = "true"\nsavestate_auto_load = "'+str(load).lower()+'"\npause_nonactive = "true"\n')
+        if d.get("privateSaves"):
+            with override.open("a") as cfg:
+                cfg.write('savefile_directory = "'+str(slot)+'"\nsort_savefiles_enable = "false"\nsort_savefiles_by_content_enable = "false"\nsavefiles_in_content_dir = "false"\n')
         return ["--appendconfig",str(override)]
 

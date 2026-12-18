@@ -16,6 +16,12 @@ static class SetupTests {
   var example=Make(@"Moved library\gb\Example.gb");
   var id=Library.Id(Path.Combine(old,@"gb\Example.gb"));
   var map=Make("test.vibefolders",JsonSerializer.Serialize(new {version=1,folders=new[]{new Source(old)},players=new{unknown="ignored"},launchers=new[]{"ignored"}}));
+  var incoming=Make("linux.vibefolders",JsonSerializer.Serialize(new {version=1,folders=new[]{new Source("/media/games")}}));
+  var imported=Locations.ReadMap(incoming).folders.Single();
+  var linuxCfg=Library.Initial();Locations.Link(linuxCfg,imported with {path=now,origin=imported.path});
+  var portable=new Library();portable.Scan(linuxCfg);
+  var key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData("/media/games/gb/Example.gb"u8))[..20];
+  Assert(portable.games[key].path==example,"Preserve case-sensitive Linux identity on Windows");
   var setup=Library.Initial();var item=Locations.ReadMap(map).folders.Single();
   Locations.Link(setup,item with{path=now,origin=item.path});
   var scan=new Library();scan.Scan(setup);

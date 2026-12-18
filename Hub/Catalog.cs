@@ -107,7 +107,12 @@ partial class Library {
      bool exists=File.Exists(dll);
      string note=exists?"Core found · "+dll+"\n"+ra.exe:"Core missing · Use RetroArch’s Core Downloader\n"+ra.exe;
      if(exists&&core=="mednafen_psx"&&!new[]{"scph5500.bin","scph5501.bin","scph5502.bin"}.Any(f=>File.Exists(Path.Combine(ra.bios,f))))note+="\nCheck the regional BIOS in RetroArch’s system folder.";
-     if(fields.TryGetValue("supported_extensions",out var types))note+="\n"+string.Join(" · ",types.Split('|').Take(7)).ToUpperInvariant();
+     if(fields.TryGetValue("supported_extensions",out var types))note+="\nSupported formats · "+types.ToUpperInvariant();
+     foreach(var field in fields.Where(x=>Regex.IsMatch(x.Key,@"^firmware\d+_path$"))){
+      var filename=field.Value;
+      if(string.Equals(fields.GetValueOrDefault(field.Key[..^4]+"opt"),"true",StringComparison.OrdinalIgnoreCase))continue;
+      if(filename!=""&&!Path.IsPathRooted(filename)&&!filename.Contains("..")&&!File.Exists(Path.Combine(ra.bios,filename)))note+="\nCheck required firmware · "+filename;
+     }
      Option(Id(ra.exe+"|"+core),"RetroArch · "+name,note,exists?new(ra.exe,"-L \""+dll+"\" \"{rom}\""):null);
     }
    }

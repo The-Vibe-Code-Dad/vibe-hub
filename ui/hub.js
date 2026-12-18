@@ -29,7 +29,7 @@ function status(d=lastStatus){lastStatus=d;if(!$('#status'))return;
  $('#status').innerHTML=`<span class="row ${d.connected?'online':''}" title="${q(d.charge||'')}">${icon('gamepad-2',22)}${d.connected?'<i class="dot"></i>':''}</span>${icon(d.network?'wifi':'wifi-off',18)}${d.pc>=0?d.pc+'%':''}<b id="clock">${new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b>`}
 function chromeUI(){
  document.documentElement.style.setProperty('--ac',col(P.color));
- document.documentElement.style.setProperty('--cols',Math.min(P.cols,Math.max(4,Math.floor(innerWidth/142))));
+ document.documentElement.style.setProperty('--cols',displayTools.columns());
  $('header').innerHTML=brand('Hub')+`<nav>${tabs.map(([t,ic])=>btn('nav',t,ic,t,t==tab?'active':'')).join('')}</nav><div class="grow"></div><div class="row tools">${btn('search','','search','','ghost','Search')+btn('settings','','settings-2','','ghost','Settings')+btn('quick','','panels-top-left','','ghost','Quick panel')}<button class="profile" ${data('profiles')}>${avatar(P)}<span>${q(P.name)}</span>${icon('chevron-down',16)}</button></div>`;
  $('footer').innerHTML=`<div class="row">${ctrl('A',bulk?'Select':'Open')+ctrl('B','Back')+ctrl('X','Favorite')+ctrl('Y','Details')+ctrl('LB  RB','Tabs')}</div><div class="row"><div class="row connection" id="status"></div>${btn('full','',full?'minimize':'maximize','','','Full screen · F11')+btn('min','','minus','','','Minimize')+btn('close','','x','','','Close Hub')}</div></div>`;status()
 }
@@ -37,15 +37,17 @@ function cover(g){
  const m=P.meta[g.id]||{},art=img(m.art)||img(g.art),logo=img(g.logo),i=G.indexOf(g),c=covers[Math.max(0,i)%covers.length];
  return `<div class="cover" style="--c1:${c[0]};--c2:${c[1]}"><div class="pattern"></div>${art?`<img loading="lazy" class="art" src="${art}">`:logo?`<img class="logo" src="${logo}">`:`<div class="monogram">${q(nm(g).split(/\s+/).filter(x=>/[a-z0-9]/i.test(x)).slice(0,2).map(x=>x[0]).join('').toUpperCase())}</div>`}${!g.online?`<div class="badge">${icon('hard-drive',14)}Offline</div>`:active[g.id]?'<div class="badge">Running</div>':''}${P.fav.includes(g.id)?`<div class="badge fav">${icon('star',15)}</div>`:''}</div>`
 }
-const tile=(g,compact=false)=>`<button class="tile ${selected.has(g.id)?'chosen':''}" ${data('game',g.id)} title="${q(nm(g))} · Y or right-click for details" draggable="true">${cover(g)}<b>${q(nm(g))}</b>${compact?'':`<small>${q(g.platform)}</small>`}</button>`;
+const tile=(g,compact=false)=>`<button class="tile ${selected.has(g.id)?'chosen':''}" ${data('game',g.id)} title="${q(displayTools.label(g))} · Y or right-click for details" draggable="true">${cover(g)}${displayTools.badge(g)}<b>${q(displayTools.label(g))}</b>${compact?'':`<small>${q(g.platform)}</small>`}</button>`;
 const platforms=()=>[...new Set(shown().map(g=>g.platform))].sort((a,b)=>Number(['Apps','Emulators'].includes(a))-Number(['Apps','Emulators'].includes(b))||a.localeCompare(b));
 function systemTile(name,i,items,custom=''){
+ items=displayTools.group(items);
  const ic=custom?'folder':name=='Apps'?'layout-grid':name=='Emulators'?'cpu':/Game Boy|PSP|DS/.test(name)?'smartphone':name=='GameCube'?'box':name=='PlayStation'?'disc-3':name=='Switch'?'columns-2':name=='PC'?'monitor':'gamepad-2';
  return `<button class="system" ${data(custom?'folder':'filter',custom||name)}><div class="symbol" style="--col:${colors[(i+1)%colors.length]}">${icon(ic,25)}</div><div class="grow"><b class="ell">${q(name)}</b><small>${items.length} ${items.length==1?'item':'items'}${items.length&&items.every(g=>!g.online)?' · offline':''}</small></div></button>`
 }
 const marks={"Game Boy":"gb","Game Boy Color":"gbc","Game Boy Advance":"gba","GameCube":"gc","Nintendo 64":"n64","PlayStation":"psx","Switch":"switch","Wii":"wii","Wii U":"wiiu","NES":"nes","SNES":"snes","Nintendo DS":"nds","Nintendo 3DS":"n3ds","PlayStation 2":"ps2","PlayStation 3":"ps3","PlayStation 4":"ps4","PlayStation 5":"ps5","Xbox Series X|S":"series","Xbox One":"xboxone","PSP":"psp","Genesis":"genesis","Master System":"mastersystem","Game Gear":"gamegear","Dreamcast":"dreamcast","Saturn":"saturn","Arcade":"arcade","Neo Geo":"neogeo","Xbox":"xbox","Xbox 360":"xbox360","Atari 2600":"atari2600","Atari 7800":"atari7800","PC Engine":"pcengine","Virtual Boy":"virtualboy","Amiga":"amiga","DOS":"dos","PS Vita":"psvita","32X":"sega32x","Sega CD":"segacd","Neo Geo Pocket":"ngp","WonderSwan":"wonderswan","Atari Jaguar":"atarijaguar","Atari Lynx":"atarilynx","Atari 5200":"atari5200","ColecoVision":"colecovision","Intellivision":"intellivision","Channel F":"channelf","Commodore 64":"c64","ZX Spectrum":"zxspectrum","PC":"pc","Steam":"steam"};
 const consoleColors={series:'#167e42',xboxone:'#126b31',ps4:'#155bb2',ps5:'#2358ab',gb:'#157b79',gc:'#6057bd',n64:'#3076a0',psx:'#3c59b5',switch:'#c03142',xbox:'#2e854d',xbox360:'#2e854d',ps2:'#2e53aa',ps3:'#3851a2',steam:'#2479b6',wii:'#48a7c4',psp:'#41509d',gba:'#5b59b1'};
 function platformTile(name,i,items){
+ items=displayTools.group(items);
  const key=marks[name],n=items.length,available=items.filter(g=>g.online).length;
  const caption=n+(n==1?' game':' games')+(available==0?' · Offline':available==n?'':' · '+available+' available');
  let art=key?`<span class="machine"><img draggable="false" src="platforms/${key}.${['ps5','series','xboxone'].includes(key)?'art.svg':'webp'}" alt=""></span><img draggable="false" class="wordmark" src="platforms/${key}.svg" alt="${q(name)}">`:`<strong>${q(name)}</strong>`;
@@ -64,7 +66,7 @@ function classicMove(k){
 function classicHome(games,systems){
  const mode=classicMode();
  let groups=[
- ['Quick launch','rocket','#ee8421',[...games.map(g=>['game',g.id,nm(g),g.platform,'play',g]),['addLauncher','','Add launcher','Windows app or shortcut','plus'],['filter','Ready','View all','Available now','library']]],
+ ['Quick launch','rocket','#ee8421',[...games.map(g=>['game',g.id,displayTools.label(g),displayTools.caption(g),'play',g]),['addLauncher','','Add launcher','Windows app or shortcut','plus'],['filter','Ready','View all','Available now','library']]],
  ['Platforms','gamepad-2','#55971e',[...systems.map(x=>['platform',x,x,(n=>n+(n==1?' title':' titles'))(shown().filter(g=>g.platform==x).length),'gamepad-2']),['addmenu','','Add games','Find games on your PC','folder-plus']]],
  ['Library','layers','#196bba',[['nav','Library','All games','Browse your games and apps','library'],['filter','Favorites','Favorites','Your starred games','star'],['filter','Recent','Recently played','Jump back in','history'],['nav','Collections','Collections','Your folders','layers'],['search','','Search','Find a title','search']]],
  ['System','settings-2','#7452a1',[['settings','Appearance','Appearance','Home menu and background','palette'],['profiles','','Switch player',P.name,'users'],['settings','Library','Game folders','Manage files and launchers','folder-search'],['settings','Emulators','Emulators','Programs and cores','cpu'],['settings','System','Startup & display','Full screen and sign-in','monitor'],['pad','','Vibe Pad','Controller settings','gamepad-2'],['close','','Exit VibeHub','Return to desktop','power']]]
@@ -82,7 +84,7 @@ function classicHome(games,systems){
 }
 
 let checkpoints={},resumeRequest=0,resumeFocus=false;
-const isLive=g=>active[g.id]?.owner===P.id&&active[g.id].last>0;
+const isLive=g=>active[g.id]?.owner===P.id&&!active[g.id].detached;
 const touched=s=>s.last??(s.seconds>0?s.begin:0);
 function resumeGames(){
  const rows=[],seen=new Set();
@@ -109,8 +111,8 @@ function saveTime(ms){
 }
 function resumeCard([g,s]){
  const meta=checkpoints[g.id]||{},live=isLive(g),linked=meta.linked&&!meta.save,other=active[g.id]&&!live;
- const state=meta.mode=='dolphin'||(meta.mode=='retro'&&P.autoState!==false);
- const action=live?'Resume':other?'Other player':!g.online?'Offline':state?'Load state':'Reopen';
+ const state=!P.hardcore&&!meta.incompatible&&(meta.mode=='dolphin'||(meta.mode=='retro'&&P.autoState!==false));
+ const action=live?'Resume':other?'Other player':!g.online?'Offline':state?meta.shared?'Review state':'Load state':g.kind==='steam'?'Open launcher':'Reopen';
  const line=linked?'Save unavailable':meta.save?'Saved '+saveTime(meta.save):'Played '+saveTime(touched(s));
  const art=img(meta.image)||img(P.meta[g.id]?.shots?.at(-1))||img(g.shots?.at(-1))||img(P.meta[g.id]?.art)||img(g.art);
  const title=[nm(g),g.platform,action,line,meta.file].filter(Boolean).join(' · ');
@@ -126,45 +128,46 @@ function resumeRow(){
 }
 function home(){
  const all=shown(),online=all.filter(g=>g.online),pins=P.dock.map(id=>byID[id]).filter(g=>g&&!P.hidden.includes(g.id));
- let games=[...new Set([...pins,...online.filter(g=>g.platform=="Launchers"),...online.filter(g=>g.kind=='app'),...online])].slice(0,Math.max(12,pins.length+online.filter(g=>g.platform=='Launchers').length));
+ let games=displayTools.group([...new Set([...pins,...online.filter(g=>g.platform=="Launchers"),...online.filter(g=>g.kind=='app'),...online])]).slice(0,Math.max(12,pins.length+online.filter(g=>g.platform=='Launchers').length));
  let systems=platforms().filter(x=>x!='Apps'&&x!='Emulators'&&x!='Launchers');
  if(classicMode())return classicHome(games,systems);
  let launch=games.length?`<div class="track" data-track="Quick launch">${games.map(g=>tile(g,true)).join('')}</div>`:btn('nav','Library','library','Open library');
  let consoles=systems.length?`<div class="console-grid">${systems.map((x,i)=>platformTile(x,i,all.filter(g=>g.platform==x))).join('')}</div>`:btn('addmenu','','folder-plus','Add games');
- return `<div class="landing ${resumeGames().length?'has-resumes':''}">${resumeRow()}<section aria-label="Quick launch">${sect('Quick launch','<div class="row">'+btn('addLauncher','','plus','Add launcher','ghost')+btn('filter','Ready','chevron-right','View all','ghost')+'</div>')}${launch}</section><section aria-label="Platforms">${sect('Platforms',btn('addmenu','','plus','Add games','ghost'))}${consoles}</section></div>`
+ return `<div class="landing ${resumeGames().length?'has-resumes':''}">${resumeRow()}<section aria-label="Quick launch">${sect('Quick launch','<div class="row">'+displayTools.editButton(games.length)+btn('addLauncher','','plus','Add launcher','ghost')+btn('filter','Ready','chevron-right','View all','ghost')+'</div>')}${launch}</section><section aria-label="Platforms">${sect('Platforms',btn('addmenu','','plus','Add games','ghost'))}${consoles}</section></div>`
 }
 function results(){
  let pool=filter=='Hidden'?G.filter(g=>P.hidden.includes(g.id)):shown(),f=P.folders.find(t=>t.id==folder);
  if(f)pool=pool.filter(g=>f.ids.includes(g.id));
  if(filter=='Favorites')pool=pool.filter(g=>P.fav.includes(g.id));
  else if(filter=='Recent')pool=recent();
- else if(filter=='Ready')pool=pool.filter(g=>g.online);
+ else if(filter=='Ready')pool=pool.filter(g=>extraTools.health(g)==='Ready');
  else if(filter=='Offline')pool=pool.filter(g=>!g.online);
  else if(filter=='Games')pool=pool.filter(g=>g.kind!='app');
  else if(platforms().includes(filter))pool=pool.filter(x=>x.platform==filter);
+ if(displayTools.smart.includes(filter))pool=displayTools.match(filter,pool);
  if(query)pool=pool.filter(g=>[g.name,nm(g),g.platform,P.meta[g.id]?.notes].join(' ').toLowerCase().includes(query.toLowerCase()));
  let order=P.orders[P.layout+P.cols]||[],map=new Map(order.map((k,i)=>[k,i])),dur={},last={};
  for(let l of P.log){dur[l.id]=(dur[l.id]||0)+l.seconds;last[l.id]=Math.max(last[l.id]||0,l.begin)}
  if(P.sort=='Title')pool.sort((a,b)=>nm(a).localeCompare(nm(b)));
  else if(P.sort=='Most played')pool.sort((a,b)=>(dur[b.id]||0)-(dur[a.id]||0));
  else if(P.sort=='Last played')pool.sort((a,b)=>(last[b.id]||0)-(last[a.id]||0));
- else if(filter!='Recent')pool.sort((a,b)=>(map.get(a.id)??999999)-(map.get(b.id)??999999)||Number(b.online)-Number(a.online));
- return pool
+ else if(!displayTools.automatic(filter))pool.sort((a,b)=>(map.get(a.id)??999999)-(map.get(b.id)??999999)||Number(b.online)-Number(a.online));
+ return displayTools.group(pool)
 }
 function library(){
- let f=P.folders.find(a=>a.id==folder),pool=results(),opts=['All','Ready','Games','Favorites','Recent','Offline','Hidden',...platforms()],pg='',title=f?.name||(query?'Search results':'Library'),count=pool.length;
+ let f=P.folders.find(a=>a.id==folder),pool=results(),opts=['All','Ready','Games','Favorites','Recent','Offline','Hidden',...displayTools.smart,...platforms()],pg='',title=f?.name||(query?'Search results':'Library'),count=pool.length;
  if(P.layout=='Pages'){
-  let n=P.cols*P.rows,pages=Math.max(1,Math.ceil(pool.length/n));page=Math.min(page,pages-1);pool=pool.slice(n*page,n*(page+1));
+  let n=displayTools.columns()*P.rows,pages=Math.max(1,Math.ceil(pool.length/n));page=Math.min(page,pages-1);pool=pool.slice(n*page,n*(page+1));
   pg=`<div class="row">${btn('page',-1,'chevron-left','','','Previous')}${page+1} / ${pages}${btn('page',1,'chevron-right','','','Next')}</div>`
  }
- return `<div class="row title wrap"><h1 class="grow ell">${q(title)} <small>${count}</small></h1>${pg}${f?btn('editFolder',f.id,'pencil','Edit'):''}${btn('bulk','','list-checks',bulk?'Done':'Select')+btn('random','','shuffle','Random')+btn('addmenu','','plus','Add games','primary')}</div>
+ return `<div class="row title wrap"><h1 class="grow ell">${q(title)} <small>${count}</small></h1>${pg}${f?btn('editFolder',f.id,'pencil','Edit'):''}${displayTools.editButton(count)}${btn('bulk','','list-checks',bulk?'Done':'Select')+btn('random','','shuffle','Random')+btn('addmenu','','plus','Add games','primary')}</div>
  <div class="row filters wrap">${f||query?btn('filter','All','x',query||'Leave collection'):select('filter',opts,filter)}${!f&&!query?btn('filter','Favorites','star','Favorites',filter=='Favorites'?'active':''):''}${select('sort',['Default','Title','Most played','Last played'],P.sort)}<div class="grow"></div>${select('layout',['Grid','Posters','Pages','Row','Cover flow'],P.layout)}${btn('zoom',1,'zoom-out','','','Smaller tiles')+btn('zoom',-1,'zoom-in','','','Larger tiles')}</div>
  ${bulk?`<div class="row filters wrap"><b>${selected.size} selected</b>${btn('selectAll','','check-check','All results')+btn('addTo','','folder-plus','Collect')+btn('batchFav','','star','Favorite')+btn('batchHide','','eye-off',filter=='Hidden'?'Unhide':'Hide')+(f?btn('batchOut',f.id,'folder-minus','Remove from collection'):'')}</div>`:''}
  ${pool.length?`<div class="grid ${P.layout=='Row'?'strip':P.layout=='Cover flow'?'flow':P.layout=='Posters'?'posters':''}">${pool.map(g=>tile(g)).join('')}</div>`:empty('library','No titles here',f?'Open a game’s details to add it to this collection.':'Try another filter or add games to your library.',btn('filter','All','layout-grid','View all'))}`
 }
 function collections(){
  let all=shown();
- return `<div class="title row between"><h1>Collections</h1>${btn('newFolder','','folder-plus','New collection','primary')}</div>${sect('My collections')}<div class="systems">${P.folders.map((f,i)=>systemTile(f.name,i,all.filter(g=>f.ids.includes(g.id)),f.id)).join('')}${btn('newFolder','','plus','Create collection')}</div>${sect('Smart folders')}<div class="systems">${['Favorites','Recent','Ready','Offline',...platforms()].map((n,i)=>systemTile(n,i,n=='Favorites'?all.filter(g=>P.fav.includes(g.id)):n=='Recent'?recent():n=='Ready'?all.filter(g=>g.online):n=='Offline'?all.filter(g=>!g.online):all.filter(g=>g.platform==n))).join('')}</div>`
+ return `<div class="title row between"><h1>Collections</h1>${btn('newFolder','','folder-plus','New collection','primary')}</div>${sect('My collections')}<div class="systems">${P.folders.map((f,i)=>systemTile(f.name,i,all.filter(g=>f.ids.includes(g.id)),f.id)).join('')}${btn('newFolder','','plus','Create collection')}</div>${sect('Smart folders')}<div class="systems">${['Favorites','Recent','Ready','Offline',...displayTools.smart,...platforms()].map((n,i)=>systemTile(n,i,n=='Favorites'?all.filter(g=>P.fav.includes(g.id)):n=='Recent'?recent():n=='Ready'?all.filter(g=>extraTools.health(g)==='Ready'):n=='Offline'?all.filter(g=>!g.online):displayTools.match(n,all))).join('')}</div>`
 }
 function stats(log){return `<div class="stats">${[[time(sum(log)),'Time played'],[log.length,'Sessions'],[new Set(log.map(x=>x.id)).size,'Titles opened']].map(([v,t])=>`<div class="panel"><small>${t}</small><b>${v}</b></div>`).join('')}</div>`}
 function chart(log){
@@ -214,9 +217,9 @@ function music(play){
 }
 function musicPanel(){return `<div class="row inset">${btn('music','','music','Choose track')}${P.music?btn('musicToggle','','play','Play / pause'):''}<div class="grow"></div><small>System media</small>${[['prev','skip-back'],['play','play'],['next','skip-forward']].map(([v,i])=>btn('transport',v,i,'','',v)).join('')}</div>`}
 function quick(){
- let running=Object.entries(active).filter(([id])=>byID[id]);
+ let running=Object.entries(active).filter(([id,s])=>byID[id]&&s.owner===P.id&&!s.detached);
  show('quick','Quick panel',`<div class="stack">${running.length?running.map(([id,s])=>`<div class="row">${option('play',id,'play',nm(byID[id]),time(s.seconds))}${btn('stop',id,'square','Close window')}</div>`).join(''):''}
- <div class="options">${option('addmenu','','folder-search','Find ROMs')+option('settings','System','settings-2','Startup & display')+option('profiles','','users','Switch player')+option('pad','','gamepad-2','Vibe Pad')+option('random','','shuffle','Random title')+option('gallery','','images','Screenshots')}</div>${musicPanel()}
+ <div class="options">${option('addmenu','','folder-search','Find ROMs')+option('settings','System','settings-2','Startup & display')+option('profiles','','users','Switch player')+option('pad','','gamepad-2','Vibe Pad')+option('random','','shuffle','Random title')+option('gallery','','images','Screenshots')}</div>${displayTools.quick()}<div class="options">${extraTools.entry('addons','','archive','Add-ons & recovery','Saves, thumbnails and achievements')+extraTools.entry('notes','','library','What’s new','VibeHub '+version)}</div>${musicPanel()}
  <div class="row">${btn('transport','down','volume-1','Quieter')+btn('transport','up','volume-2','Louder')+btn('transport','mute','volume-x','Mute')}</div>
  <div class="options">${[['wifi','wifi','Wi-Fi'],['bt','bluetooth','Bluetooth'],['display','monitor','Display'],['quiet','bell-off','Notifications'],['audio','audio-lines','Sound'],['power','battery','Power'],['friends','messages-square','Steam friends'],['discord','message-circle','Discord']].map(([v,i,n])=>option('link',v,i,n)).join('')}</div></div>`)
 }
@@ -227,7 +230,7 @@ function settings(which=settingsTab){
  const setting=(t,desc,action)=>`<div class="row setting"><div class="grow"><b>${q(t)}</b><p>${q(desc)}</p></div>${action}</div>`;
  const toggle=(k,on)=>`<button class="switch ${on?'on':''}" aria-label="${q(k)}" ${data('toggle',k)}></button>`;
  if(which=='Appearance'){
-  body+=setting('Home menu','Saved for this player. Use A to cycle styles.',select('menu',menuStyles,P.menu))
+  body+=setting('Home menu','Saved for this player. Use A to cycle styles.',select('menu',menuStyles,P.menu))+displayTools.appearance(setting)
   +setting('Accent color','Also used on your player icon.',`<div class="row">${swatches(P.color)}</div>`)
   +setting('Home wallpaper',img(P.wall)?'Custom wallpaper · Reset to return to Purple Lounge.':'Purple Lounge · Default background',btn('wall','','image','Browse')+(P.wall?btn('resetWall','','rotate-ccw','','','Reset'):''))
   +setting('Library layout','Drag tiles to reorder. Each size keeps its own order.',select('view',['Grid','Posters','Pages','Row','Cover flow'],P.layout))
@@ -248,11 +251,14 @@ function settings(which=settingsTab){
   body+=setting('Find emulators','Choose trusted emulator folders or check Windows shortcuts.',btn('setup-start','','folder-search','Setup'))+`<p>Check installed emulators and RetroArch cores for each platform. Choose a system to change its player.</p><div class="row" style="margin:1rem 0">${select('system',systems,systems[0])}${btn('playerConfig','','settings-2','Configure','primary')}</div>`+suggestedSystems(true)
  }
  if(which=='System'){
-  body+=setting('Start Hub with Windows','Open your library when you sign in.',toggle('start',appStart))+setting('Start Pad with Windows','Run desktop controls quietly in the system tray.',toggle('padStart',padStart))+setting('Open Hub full screen','Apply every time Hub starts.',toggle('launchFull',launchFull))+setting('Full screen now','Switch this window or press F11.',toggle('full',full))+
+  body+=setting('VibeHub & Vibe Pad','Version '+version,extraTools.button('notes','','library','What’s new'))+
+  setting('Add-ons & recovery','Ludusavi, thumbnails, achievements and save files',extraTools.button('addons','','archive','Manage'))+
+  setting('Start Hub with Windows','Open your library when you sign in.',toggle('start',appStart))+setting('Start Pad with Windows','Run desktop controls quietly in the system tray.',toggle('padStart',padStart))+setting('Open Hub full screen','Apply every time Hub starts.',toggle('launchFull',launchFull))+setting('Full screen now','Switch this window or press F11.',toggle('full',full))+
   setting('Game previews','Keep one local image per recent game. Windows may outline the captured window.',toggle('previews',P.previews!==false))+
   setting('RetroArch checkpoints','Use a separate state folder for this player. Compatible cores save on clean exit.',toggle('autoState',P.autoState!==false))+
-  setting('Controller and keyboard','Manage pointer speed, game mode and QWERTY.',btn('pad','','gamepad-2','Vibe Pad'))+
-  setting('Player backup','Includes all profiles and imported art and music. Games and emulator paths stay on this PC.',btn('backup','','archive','Export')+btn('restore','','archive-restore','Restore'))+
+  setting('Private RetroArch in-game saves','With checkpoints on, use a separate save folder for this player. Existing shared saves stay in place.',toggle('privateSaves',!!P.privateSaves))+
+  setting('Controller and keyboard','Manage pointer speed, game mode and QWERTY.'+(lastStatus.desktop===false?' Desktop controls unavailable. Connect desktop in Vibe Pad.':'')+'',btn('pad','','gamepad-2','Vibe Pad'))+
+  setting('Player backup','Profiles, art and music only. Back up game saves separately in Add-ons & recovery.',btn('backup','','archive','Export')+btn('restore','','archive-restore','Restore'))+
   setting('Local data','Library settings and profile files.',btn('link','data','folder','Open folder'))+sect('Controller shortcuts')+
   '<p>Left stick or D-pad moves. A selects. B goes back. X toggles a favorite. Y opens details. Use the bumpers to change tabs, Menu for quick controls, and View for search. Press both sticks to return from a game. Right-click a tile for details.</p>'
  }
@@ -308,16 +314,17 @@ function details(id,t='Overview'){
  let g=byID[id];if(!g)return toast('This title is no longer in the library');
  context=id;gameTab=t;let m=P.meta[id]||{},f=P.fav.includes(id),pin=P.dock.includes(id),h=P.hidden.includes(id);
  let ttl=nm(g);
- let body=`<div class="detail">${cover(g)}<div class="stack"><small>${q(g.platform)} · ${g.online?'Available':'Offline'}</small><h2>${q(ttl)}</h2><div class="row wrap">${g.online?btn('play',id,'play',active[id]?'Resume':'Launch','primary'):btn('scan','','refresh-cw','Rescan','primary')}${btn('fav',id,'star',f?'Unfavorite':'Favorite')+btn('pin',id,pin?'pin-off':'pin',pin?'Unpin':'Pin')}</div></div></div>
+ let body=`<div class="detail">${cover(g)}<div class="stack"><small>${q(g.platform)} · ${q(extraTools.health(g))}</small><h2>${q(ttl)}</h2><div class="row wrap">${g.online?btn('play',id,'play',active[id]?.owner===P.id?'Resume':active[id]?'Switch player':'Launch','primary'):btn('scan','','refresh-cw','Rescan','primary')}${btn('fav',id,'star',f?'Unfavorite':'Favorite')+btn('pin',id,pin?'pin-off':'pin',pin?'Unpin':'Pin')}${displayTools.discButton(id)}</div></div></div>
  <div class="row filters wrap">${['Overview','Media','Activity','Achievements'].map(t=>btn('gameTab',t,'',t,t==gameTab?'active':'')).join('')}</div>`;
- if(t=='Overview')body+=`<div class="stack">${!g.online?'<p>Reconnect the game drive and rescan, or add the file from its current location.</p>':''}<p>${q(m.desc||g.summary)}</p>${m.notes?`<div class="inset">${q(m.notes)}</div>`:''}<small style="overflow-wrap:anywhere">${q(g.path)}</small><div class="options">${option('addTo',id,'folder-plus','Collections')+option('edit',id,'pencil','Edit details')+option('hide',id,h?'eye':'eye-off',h?'Restore to library':'Hide for this player')+(g.kind=='rom'?option('playerConfig',g.platform,'cpu','Emulator',lib.cfg.players[g.platform]?.exe.split('\\').pop()||'Choose a player'):'')+(g.kind!='app'?option('link','time','clock','HowLongToBeat')+option('link','trailer','film','Find a trailer'):'')+(active[id]?option('stop',id,'square','Close window'):'')}</div></div>`;
+ if(t=='Overview')body+=`<div class="stack">${!g.online?'<p>Reconnect the game drive and rescan, or add the file from its current location.</p>':''}<p>${q(m.desc||g.summary)}</p>${m.notes?`<div class="inset">${q(m.notes)}</div>`:''}<small style="overflow-wrap:anywhere">${q(g.path)}</small><div class="options">${option('addTo',id,'folder-plus','Collections')+option('edit',id,'pencil','Edit details')+option('hide',id,h?'eye':'eye-off',h?'Restore to library':'Hide for this player')+(g.kind=='rom'?option('playerConfig',g.platform,'cpu','Emulator',lib.cfg.players[g.platform]?.exe.split('\\').pop()||'Choose a player'):'')+(g.kind!='app'?option('link','time','clock','HowLongToBeat')+option('link','trailer','film','Find a trailer'):'')+(active[id]?.owner===P.id&&!active[id]?.detached?option('stop',id,'square','Close window'):'')}</div></div>`;
  if(t=='Overview'&&g.kind!='app'){
   let cp=checkpoints[id];
-  body+=`<div class="inset row wrap" style="margin-top:1rem"><div class="grow"><b>Last save</b><p>${q(cp?.save?cp.file+' · '+saveTime(cp.save):'Link a save if the game manages its own files.')}</p><small>Compatible emulator states can load directly. Other games use their own Continue menu.</small></div>${btn('linkSave',id,'folder-open','Link save')+btn('unlinkSave',id,'rotate-ccw','Auto-detect')}</div>`
+  body+='<div class="options">'+(g.kind=='rom'?extraTools.entry('health',id,'cpu','Launch check',extraTools.health(g)+' · Set a game override'):'')+extraTools.entry('backups',id,'archive','Save & backup',m.automatic?'Automatic backups on':'Recovery and local backup')+'</div>';
+  body+=`<div class="inset row wrap" style="margin-top:1rem"><div class="grow"><b>Last save</b><p>${q(cp?.save?cp.file+' · '+saveTime(cp.save):'Link a save if the game manages its own files.')}</p><small>${cp?.image?cp.capture?'Window preview':'Save image':'Game artwork'} · ${cp?.incompatible?'Different core or version. Switch back or recover an earlier state.':'Use Continue in game for ordinary saves.'}</small></div>${btn('linkSave',id,'folder-open','Link save')+btn('unlinkSave',id,'rotate-ccw','Auto-detect')}</div>`
  }
  if(t=='Media')body+=`<div class="stack"><div class="row wrap">${btn('art',id,'image','Choose cover')+btn('findArt',id,'search','Steam artwork')+btn('shots',id,'images','Add screenshots')+(m.art?btn('clearArt',id,'rotate-ccw','Reset'):'')}</div>${galleries([g])}</div>`;
  if(t=='Activity')body+=activity(id);
- if(t=='Achievements')body+=`<p>Open your achievement service to view its progress. You can also keep a personal completion checklist here.</p><div class="row" style="margin:1rem 0">${btn('link',g.steam?'achievements':'steam','trophy','Steam')+btn('link','retro','medal','RetroAchievements')}</div><div class="stack">${(m.goals||[]).map((o,i)=>option('goal',i,o.done?'check-circle':'circle',o.text,'',o.done)).join('')}<div class="row"><input id="goal" maxlength="90" placeholder="New goal">${btn('addGoal','','plus','Add')}</div></div>`;
+ if(t=='Achievements')body+=extraTools.achievements(g)+`<p>Open your achievement service to view its progress. You can also keep a personal completion checklist here.</p><div class="row" style="margin:1rem 0">${btn('link',g.steam?'achievements':'steam','trophy','Steam')+btn('link','retro','medal','RetroAchievements')}</div><div class="stack">${(m.goals||[]).map((o,i)=>option('goal',i,o.done?'check-circle':'circle',o.text,'',o.done)).join('')}<div class="row"><input id="goal" maxlength="90" placeholder="New goal">${btn('addGoal','','plus','Add')}</div></div>`;
  show('details','Title details',body)
 }
 let toCollect=[];
@@ -346,6 +353,8 @@ function beep(){
  try{let c=audioCtx??=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=620;g.gain.value=.025;g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.08);o.start();o.stop(c.currentTime+.085)}catch{}
 }
 async function act(a,v=''){
+ if(displayTools.handle(a,v))return;
+ if(a.startsWith('extra-'))return extraTools.run(a.slice(6),v);
  if(a.startsWith('setup-'))return setupFlow.run(a.slice(6),v);
  if(a==='exportFolders'){if(await api(a))toast('Game folder map exported');return}
  let g=byID[v],m=()=>P.meta[context]??={},fld=P.folders.find(x=>x.id==v),title=byID[context]?nm(byID[context]):'';
@@ -385,19 +394,19 @@ async function act(a,v=''){
   }
   case 'resume':
    focusId=v;resumeFocus=true;
-   if(!isLive(g)&&(!g.online||g.kind=='rom'&&!lib.cfg.players[g.platform]))return details(v);
+   if(!isLive(g)&&(!g.online||g.kind=='rom'&&!extraTools.handler(g)))return details(v);
    return act('continue',v);
   case 'game':
    focusId=v;
    if(bulk){if(selected.has(v))selected.delete(v);else selected.add(v);render();return}
-   if(!g.online||g.kind=='rom'&&!lib.cfg.players[g.platform])return details(v);
+   if(!g.online||g.kind=='rom'&&!extraTools.handler(g))return details(v);
    return act('play',v);
   case 'continue':case 'play':
-   if(!g||!isLive(g)&&!g.online)return details(v);
-   if(!isLive(g)&&g.kind=='rom'&&!lib.cfg.players[g.platform])return config(g.platform);
-   music(false);close();toast((isLive(g)?'Resuming ':'Opening ')+nm(g));await api('play',{game:v,owner:P.id,resume:a=='continue',capture:P.previews!==false,autoState:P.autoState!==false});return;
+   return extraTools.launch(g,a==='continue');
   case 'stop':return show('confirm','Close this window?',`<div class="stack"><p>Save your progress in the game first. Vibe will ask the app to close normally.</p>${btn('confirmStop',v,'square','Request close','primary')}</div>`);
-  case 'confirmStop':await api('stop',{game:v});close();return;
+  case 'confirmStop':{
+    let response=await api('stop',{game:v,owner:P.id,session:active[v]?.key});close();if(response==='manual')toast('Save and quit in the game.');return
+   }
   case 'random':{
    let choices=(tab=='Library'?results():shown()).filter(g=>g.online),games=choices.filter(g=>g.kind!='app');
    if(games.length)choices=games;
@@ -430,7 +439,7 @@ async function act(a,v=''){
    else if(v=='padStart')padStart=await api('padStart',{v:!padStart});
    else if(v=='launchFull')launchFull=await api('launchFull',{v:!launchFull});
    else if(v=='full')return act('full');
-   else if(v=='sfx')P.sfx=!P.sfx;
+   else if(v=='sfx'||v=='privateSaves')P[v]=!P[v];
    else if(v=='previews'||v=='autoState'){P[v]=P[v]===false;if(v=='previews')await api('previewSetting',{owner:P.id,capture:P[v]});refreshResume();render()}
    else return rescan('source',{system:v,v:!lib.cfg[v]});
    save();settings();if(lastPad)dialog.querySelector('button[data-a="toggle"][data-v="'+v+'"]')?.focus();return;
@@ -537,6 +546,7 @@ function move(dir){
 function control(k){
  const el=document.activeElement,id=['game','resume'].includes(el?.dataset?.a)?el.dataset.v:'';
  lastPad=true;document.body.classList.add('padmode');
+ if(displayTools.control(k))return;
  if(k=='b')return back();
  if(!modal&&tab=='Home'&&classicMode()&&['left','right','up','down'].includes(k)&&!el.closest('header,footer'))return classicMove(k);
  if(['lt','rt'].includes(k)&&el.matches('select')){
@@ -584,6 +594,7 @@ document.addEventListener('keydown',e=>{
  if(['x','y'].includes(e.key.toLowerCase()))control(e.key.toLowerCase())
 });
 window.receive=d=>{
+ if(d.notice)toast(d.notice);
  if(d.scanning)toast("Scanning your selected location…");
  if(d.refresh&&P){setLib(d.refresh);refreshResume();render();if(modal=='details'&&byID[context])details(context,gameTab);toast('Drives updated · '+G.filter(g=>g.online).length+' available')}
  if(d.status)status(d);
@@ -593,7 +604,7 @@ window.receive=d=>{
   let changed=d.end||d.parked||!active[s.id]||!active[s.id]?.last&&s.last;
   if(d.end)delete active[s.id];else active[s.id]=s;
   let i=owner.log.findIndex(l=>l.key==s.key);
-  if(i>=0)owner.log[i]=s;else owner.log.push(s);
+  if(!s.detached&&touched(s)){if(i>=0)owner.log[i]=s;else owner.log.push(s);}
   save();
   if(d.parked&&P.id==s.owner){
    close();tab='Home';lastPlatform='';focusId=s.id;resumeFocus=true;lastPad=true;bulk=false;fromHome=false;

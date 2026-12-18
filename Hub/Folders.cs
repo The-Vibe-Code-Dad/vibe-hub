@@ -7,10 +7,16 @@ static class Locations {
    throw new IOException("Choose a local folder or mapped drive.");
   return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
  }
+ // An imported origin is an identity hint only. Never open a foreign path.
+ public static string Origin(string p){
+  if(!p.StartsWith('/'))return Local(p);
+  if(p.StartsWith("//")||p.Length>4096||p.Contains('\0')||p.Split('/').Any(x=>x is ".." or "."))throw new IOException("Invalid folder origin.");
+  return p.Length==1?p:p.TrimEnd('/');
+ }
  public static void Link(Setup setup,Source source,int index=-1){
   var path=Local(source.path);
   if(source.platform!=""&&!Library.Platforms.Contains(source.platform))throw new IOException("Select a supported platform.");
-  var origin=string.IsNullOrEmpty(source.origin)?path:Local(source.origin);
+  var origin=string.IsNullOrEmpty(source.origin)?path:Origin(source.origin);
   if(setup.sources.Where((s,i)=>i!=index).Any(s=>Same.Equals(Path.TrimEndingDirectorySeparator(s.path),path)
       ||Same.Equals(string.IsNullOrEmpty(s.origin)?s.path:s.origin,origin)))
    throw new IOException("This folder is already linked. Use Relink to change its location.");
@@ -24,7 +30,10 @@ static class Locations {
   var check=new Setup();
   foreach(var row in map.folders){
    if(row==null)throw new IOException("Missing folder.");
-   Link(check,row);
+   var path=Origin(row.path);var origin=Origin(string.IsNullOrEmpty(row.origin)?path:row.origin);
+   if(row.platform!=""&&!Library.Platforms.Contains(row.platform))throw new IOException("Unknown platform.");
+   if(check.sources.Any(s=>Same.Equals(s.path,path)||Same.Equals(s.origin,origin)))throw new IOException("Duplicate or case-conflicting folder. Rename one before importing.");
+   check.sources.Add(row with {path=path,origin=origin});
   }
   return new(1,check.sources);
  }
@@ -39,7 +48,14 @@ partial class Library {
  static bool Under(string path,string root)=>root!=""&&path.StartsWith(Path.EndsInDirectorySeparator(root)?root:root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
  string GameId(string path){
   foreach(var src in roots)if(Under(path,src.path)){
-   if(!string.IsNullOrEmpty(src.origin))return Id(Path.Combine(src.origin,Path.GetRelativePath(src.path,path)));
+   if(!string.IsNullOrEmpty(src.origin)){
+    var rel=Path.GetRelativePath(src.path,path);
+    if(src.origin.StartsWith('/')){
+     string key=src.origin.TrimEnd('/')+"/"+rel.Replace('\\','/');
+     return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..20];
+    }
+    return Id(Path.Combine(src.origin,rel));
+   }
    break;
   }
   if(originalES!=""&&Under(path,currentES))return Id(Path.Combine(originalES,Path.GetRelativePath(currentES,path)));
