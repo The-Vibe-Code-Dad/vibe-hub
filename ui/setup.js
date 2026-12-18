@@ -9,22 +9,30 @@ const setupFlow=(()=>{
   return `<div class="row between wrap"><label>Platform ${select('suPlatform',['Auto-detect',...lib.systems],source.platform||'Auto-detect')}</label>
    <label class="row"><input type="checkbox" id="suDeep" ${source.deep!==false?'checked':''}>Include subfolders</label></div>`
  }
+ function discoveries(apps,action=''){
+  if(!apps)return '';
+  const emus=apps.filter(a=>a.emulator),names=[...new Set(emus.map(a=>a.title))];
+  const label=emus.length?emus.length+' emulator'+(emus.length===1?'':'s')+' detected':'No emulators detected';
+  const note=names.length?names.slice(0,5).join(' · ')+(names.length>5?' and '+(names.length-5)+' more':''):'Add separate emulator folders if your programs are stored elsewhere.';
+  return `<div class="su-detected" role="status">${sub(label,note,action,emus.length?'cpu':'folder-search')}</div>`
+ }
  function locations(){
   const {cfg:c,pending,previous,hasSteam,hasEs,steam,es,esRoms}=model;
   if(detail==='folder'){
    const old=c.sources[index];
-   return `<div class="su-copy"><h2>${old?'Folder options':'Choose a game folder'}</h2><p>${q(old?.path||'Choose a drive or a folder in the Windows picker. Use the left stick to move the pointer and A to click.')}</p></div>
+   return `<div class="su-copy"><h2>${old?'Folder options':'Choose game folders'}</h2><p>${q(old?.path||'Select one or more folders in the Windows picker. These options apply to the new folders.')}</p></div>
     ${folderOptions(old)}<div class="row">${button(old?'edit':'add',old?'Apply':'Browse folders…',old?'check':'folder-open','primary',index)}</div>`
   }
   let rows=c.sources.map((s,i)=>sub(s.path,(s.platform||'Auto-detect')+(s.deep?' · Includes subfolders':' · Top level only'),
    button('folder','Options','','',i)+button('relink','Relink','','',i)+btn('setup-remove',i,'x','','','Unlink game folder'))).join('');
   let imported=pending.map((s,i)=>sub(s.path,'From folder map · '+(s.platform||'Auto-detect'),button('mapRow','Link folder','folder-open','',i)+button('ignore','Skip','','',i))).join('');
   return `<div class="su-copy"><h2>Where are your games?</h2>
-   <p>Link folders for all players on this PC. Your games and saves stay where they are.</p></div>
-   <div class="row wrap">${button('browse','Choose folder','folder-plus','primary')+button('map','Import folder map','folder-input')+button('folder','Scan options','sliders-horizontal','','-1')}</div>
+   <p>Choose one or more folders. Hub looks for emulators there too. Add more folders to include another drive.</p></div>
+   <div class="row wrap">${button('browse',c.sources.length?'Add more folders':'Choose folders','folder-plus','primary')+button('map','Import folder map','folder-input')+button('folder','Scan options','sliders-horizontal','','-1')}</div>
+   ${c.sources.length?discoveries(model.apps):''}
    ${previous&&!usedPrevious?sub('Previous library','Bring back the locations, apps and emulator choices from this PC.',button('previous','Use previous','history')):''}
    ${imported?'<h3>Match each folder to this PC</h3>'+imported:''}
-   ${rows?'<h3>Game folders</h3>'+rows:''}
+   ${rows?'<h3>Game folders · '+c.sources.length+'</h3>'+rows:''}
    <h3>Other libraries</h3>
    ${sub('Steam',hasSteam?steam:'Choose the folder containing steamapps.',button('steamHome','Browse')+toggle('steam',c.steam),'gamepad-2')}
    ${sub('ES-DE',hasEs?es:'Choose the folder containing settings and gamelists.',button('esHome','Browse')+toggle('esde',c.esde),'library')}
@@ -35,14 +43,16 @@ const setupFlow=(()=>{
   const pins=c.launchers.map((p,i)=>!apps.some(a=>pathEq(p,a.path))?sub(p,'Quick launch',button('unpin','Unlink','','',i)):'').join('');
   const list=apps.map((app,i)=>{
    const on=c.launchers.some(p=>pathEq(p,app.path));
-   return sub(app.title,app.path,button('pin',on?'Added':'Add',on?'check':'plus',on?'chosen':'',i))
+   return sub(app.title,app.path,button('pin',on?'Pinned':'Pin to Home',on?'check':'plus',on?'chosen':'',i))
   }).join('');
-  return `<div class="su-copy"><h2>Find emulators & apps</h2><p>Choose trusted folders for portable emulators. You’ll pick the program for each platform after the scan.</p></div>
-   <div class="row wrap">${button('programs','Emulator folder','folder-plus','primary')+button('launcher','Add launcher','rocket')}</div>
+  return `<div class="su-copy"><h2>Emulators & apps</h2><p>Hub checks your game folders automatically. Choose each platform’s emulator and core in Review.</p></div>
+   ${discoveries(apps,button('detect','Scan again','refresh-cw'))}
+   <div class="row wrap">${button('programs',c.programFolders.length?'Add more folders':'Add emulator folders','folder-plus','primary')+button('launcher','Add launcher','rocket')}</div>
    ${sub('Check Windows shortcuts','Look for known apps on the desktop and in the Start menu.',toggle('shortcuts',c.shortcuts),'monitor')}
+   ${c.programFolders.length?'<h3>Extra emulator folders · '+c.programFolders.length+'</h3>':''}
    ${c.programFolders.map((p,i)=>sub(p,'Includes subfolders',button('removePrograms','Unlink','','',i))).join('')}
    ${warnings.map(w=>`<small class="su-warn">${q(w)}</small>`).join('')}
-   ${pins||list?'<h3>Quick launch</h3><p>Choose the apps you want on Home.</p>'+pins+list:'<p>You can continue without an emulator. You’ll still see suggestions for your games.</p>'}`
+   ${pins||list?'<h3>Detected programs & launchers</h3><p>Pin a shortcut to Quick launch if you want it on Home.</p>'+pins+list:'<p>You can continue without an emulator. You’ll still see suggestions for your games.</p>'}`
  }
  function selected(c,p){return !!p&&!!c.player&&pathEq(c.player.exe,p.exe)&&c.player.args===p.args}
  function review(){
@@ -101,6 +111,7 @@ const setupFlow=(()=>{
    if(cmd==='stop'&&dialog.querySelector('.su-busy [data-a="setup-stop"]'))await api('setup',{cmd:'stopScan'});
    return
   }
+  if(cmd==='find'){await run('start');if(model&&modal==='setup')return run('apps');return}
   if(cmd==='up'||cmd==='stop')return backOne();
   if(cmd==='guide')return api('link',{key:'cores'});
   if(cmd==='folder'){detail='folder';index=Number(v);paint();return}
@@ -115,9 +126,9 @@ const setupFlow=(()=>{
   const area=dialog.querySelector('.su-wizard');
   const previousFocus=document.activeElement;
   let progress;
-  if(area&&['review','finish','shortcuts','apps','programs','removePrograms'].includes(cmd)){
+  if(area&&['review','finish','shortcuts','apps','programs','removePrograms','detect','add','browse','edit','remove','relink','mapRow','previous'].includes(cmd)){
    progress=document.createElement('div');progress.className='su-busy';
-   progress.innerHTML='<b>'+(cmd==='review'?'Scanning selected locations…':cmd==='finish'?'Saving library…':'Checking programs…')+'</b>'+(cmd==='finish'?'':button('stop','Cancel scan','x'));
+   progress.innerHTML='<b>'+(cmd==='review'?'Scanning selected locations…':cmd==='finish'?'Saving library…':'Detecting emulators in your folders…')+'</b>'+(cmd==='finish'?'':button('stop','Cancel scan','x'));
    area.append(progress);progress.querySelector('button')?.focus({preventScroll:true})
   }
   try{
@@ -131,6 +142,10 @@ const setupFlow=(()=>{
     else toast(cmd==='skip'?'Open Setup from Settings → Library anytime.':'Library saved');
     model=null;return;
    }
+   if(model&&['browse','add','programs'].includes(cmd)){
+    const key=cmd==='programs'?'programFolders':'sources';
+    if(data.cfg[key].length===model.cfg[key].length)toast('These folders are already linked.');
+   }
    model=data;
    if(cmd==='previous')usedPrevious=true;
    if(cmd==='apps')page=1;
@@ -141,5 +156,5 @@ const setupFlow=(()=>{
    paint(cmd,v)
   }catch(e){toast(e.message)}finally{busy=false;if(progress?.isConnected){progress.remove();previousFocus?.focus({preventScroll:true})}}
  }
- return {run};
+ return {run,discoveries};
 })();

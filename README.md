@@ -2,9 +2,9 @@
 
 A local game library and gamepad desktop controller for Windows and Linux. See the [Linux installation and controller guide](linux/README.md) for Debian packages, portable archives, desktop permissions and migrating game folders. See [VERSION](VERSION) for the current release and [CHANGELOG.md](CHANGELOG.md) for changes.
 
-## Version 2.4.1
+## Version 2.4.2
 
-Open **Menu → What’s new** for patch notes. See the [release guide](docs/guide-2.4.1.md) and [Save & switch decisions](docs/handoff.md) for handoffs, clean exit backups, private saves, display presets and the test limits. The guide describes the optional Ludusavi Windows companion. A source build can point to a separate installation.
+Open **Menu → What’s new** for patch notes. See the [release guide](docs/guide-2.4.2.md) and [Save & switch decisions](docs/handoff.md) for handoffs, clean exit backups, private saves, display presets and the test limits. The guide describes the optional Ludusavi Windows companion. A source build can point to a separate installation.
 
 ## Build on Windows 10 version 2004 or newer, x64
 
@@ -24,8 +24,8 @@ For an optional two-player Windows checkpoint test, run `dotnet run --project Ch
 
 First launch opens **Library setup**. Reopen it at **Settings → Library → Setup**. The setup is shared across the current Windows user's player profiles. A clean install starts with no linked locations, launchers, platform handlers or enabled integrations. A previously saved library remains in place. A local upgrade snapshot, if available, appears as **Use previous**.
 
-1. **Game folders** opens the Windows folder picker. Add one or more folders or drives. Use **Scan options** to specify a platform or exclude subfolders. Optionally enable Steam or ES-DE and browse to their data folders. Use **Relink** if the game directory moved.
-2. **Emulators & apps** checks the trusted program folders you choose. You can opt into checking desktop and Start menu shortcuts. Choose **Add** next to an app for Quick launch. These checks do not launch programs.
+1. **Game folders** opens the Windows folder picker. Select one or more folders or drives together. Choose **Add more folders** to include another location. Use **Scan options** to specify a platform or exclude subfolders. Optionally enable Steam or ES-DE and browse to their data folders. Use **Relink** if the game directory moved.
+2. **Emulators & apps** shows known emulators detected in your game folders. Use **Add emulator folders** for additional program locations. You can opt into checking desktop and Start menu shortcuts. Choose **Add** next to an app for Quick launch. These checks do not launch programs.
 3. **Scan & review** shows game counts and choices for the platforms found. Select **Options** to check an executable or RetroArch core and choose one. A program that exists on disk may still need firmware or other setup. Finish saves the shared library. Skip leaves a fresh library empty. B returns to the previous step.
 
 For a new PC, choose **Settings → Library → Export map**. Copy the games separately, then select **Import folder map** in setup and link each row to its new folder. A private `.vibefolders` file contains paths and scan options for game folders only. Import a player backup separately for favorites and history. Keep the folder structure and filenames intact. Separate save links may need to be updated. Steam and ES-DE are separate integrations.
@@ -35,7 +35,7 @@ The packaged [catalog](ui/emulators.json) defines folder aliases, recognized ext
 ## Start playing
 
 - In **Settings → System**, choose which apps should start when you sign in and whether Hub opens full screen.
-- **Add games → Browse for folder** opens the Windows directory picker. Select a folder or drive, include subfolders as needed and use Review files for uncertain matches. Unlinking leaves files on disk.
+- **Add games → Choose folders** opens the Windows directory picker. Select a folder or drive, include subfolders as needed and use Review files for uncertain matches. Unlinking leaves files on disk.
 - **Add launcher** adds a trusted .exe or .lnk to Quick launch. Remove it in Settings → Library. Platform handlers are set in **Settings → Emulators**. Use `"{rom}"` for the selected file, `"{folder}"` for its parent folder or `{none}` to send no arguments. Only use programs you trust.
 - **Settings → Appearance → Home menu** changes the current player's dashboard. Use left and right for categories and up and down for entries on the three classic menus. They are independent interfaces inspired by console navigation.
 - In Hub, A opens a selection, B goes back, X toggles a favorite, Y shows details, LB and RB switch tabs and Menu opens quick controls. Use A or LT and RT to change a focused dropdown.

@@ -1,11 +1,11 @@
 partial class Hub {
  CancellationTokenSource? setupScan;
- async Task<Library> InspectDraft(Setup s,bool games){
+ async Task<Library> InspectDraft(Setup s,bool games,Library? previous=null){
   using var stop=new CancellationTokenSource();
   working=true;setupScan=stop;
   try{
    var fresh=new Library{cancellation=stop.Token};
-   await Task.Run(()=>{if(games){fresh.Scan(s);fresh.Catalogue(s);fresh.Recommend(s);}else fresh.FindPrograms(s);});
+   await Task.Run(()=>{if(games){fresh.Scan(s);fresh.Catalogue(s);fresh.Recommend(s);}else fresh.FindPrograms(s,previous);});
    stop.Token.ThrowIfCancellationRequested();
    fresh.cancellation=default;
    return fresh;
@@ -33,7 +33,7 @@ partial class Hub {
  object CurrentLibrary(){
   Env.Save("catalog.json",lib.games);
   var checks=cfg.players.Concat(cfg.overrides).ToDictionary(x=>x.Key,x=>Library.Available(x.Value));
-  return new{games=lib.games.Values,cfg,checks,lib.esPath,lib.warnings,lib.review,lib.suggestions,lib.counts,systems=Library.Platforms};
+  return new{games=lib.games.Values,cfg,checks,apps=lib.detected,lib.esPath,lib.warnings,lib.review,lib.suggestions,lib.counts,systems=Library.Platforms};
  }
  bool ExportFolders(){
   if(cfg.sources.Count==0)throw new IOException("Link a game folder before exporting a map.");
@@ -41,6 +41,11 @@ partial class Hub {
   if(save.ShowDialog(this)!=DialogResult.OK)return false;
   File.WriteAllText(save.FileName,JsonSerializer.Serialize(new FolderMap(1,cfg.sources),new JsonSerializerOptions{WriteIndented=true}));
   return true;
+ }
+ string[] BrowseLocations(string title,string initial=""){
+  var pick=new Microsoft.Win32.OpenFolderDialog{Title=title,Multiselect=true,AddToRecent=false};
+  if(cfg.sources.Any(s=>s.path==initial)&&Directory.Exists(initial))pick.InitialDirectory=initial;
+  return pick.ShowDialog()==true?pick.FolderNames:[];
  }
  string? BrowseLocation(string title){
   using var browse=new FolderBrowserDialog{Description=title,UseDescriptionForTitle=true,ShowNewFolderButton=false,AutoUpgradeEnabled=true};
@@ -63,7 +68,9 @@ partial class Hub {
    draft=JsonSerializer.Deserialize<Setup>(JsonSerializer.Serialize(cfg));pending=[];preview=null;
   }
   if(draft==null)throw new IOException("Open library setup again.");
-  var s=draft;
+  bool discover=cmd is "add" or "edit" or "relink" or "mapRow" or "remove" or "previous" or
+   "apps" or "shortcuts" or "programs" or "removePrograms" or "launcher" or "detect";
+  var s=discover?JsonSerializer.Deserialize<Setup>(JsonSerializer.Serialize(draft))!:draft;
   string? path;
   switch(cmd){
    case "start":break;
@@ -76,16 +83,19 @@ partial class Hub {
     s.esde|=earlier.esde;s.steam|=earlier.steam;
     s.launchers=s.launchers.Concat(earlier.launchers).Distinct(Locations.Same).ToList();
     foreach(var pair in earlier.players)s.players.TryAdd(pair.Key,pair.Value);
-    preview=null;break;
-   case "add":case "relink":case "mapRow":{
-    var source=cmd=="mapRow"?pending[idx]:cmd=="relink"?s.sources[idx]:null;
-    path=BrowseLocation(source==null?"Choose a game folder or drive":"Choose the new location of "+source.path);
+    break;
+   case "add":{
+    var paths=BrowseLocations("Choose game folders or drives");
+    if(paths.Length==0)return null;
+    Locations.AddFolders(s,paths,sys,d.B("deep",true));break;
+   }
+   case "relink":case "mapRow":{
+    var source=cmd=="mapRow"?pending[idx]:s.sources[idx];
+    path=BrowseLocation("Choose the new location of "+source.path);
     if(path==null)return null;
-    var row=source==null?new Source(path,sys,d.B("deep",true)):
-     new Source(path,source.platform,source.deep,source.origin==""?source.path:source.origin);
+    var row=new Source(path,source.platform,source.deep,source.origin==""?source.path:source.origin);
     Locations.Link(s,row,cmd=="relink"?idx:-1);
-    if(cmd=="mapRow")pending.RemoveAt(idx);
-    preview=null;break;
+    break;
    }
    case "map":{
     using var pick=new OpenFileDialog{Title="Import a VibeHub folder map",Filter="VibeHub folder map|*.vibefolders"};
@@ -94,8 +104,8 @@ partial class Hub {
     break;
    }
    case "ignore":pending.RemoveAt(idx);break;
-   case "remove":s.sources.RemoveAt(idx);preview=null;break;
-   case "edit":Locations.Link(s,s.sources[idx] with {platform=sys,deep=d.B("deep",true)},idx);preview=null;break;
+   case "remove":s.sources.RemoveAt(idx);break;
+   case "edit":Locations.Link(s,s.sources[idx] with {platform=sys,deep=d.B("deep",true)},idx);break;
    case "esde":s.esde=!s.esde;preview=null;break;
    case "steam":s.steam=!s.steam;preview=null;break;
    case "steamHome":case "esHome":case "esRoms":
@@ -113,12 +123,11 @@ partial class Hub {
      s.esRoms=path;s.esde=true;
     }
     preview=null;break;
-   case "apps":case "shortcuts":case "programs":case "removePrograms":case "launcher":{
-    var before=JsonSerializer.Deserialize<Setup>(JsonSerializer.Serialize(s))!;
+   case "apps":case "detect":case "shortcuts":case "programs":case "removePrograms":case "launcher":{
     if(cmd=="programs"){
-     path=BrowseLocation("Choose a trusted emulator folder");
-     if(path==null)return null;
-     if(!s.programFolders.Contains(path,Locations.Same))s.programFolders.Add(path);
+     var paths=BrowseLocations("Choose trusted emulator folders");
+     if(paths.Length==0)return null;
+     Locations.AddFolders(s,paths,programs:true);
     }
     if(cmd=="removePrograms")s.programFolders.RemoveAt(idx);
     if(cmd=="shortcuts")s.shortcuts=!s.shortcuts;
@@ -126,10 +135,6 @@ partial class Hub {
      using var pick=new OpenFileDialog{Title="Choose a trusted app or shortcut",Filter="Program or shortcut|*.exe;*.lnk",DereferenceLinks=false,Multiselect=true};
      if(pick.ShowDialog(this)!=DialogResult.OK)return null;
      s.launchers=s.launchers.Concat(pick.FileNames).Distinct(Locations.Same).ToList();
-    }
-    try{preview=await InspectDraft(s,false);}
-    catch(OperationCanceledException){
-     draft=before;return null;
     }
     break;
    }
@@ -172,6 +177,12 @@ partial class Hub {
      Reconnect();return CurrentLibrary();
     }finally{working=false;}
    default:throw new IOException("Unknown setup action.");
+  }
+  if(discover){
+   try{preview=await InspectDraft(s,false,cmd=="detect"?null:preview);}
+   catch(OperationCanceledException){return null;}
+   draft=s;
+   if(cmd=="mapRow")pending.RemoveAt(idx);
   }
   var steam=Library.SteamFolder(s);var es=Library.EsFolder(s);
   return new{cfg=s,previous,pending,steam,es,esRoms=s.esde?Library.EsDirectory(s):"",

@@ -248,7 +248,7 @@ function settings(which=settingsTab){
  }
  if(which=='Emulators'){
   let systems=[...new Set([...platforms().filter(x=>lib.systems.includes(x)),...Object.keys(cfg.players),...lib.systems])];
-  body+=setting('Find emulators','Choose trusted emulator folders or check Windows shortcuts.',btn('setup-start','','folder-search','Setup'))+`<p>Check installed emulators and RetroArch cores for each platform. Choose a system to change its player.</p><div class="row" style="margin:1rem 0">${select('system',systems,systems[0])}${btn('playerConfig','','settings-2','Configure','primary')}</div>`+suggestedSystems(true)
+  body+=setting('Find emulators','Game folders are checked automatically. Add separate folders for other programs.',btn('setup-find','','folder-search','Find emulators'))+setupFlow.discoveries(lib.apps)+`<p>Check installed emulators and RetroArch cores for each platform. Choose a system to change its player.</p><div class="row" style="margin:1rem 0">${select('system',systems,systems[0])}${btn('playerConfig','','settings-2','Configure','primary')}</div>`+suggestedSystems(true)
  }
  if(which=='System'){
   body+=setting('VibeHub & Vibe Pad','Version '+version,extraTools.button('notes','','library','What’s new'))+
@@ -286,8 +286,9 @@ function scanResults(){
  let roms=G.filter(g=>g.kind=='rom'),online=roms.filter(g=>g.online),pending=Object.keys(lib.review).length;
  show('matches','ROM scan results',`<div class="stack">
  <div class="stats">${[[online.length,'Found'],[roms.length-online.length,'Offline'],[pending,'Need review']].map(([n,t])=>`<div class="inset"><small>${t}</small><b>${n}</b></div>`).join('')}</div>
- <div class="row wrap">${btn('filter','Games','library','View games','primary')+(pending?btn('review','0','file-question','Review files'):'')+btn('addmenu','','folder-plus','Add folder')}</div>
+ <div class="row wrap">${btn('filter','Games','library','View games','primary')+(pending?btn('review','0','file-question','Review files'):'')+btn('addmenu','','folder-plus','Add more folders')}</div>
  ${lib.warnings.map(w=>`<small>${q(w)}</small>`).join('')}
+ ${setupFlow.discoveries(lib.apps,btn('setup-find','','folder-plus','Emulator folders'))}
  <h3>Suggested emulators and cores</h3>${roms.length?suggestedSystems():option('settings','Emulators','cpu','Browse emulator settings')}
  <small>Choose a system to see options. ZIP files may need extracting before launch. No games or plug-ins are downloaded.</small></div>`,addmenu)
 }
@@ -299,10 +300,10 @@ function reviewFiles(index){
  ${select('classPlatform',lib.systems,hint)}<div class="row wrap">${btn('classify',id,'check','Add to library','primary')+btn('review',sourcePage-1,'chevron-left','Previous')+btn('review',sourcePage+1,'chevron-right','Next')}</div></div>`,scanResults)
 }
 function addmenu(){
- show('add','Find games',`<div class="stack"><div class="inset stack"><h3>Scan a ROM folder</h3><p>Choose a folder or drive. Includes PS4, PS5 and Xbox Series X|S. Use the left stick for the pointer and A to select.</p>
- ${btn('addFolder','','folder-open','Browse for folder…','primary')}
+ show('add','Find games',`<div class="stack"><div class="inset stack"><h3>Scan game folders</h3><p>Choose one or more folders or drives. Hub detects emulators alongside your games. Add more folders to include another drive.</p>
+ ${btn('addFolder','','folder-open','Choose folders…','primary')}
  <div class="row between">${select('platform',['Auto-detect',...lib.systems],'Auto-detect')}<label style="flex-direction:row"><input type="checkbox" id="deep" checked>Include subfolders</label></div></div>
- <div class="options">${option('setup-start','','sliders-horizontal','Library setup','Relink folders and find emulators')+option('addLauncher','','rocket','Add launcher','Windows app or shortcut')+option('add','','file-plus-2','Choose individual files','Games, programs or shortcuts')+option('scan','','refresh-cw','Rescan saved folders',lib.cfg.sources.length+' selected locations')+option('matches','','cpu','Emulators and cores',Object.keys(lib.review).length+' files to review')+option('settings','Library','folders','Manage locations','View or unlink folders')}</div>
+ <div class="options">${option('setup-find','','cpu','Add emulator folders','Detect programs in other locations')+option('setup-start','','sliders-horizontal','Library setup','Relink folders and choose emulators')+option('addLauncher','','rocket','Add launcher','Windows app or shortcut')+option('add','','file-plus-2','Choose individual files','Games, programs or shortcuts')+option('scan','','refresh-cw','Rescan saved folders',lib.cfg.sources.length+' selected locations')+option('matches','','cpu','Emulators and cores',Object.keys(lib.review).length+' files to review')+option('settings','Library','folders','Manage locations','View or unlink folders')}</div>
  ${lib.cfg.sources.map(s=>`<small class="ell">${q(s.path)} · ${q(s.platform||'Auto-detect')}</small>`).join('')}</div>`)
 }
 function shots(g){return [...(g.shots||[]),...(P.meta[g.id]?.shots||[])].filter(img)}
@@ -596,7 +597,7 @@ document.addEventListener('keydown',e=>{
 window.receive=d=>{
  if(d.backupGame)extraTools.recordBackup(d);
  if(d.notice&&(!d.backupOwner||d.backupOwner===P?.id))toast(d.notice);
- if(d.scanning)toast("Scanning your selected location…");
+ if(d.scanning)toast("Scanning folders for games and emulators…");
  if(d.refresh&&P){setLib(d.refresh);refreshResume();render();if(modal=='details'&&byID[context])details(context,gameTab);toast('Drives updated · '+G.filter(g=>g.online).length+' available')}
  if(d.status)status(d);
  if(d.key&&P)control(d.key);

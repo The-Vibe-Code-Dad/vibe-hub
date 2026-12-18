@@ -123,7 +123,7 @@ class ReleaseTests(unittest.TestCase):
         self.folder.mkdir()
         self.rom = self.folder/"Sample.gb"
         self.rom.write_bytes(b"fixture")
-        self.pick.return_value = self.folder
+        self.pick.return_value = [self.folder]
         state = self.svc.update("addFolder", dict(platform="Game Boy", deep=True))
         self.game = state["games"][0]
         self.key = self.game["id"]

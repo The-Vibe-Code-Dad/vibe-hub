@@ -20,6 +20,20 @@ DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home()/".local/share") / "vi
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home()/".config")
 CAT = json.loads((UI/"emulators.json").read_bytes())
 APPS = json.loads((HERE/"programs.json").read_bytes())
+PROGRAM_RULES = {f.lower(): rule for rule in APPS for f in rule["files"]}
+
+
+def program_rule(p):
+    name=p.name.lower()
+    if name in PROGRAM_RULES:
+        return PROGRAM_RULES[name]
+    if name.endswith(".appimage"):
+        for rule in APPS:
+            if any(re.match(re.escape(n.lower())+r"([._-]|$)",name) for n in [rule["name"],*rule["files"]]):
+                return rule
+    return None
+
+
 FORMATS = CAT["formats"]
 SYSTEMS = sorted(set(CAT["aliases"].values()) | {"PC", "Other"})
 ALIASES = {**CAT["aliases"], **{s.lower(): s for s in SYSTEMS}}
@@ -285,6 +299,7 @@ class Library:
         self.stop = cancel or threading.Event()
         self.games, self.review, self.counts, self.suggestions = {}, {}, {}, {}
         self.apps, self.warnings, self.media = [], [], {}
+        self.program_index = {}
         self.roots = list(cfg["sources"])
         self.es, self.steam = locations(cfg)
         self.esPath = ""
@@ -335,7 +350,7 @@ class Library:
                 self.warnings.append("Offline · "+path)
                 continue
             count = 0
-            for p in entries(path, row["deep"], self.stop):
+            for p in self.index_folder(path, row["deep"]):
                 try:
                     count += self.add(p,row["platform"])
                 except OSError as e:
@@ -439,18 +454,25 @@ class Library:
                 art = self.art(cache/(app+"_library_600x900.jpg")) or self.art(cache/app/"library_600x900.jpg")
                 self.add(f.parent/"common"/fields["installdir"],"Steam","steam",fields.get("name"),art,steam=app)
 
-    def discover(self):
+    def index_folder(self,folder,deep):
+        # Share the game walk. Only recognized candidate names need to be kept.
+        candidates = []
+        for p in entries(folder,deep,self.stop):
+            if program_rule(p):
+                candidates.append(p)
+            yield p
+        self.program_index[folder,deep] = candidates
+
+    def discover(self,previous=None):
         c = self.cfg
         found = {}
-        def check(p):
-            if not runnable(p):
+        def check(p,include_apps=True):
+            rule=program_rule(p)
+            if not rule or not runnable(p):
                 return
-            name = p.name.lower()
-            for rule in APPS:
-                if name in rule["files"] or (name.endswith(".appimage") and any(
-                        re.match(re.escape(n)+r"([._-]|$)",name) for n in [rule["name"].lower(),*rule["files"]])):
-                    found[str(p)] = rule["name"]
-                    return
+            emulator=bool(rule["systems"]) or rule["name"]=="RetroArch"
+            if include_apps or emulator:
+                found[str(p)] = dict(path=str(p),title=rule["name"],emulator=emulator)
         for p in c["launchers"]+[p["exe"] for p in c["players"].values()]:
             check(Path(p))
         if c["shortcuts"]:
@@ -464,12 +486,28 @@ class Library:
                     for p in entries(folder, False, self.stop):
                         if p.name.lower() in filenames:
                             check(p)
-        for folder in c["programFolders"]:
+        def inspect(folder,deep,include_apps):
+            if self.stop.is_set():
+                raise InterruptedError("Scan cancelled.")
             if not Path(folder).is_dir():
-                self.warnings.append("Emulator folder offline · "+folder)
-            for p in entries(folder,True,self.stop):
-                check(p)
-        self.apps = [dict(path=k,title=v) for k,v in sorted(found.items(),key=lambda kv:kv[1])]
+                warning=("Emulator folder offline · " if include_apps else "Offline · ")+folder
+                if warning not in self.warnings:
+                    self.warnings.append(warning)
+                return
+            key=(folder,deep)
+            if key not in self.program_index:
+                if previous and key in previous.program_index:
+                    self.program_index[key]=previous.program_index[key]
+                else:
+                    for _ in self.index_folder(folder,deep):
+                        pass
+            for p in self.program_index[key]:
+                check(p,include_apps)
+        for row in c["sources"]:
+            inspect(row["path"],row["deep"],False)
+        for folder in c["programFolders"]:
+            inspect(folder,True,True)
+        self.apps = sorted(found.values(),key=lambda a:(a["title"],a["path"]))
 
     def recommend(self):
         ras = [(a["path"],retro_dirs(Path(a["path"]))[0]) for a in self.apps if a["title"]=="RetroArch"]
@@ -507,7 +545,7 @@ class Library:
     def state(self):
         write("catalog",self.games)
         checks={k:available(v) for k,v in {**self.cfg["players"],**self.cfg.get("overrides",{})}.items()}
-        return dict(cfg=self.cfg,games=list(self.games.values()),checks=checks,suggestions=self.suggestions,
+        return dict(cfg=self.cfg,games=list(self.games.values()),apps=self.apps,checks=checks,suggestions=self.suggestions,
                     systems=SYSTEMS,review=self.review,counts=self.counts,warnings=self.warnings,esPath=self.esPath)
 
     def wizard(self,pending):

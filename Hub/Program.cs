@@ -290,12 +290,9 @@ partial class Hub:Shell {
     cfg.manual=cfg.manual.Concat(pick.FileNames).Distinct(StringComparer.OrdinalIgnoreCase).ToList();break;
    }
    case "addFolder":{
-    using var pick=new FolderBrowserDialog{UseDescriptionForTitle=true,Description="Select a ROM folder or drive",ShowNewFolderButton=false,AutoUpgradeEnabled=true};
-    var initial=d.S("path");
-    if(cfg.sources.Any(s=>s.path==initial)&&Directory.Exists(initial))pick.InitialDirectory=initial;
-    if(pick.ShowDialog(this)!=DialogResult.OK)return null;
-    var at=cfg.sources.FindIndex(p=>Locations.Same.Equals(p.path,pick.SelectedPath));
-    Locations.Link(cfg,new(pick.SelectedPath,sys,d.B("deep",true),at>=0?cfg.sources[at].origin:""),at);Send(new{scanning=true});break;
+    var paths=BrowseLocations("Select game folders or drives",d.S("path"));
+    if(paths.Length==0)return null;
+    Locations.AddFolders(cfg,paths,sys,d.B("deep",true));Send(new{scanning=true});break;
    }
    case "source":if(sys=="steam")cfg.steam=d.B("v");else cfg.esde=d.B("v");break;
    case "unlink":cfg.sources.RemoveAll(p=>p.path==d.S("path"));cfg.manual.Remove(d.S("path"));cfg.launchers.Remove(d.S("path"));break;

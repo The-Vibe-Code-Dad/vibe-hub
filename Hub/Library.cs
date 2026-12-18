@@ -70,7 +70,7 @@ partial class Library {
  void ScanDir(Source s){
   if(!Directory.Exists(s.path)){warnings.Add("Offline • "+s.path);return;}
   int hits=0;
-  foreach(var path in Browse(s)){
+  foreach(var path in IndexFolder(s)){
    if(!formats.ContainsKey(Ext(path))&&!Modern(path))continue;
    try{if(Inspect(path,s.platform))hits++;}catch(IOException){}catch(UnauthorizedAccessException){}
   }

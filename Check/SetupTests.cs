@@ -64,5 +64,30 @@ static class SetupTests {
   var after=new Library();after.Recommend(restore);
   Assert(after.suggestions["Game Boy"].First().current&&restore.sources[0].origin==old,"Preserve exact mappings on restart.");
   Console.WriteLine("PASS program discovery, custom core directories, missing cores, opt-in assignment and persisted choices");
+  var batch=Library.Initial();
+  var one=Path.Combine(root,"ROM Drive 1");var two=Path.Combine(root,"ROM Drive 2");
+  Make(@"ROM Drive 1\Game.gb");Make(@"ROM Drive 2\Game.gba");
+  Make(@"ROM Drive 1\Mesen.exe");Make(@"ROM Drive 2\Apps\mgba.exe");Make(@"ROM Drive 2\Apps\Discord.exe");
+  Make(@"ROM Drive 2\Apps\fakeDolphin.exe");
+  Locations.AddFolders(batch,[one,two,one.ToUpperInvariant()],"",false);
+  Locations.AddFolders(batch,[one],"NES",true);
+  Assert(batch.sources.Count==2&&!batch.sources[0].deep&&batch.sources[0].platform=="","Repeated choices must not replace existing links.");
+  var shallow=new Library();shallow.FindPrograms(batch);
+  Assert(shallow.detected.Single().title=="Mesen","Automatic detection respects top-level only.");
+  Locations.Link(batch,batch.sources[1] with{deep=true},1);
+  var auto=new Library();auto.FindPrograms(batch,shallow);
+  Assert(auto.detected.Count==2&&auto.detected.All(x=>x.emulator),"Nested detection without unrelated programs.");
+  var extraA=Path.GetDirectoryName(ra)!;var extraB=Path.GetDirectoryName(dolphin)!;
+  Locations.AddFolders(batch,[extraA,extraB,extraA,two],programs:true);
+  var combined=new Library();combined.Scan(batch);combined.Recommend(batch);
+  Assert(combined.games.Count==2&&combined.detected.Count==5&&combined.detected.Count(p=>p.emulator)==4,"Deduplicate programs across scans.");
+  Assert(batch.players.Count==0&&batch.launchers.Count==0&&combined.suggestions["Game Boy"].Any(c=>c.installed&&c.player?.exe==ra),"Detect without binding a program.");
+  var beforeBatch=batch.sources.Count;
+  try{Locations.AddFolders(batch,[extraA,Path.Combine(root,"Missing")]);throw new Exception("Invalid batch accepted.");}catch(IOException){}
+  Assert(batch.sources.Count==beforeBatch,"Partial selection was saved.");
+  batch.sources.RemoveAt(0);
+  var afterUnlink=new Library();afterUnlink.FindPrograms(batch,combined);
+  Assert(!afterUnlink.detected.Any(p=>p.title=="Mesen"),"Unlinked program retained.");
+  Console.WriteLine("PASS Windows multi-folder selection, automatic emulator discovery, overlap, removal and atomic batch validation");
  }
 }

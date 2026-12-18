@@ -3,7 +3,7 @@
 ## Round 1 • Ownership
 
 1. **Who runs setup?** Once per local Windows or Linux user. Every local player shares the library. Finishing or skipping records the choice independently of the active profile. Reopen Setup in Settings → Library.
-2. **What is selected on a new PC?** No games, integrations, launchers or emulator paths. The player picks local folders or drives in the Windows picker. Checking Windows shortcuts or the Linux command path for possible programs is separate from scanning games.
+2. **What is selected on a new PC?** No games, integrations, launchers or emulator paths. The player can select several local folders or drives in one picker. Add more folders to cover another drive. Detection includes emulators in these folders. Checking Windows shortcuts or the Linux command path for possible programs is separate from scanning games.
 3. **What about upgrades?** Keep saved sources, platform assignments, disabled integrations, custom arguments and player history. Earlier versions could display a library without ever saving sources. On the original PC an optional local snapshot can restore those locations during setup.
 
 ## Round 2 • Moving a library
@@ -14,6 +14,13 @@
 
 ## Round 3 • Matching and safety
 
-7. **Which recommendations appear?** Show platforms found in the scan. Compare the editable catalog with programs in Windows shortcuts, selected emulator folders and saved assignments. Check the actual RetroArch core file too. Leave ambiguous packages for manual review.
+7. **Which recommendations appear?** Show platforms found in the scan. Compare the editable catalog with programs in the selected game directories, additional emulator directories, optional shortcut or command searches and saved assignments. Check the actual RetroArch core file too. Leave ambiguous packages for manual review.
 8. **Who chooses the emulator?** The player reviews the path and explicitly selects a program or core per platform. A detected file does not establish compatibility. Never install or run programs as part of setup.
 9. **What if the player backs out?** Preview changes in memory. Save only on Finish. Skipping discards the draft and keeps the prior library. Reopening setup starts from saved choices.
+
+## Round 4 • Multiple folders and emulator detection
+
+10. **When does Hub look for emulators?** Immediately after you add or relink a folder in setup. Regular scans collect emulator candidates in the same pass used to find games. Adding a second location preserves the first one. Use **Scan again** to refresh program matches while editing.
+11. **Which folders are searched?** Each game folder follows its own subfolder setting. Extra emulator folders include subfolders. Windows uses recognized executable names. Linux also checks execute permission and recognizes supported AppImage names. The discovery list shows each matched program path once.
+12. **How do I add several drives with a gamepad?** Choose a folder, then select **Add more folders** and choose another location. You can also use the native picker’s multi-selection. A duplicate keeps the original options. Relink handles one folder at a time so each moved game retains its identity.
+13. **What if a program is missing?** Use **Add games → Add emulator folders** or **Settings → Emulators → Find emulators**. Check the full path and the core before choosing a program. For a different filename, choose the program manually. A match is a suggestion and cannot establish trust.

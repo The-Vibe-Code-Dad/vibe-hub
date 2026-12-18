@@ -61,6 +61,22 @@ class Service(Extras):
         if p.suffix.lower() in AUDIO+IMAGES and p.is_file():
             return p
 
+    def choose_folders(self,c,d,programs=False):
+        title="Choose trusted emulator folders" if programs else "Choose game folders or mounted drives"
+        folders=self.pick(title,folder=True,multiple=True)
+        known=set(c["programFolders"] if programs else (s["path"] for s in c["sources"]))
+        for p in folders:
+            path=Path(p).resolve(strict=True)
+            if not path.is_dir():
+                raise ValueError("Choose a folder.")
+            if str(path) in known:
+                continue
+            if programs:
+                c["programFolders"].append(str(path))
+            else:
+                link(c,path,dict(system=d.get("system",d.get("platform","")),deep=d.get("deep",True)))
+            known.add(str(path))
+
     def setup(self,d):
         cmd = d["cmd"]
         idx = int(d["index"]) if str(d.get("index","")).isdigit() else -1
@@ -90,12 +106,12 @@ class Service(Extras):
             self.pending = folder_map(self.pick("Import folder map"))
         elif cmd=="ignore":
             self.pending.pop(idx)
-        elif cmd in ("add","relink","mapRow"):
-            source = self.pending[idx] if cmd=="mapRow" else c["sources"][idx] if cmd=="relink" else d
+        elif cmd=="add":
+            self.choose_folders(c,d)
+        elif cmd in ("relink","mapRow"):
+            source = self.pending[idx] if cmd=="mapRow" else c["sources"][idx]
             path = self.pick("Choose the folder for "+source.get("path","your games"),folder=True)
             link(c,path,source,idx if cmd=="relink" else -1)
-            if cmd=="mapRow":
-                self.pending.pop(idx)
         elif cmd=="edit":
             c["sources"][idx].update(platform=sys,deep=bool(d["deep"]))
         elif cmd=="remove":
@@ -115,9 +131,7 @@ class Service(Extras):
             c[cmd]=str(folder)
             c["steam" if cmd=="steamHome" else "esde"]=True
         elif cmd=="programs":
-            path = str(self.pick("Choose a trusted emulator directory",folder=True))
-            if path not in c["programFolders"]:
-                c["programFolders"].append(path)
+            self.choose_folders(c,d,True)
         elif cmd=="removePrograms":
             c["programFolders"].pop(idx)
         elif cmd=="launcher":
@@ -136,17 +150,19 @@ class Service(Extras):
             self.player(draft,c,sys,d,cmd)
             draft.cfg=c
             draft.recommend()
-        if cmd in ("apps","programs","shortcuts","launcher","removePrograms","review"):
-            if self.pending:
+        if cmd in ("apps","programs","shortcuts","launcher","removePrograms","review","add","remove","edit","relink","mapRow","detect"):
+            if self.pending and cmd in ("review","apps"):
                 raise ValueError("Link or skip each imported folder.")
             fresh = Library(c,self.stop)
             if cmd=="review":
                 fresh.scan()
             else:
-                fresh.discover()
+                fresh.discover(None if cmd=="detect" else draft)
             if self.stop.is_set():
                 raise Cancelled()
             self.draft=fresh
+            if cmd=="mapRow":
+                self.pending.pop(idx)
         elif cmd in ("steamHome","esHome","esRoms"):
             self.draft=Library(c,self.stop)
         else:
@@ -173,8 +189,7 @@ class Service(Extras):
         c = copy.deepcopy(self.lib.cfg)
         sys = d.get("system","")
         if op=="addFolder":
-            p=self.pick("Select a game folder or mounted drive",folder=True)
-            link(c,p,d)
+            self.choose_folders(c,d)
         elif op in ("add","addLauncher"):
             dest=c["launchers" if op=="addLauncher" else "manual"]
             for p in self.pick("Choose trusted programs" if op=="addLauncher" else "Choose games",multiple=True):

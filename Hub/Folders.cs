@@ -23,6 +23,20 @@ static class Locations {
   var next=new Source(path,source.platform,source.deep,Same.Equals(origin,path)?"":origin);
   if(index<0)setup.sources.Add(next);else setup.sources[index]=next;
  }
+ // Validate the entire batch before publishing it. An existing link may have a
+ // portable identity or different scan options, so a repeated choice is a no-op.
+ public static void AddFolders(Setup setup,IEnumerable<string> paths,string platform="",bool deep=true,bool programs=false){
+  var next=new Setup{sources=[..setup.sources],programFolders=[..setup.programFolders]};
+  foreach(var path in paths.Select(Local).Distinct(Same)){
+   if(!Directory.Exists(path))throw new IOException("Folder unavailable · "+path);
+   if(programs){
+    if(!next.programFolders.Contains(path,Same))next.programFolders.Add(path);
+   }else if(!next.sources.Any(s=>Same.Equals(Path.TrimEndingDirectorySeparator(s.path),path)))
+    Link(next,new Source(path,platform,deep));
+  }
+  setup.sources=next.sources;
+  setup.programFolders=next.programFolders;
+ }
  public static FolderMap ReadMap(string file){
   if(new FileInfo(file).Length>1024*1024)throw new IOException("This folder map is too large.");
   var map=JsonSerializer.Deserialize<FolderMap>(File.ReadAllText(file));

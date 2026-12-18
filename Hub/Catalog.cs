@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 record ProgramRule(string name,string[] files,string[] systems,string args);
 record Catalog(List<ProgramRule> apps,Dictionary<string,string[]> cores,Dictionary<string,string> aliases,Dictionary<string,string> formats);
-record Detected(string title,string path);
+record Detected(string title,string path,bool emulator);
 partial class Library {
  static readonly Lazy<Catalog> catalog=new(()=>{
   var file=Path.Combine(Env.Root,"ui","emulators.json");
@@ -32,7 +32,20 @@ partial class Library {
    }
   }finally{Marshal.FinalReleaseComObject(shell);}
  }
- public void FindPrograms(Setup cfg){
+ // Retain only recognized filenames during this scan. The normal library scan
+ // shares its directory walk with discovery. No executable is started here.
+ readonly Dictionary<(string path,bool deep),List<string>> programIndex=new();
+ static bool Emulator(string path)=>rules.Value.TryGetValue(Path.GetFileName(path),out var rule)
+  &&(rule.systems.Length>0||rule.name=="RetroArch");
+ IEnumerable<string> IndexFolder(Source source){
+  var candidates=new List<string>();
+  foreach(var file in Browse(source)){
+   if(Ext(file)=="exe"&&rules.Value.ContainsKey(Path.GetFileName(file)))candidates.Add(file);
+   yield return file;
+  }
+  programIndex[(source.path,source.deep)]=candidates;
+ }
+ public void FindPrograms(Setup cfg,Library? previous=null){
   var apps=new HashSet<string>(Locations.Same);
   void Check(string file){
    if(!rules.Value.ContainsKey(Path.GetFileName(file))||!File.Exists(file))return;
@@ -43,12 +56,25 @@ partial class Library {
   foreach(var f in cfg.launchers)Check(f);
   if(cfg.shortcuts)try{foreach(var target in Shortcuts())Check(target);}
   catch(Exception e)when(e is not OperationCanceledException){warnings.Add("Could not read Windows shortcuts. "+e.Message);}
-  foreach(var folder in cfg.programFolders){
-   if(!Directory.Exists(folder)){warnings.Add("Emulator folder offline • "+folder);continue;}
-   try{foreach(var file in Browse(new(folder)))if(Ext(file)=="exe")Check(file);}
-   catch(Exception e)when(e is not OperationCanceledException){warnings.Add(e.Message);}
+  void Discover(Source source,bool includeApps){
+   cancellation.ThrowIfCancellationRequested();
+   var key=(source.path,source.deep);
+   if(!Directory.Exists(source.path)){
+    var warning=(includeApps?"Emulator folder offline • ":"Offline • ")+source.path;
+    if(!warnings.Contains(warning))warnings.Add(warning);
+    return;
+   }
+   try{
+    if(!programIndex.ContainsKey(key)){
+     if(previous!=null&&previous.programIndex.TryGetValue(key,out var cached))programIndex[key]=cached;
+     else foreach(var _ in IndexFolder(source)){}
+    }
+    foreach(var file in programIndex[key])if(includeApps||Emulator(file))Check(file);
+   }catch(Exception e)when(e is not OperationCanceledException){warnings.Add(e.Message);}
   }
-  detected=apps.Select(exe=>new Detected(ProgramName(exe),exe)).OrderBy(d=>d.title).ThenBy(d=>d.path).ToList();
+  foreach(var source in cfg.sources)Discover(source,false);
+  foreach(var folder in cfg.programFolders)Discover(new(folder),true);
+  detected=apps.Select(exe=>new Detected(ProgramName(exe),exe,Emulator(exe))).OrderBy(d=>d.title).ThenBy(d=>d.path).ToList();
  }
  static Dictionary<string,string> Fields(string file){
   var result=new Dictionary<string,string>(Locations.Same);

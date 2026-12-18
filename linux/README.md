@@ -1,4 +1,4 @@
-# VibeHub and Vibe Pad for Linux · 2.4.1
+# VibeHub and Vibe Pad for Linux · 2.4.2
 
 The Debian package targets Debian 12 and Ubuntu 24.04 desktop installations. It provides **VibeHub** and **Vibe Pad** in the applications menu. Both windows share one local session. New libraries begin empty.
 
@@ -7,7 +7,7 @@ The Debian package targets Debian 12 and Ubuntu 24.04 desktop installations. It 
 Open a terminal in the directory containing the downloaded package.
 
 ```sh
-sudo apt install ./VibeHub-2.4.1-Linux-all.deb
+sudo apt install ./VibeHub-2.4.2-Linux-all.deb
 vibehub
 ```
 
@@ -19,8 +19,8 @@ Use the system Python 3.10 or later with PyGObject, GTK 3, WebKitGTK 4.1, the AT
 
 ```sh
 sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0 python3-xlib libsdl2-2.0-0 xdg-utils at-spi2-core
-tar -xzf VibeHub-2.4.1-Linux.tar.gz
-cd VibeHub-2.4.1-Linux
+tar -xzf VibeHub-2.4.2-Linux.tar.gz
+cd VibeHub-2.4.2-Linux
 ./vibehub
 ```
 
@@ -29,7 +29,7 @@ Use `./vibepad` for desktop controls. To install the archive for just your accou
 ## Set up games
 
 1. Choose one or more game folders, including mounted drives. Select Steam or ES-DE only if you want those libraries. To migrate a Windows library, export a folder map from **Settings → Library** on Windows. Copy your files separately. Use **Import folder map** and match the folders on Linux, keeping names and subfolders unchanged. Import the player backup under **Settings → System** for favorites and history.
-2. Enable **Check installed commands** to look on your PATH. Choose trusted emulator folders to find portable programs and executable AppImages. Use **Add launcher** to pick a Linux executable or trusted .desktop entry. A Flatpak .desktop entry can open an app. Flatpak emulator command lines need a compatible executable wrapper with access to your game folders.
+2. Hub detects known emulators in selected game folders. Choose **Add emulator folders** to include one or more extra directories. Enable **Check installed commands** to look on your PATH. Choose trusted emulator folders to find portable programs and executable AppImages. Use **Add launcher** to pick a Linux executable or trusted .desktop entry. A Flatpak .desktop entry can open an app. Flatpak emulator command lines need a compatible executable wrapper with access to your game folders.
 3. Choose **Scan & review**, then **Options** beside each platform. Choose a native emulator, an installed RetroArch .so core, or your own program. Windows .exe programs, DLLs, launch arguments, saves and emulator binaries do not transfer through a folder map. No emulator, game, firmware or key is downloaded.
 4. Finish setup. Reopen it in **Settings → Library → Setup**. In **Settings → System** choose full-screen launch and whether each app starts at desktop sign-in.
 
@@ -44,7 +44,7 @@ Use `./vibepad` for desktop controls. To install the archive for just your accou
 
 ## Save & switch and add-ons
 
-The [2.4.1 guide](../docs/guide-2.4.1.md) covers private saves, supported handoffs, local thumbnails and achievements. Use **Menu → Add-ons & recovery** to select Linux Ludusavi or install it on your PATH. The Debian and portable packages do not bundle an emulator or Ludusavi. Hub can confirm a second quit request over RetroArch’s private input after a successful save. For unsupported sessions use the game’s own menu to save and quit. A Wayland compositor can prevent foreground activation and the hotkey retry.
+The [2.4.2 guide](../docs/guide-2.4.2.md) covers private saves, supported handoffs, local thumbnails and achievements. Use **Menu → Add-ons & recovery** to select Linux Ludusavi or install it on your PATH. The Debian and portable packages do not bundle an emulator or Ludusavi. Hub can confirm a second quit request over RetroArch’s private input after a successful save. For unsupported sessions use the game’s own menu to save and quit. A Wayland compositor can prevent foreground activation and the hotkey retry.
 
 ## Data and removal
 

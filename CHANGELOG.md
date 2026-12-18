@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.2 · Windows and Linux
+
+- Added multiple game and emulator folder selection, including a gamepad route across drives. Repeated folders retain their options.
+- Automatically find emulators in selected game directories. Subfolder choices apply to detection. Overlapping locations show a single match per program path.
+- Added a detection summary, a manual refresh and a direct route to extra emulator directories from Add games. Existing emulator choices remain in place.
+- See [folder setup and test limits](docs/guide-2.4.2.md).
+
 ## 2.4.1 · Windows and Linux
 
 - Save & switch now handles minimized RetroArch windows through the game’s own menu on Windows and a second quit confirmation on Linux. A damaged retry leaves the last valid recovery copy intact.
