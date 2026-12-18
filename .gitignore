@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+.vs/
+[Rr]elease/
+work/
+[Dd]ata/
+*.user
+*.pdb
+*.log
+*.bak
+*.zip
+profiles.json
+sources.json
+pad.json
+launch.json
+.env
+

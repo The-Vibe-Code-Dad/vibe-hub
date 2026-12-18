@@ -1,0 +1,2 @@
+﻿<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><ApplicationIcon>../ui/Hub.ico</ApplicationIcon></PropertyGroup><ItemGroup><Compile Include="../Hub/Library.cs" Link="Library.cs" /><Compile Include="../Hub/Discovery.cs" Link="Discovery.cs" /></ItemGroup></Project>
+
