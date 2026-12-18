@@ -4,7 +4,7 @@ using System.Net.Http;
 using System.Drawing.Imaging;
 partial class Hub:Shell {
  [STAThread] static void Main()=>Env.Run("Hub",()=>new Hub());
- Setup cfg=Env.Load("sources.json")?.Deserialize<Setup>()??Library.Initial();
+ Setup cfg=ReadSources();
  Library lib=new();
  readonly Controller controller=new();
  readonly Timer poll=new(){Interval=18};
@@ -38,7 +38,7 @@ partial class Hub:Shell {
   events.Tick+=async(_,_)=>{
    if(!ready)return;
    MonitorGames();
-   if(driveScan>0&&Environment.TickCount64>=driveScan&&!working){
+   if(driveScan>0&&Environment.TickCount64>=driveScan&&!working&&draft==null){
     driveScan=0;
     try{Send(new{refresh=await Scan()});}catch(Exception ex){Env.Log(ex);}
    }
@@ -152,7 +152,7 @@ partial class Hub:Shell {
    var fresh=new Library();var options=JsonSerializer.Deserialize<Setup>(JsonSerializer.Serialize(cfg))!;
    await Task.Run(()=>{fresh.Scan(options);fresh.Recommend(options);});lib=fresh;
    Reconnect();
-   return new{games=lib.games.Values,cfg,lib.esPath,lib.warnings,lib.review,lib.suggestions,lib.counts,systems=Library.Platforms};
+   return CurrentLibrary();
   }finally{working=false;}
  }
  string StoreFile(string path){
@@ -200,6 +200,8 @@ partial class Hub:Shell {
  protected override async Task<object?> Request(string op,JsonNode d){
   string id=d.S("game"),sys=d.S("system");
   switch(op){
+   case "setup":return await SetupCommand(d);
+   case "exportFolders":return ExportFolders();
    case "previewSetting":{
     foreach(var item in sessions.Where(s=>s.owner==d.S("owner"))){
      item.capture=d.B("capture",true);
@@ -220,7 +222,7 @@ partial class Hub:Shell {
    case "launchFull":launchFull=d.B("v");Env.Save("launch.json",new{full=launchFull});return launchFull;
    case "usePlayer":{
     var selected=lib.suggestions.GetValueOrDefault(sys)?.FirstOrDefault(p=>p.key==d.S("key"));
-    if(selected?.installed!=true||selected.player==null)throw new Exception("Rescan to check for available emulators.");
+    if(selected?.installed!=true||selected.player==null||!Library.Available(selected.player))throw new Exception("Rescan to check for available emulators.");
     cfg.players[sys]=selected.player;break;
    }
    case "classify":{
@@ -269,8 +271,8 @@ partial class Hub:Shell {
     var initial=d.S("path");
     if(cfg.sources.Any(s=>s.path==initial)&&Directory.Exists(initial))pick.InitialDirectory=initial;
     if(pick.ShowDialog(this)!=DialogResult.OK)return null;
-    cfg.sources.RemoveAll(p=>string.Equals(p.path,pick.SelectedPath,StringComparison.OrdinalIgnoreCase));
-    cfg.sources.Insert(0,new(pick.SelectedPath,sys,d.B("deep",true)));Send(new{scanning=true});break;
+    var at=cfg.sources.FindIndex(p=>Locations.Same.Equals(p.path,pick.SelectedPath));
+    Locations.Link(cfg,new(pick.SelectedPath,sys,d.B("deep",true),at>=0?cfg.sources[at].origin:""),at);Send(new{scanning=true});break;
    }
    case "source":if(sys=="steam")cfg.steam=d.B("v");else cfg.esde=d.B("v");break;
    case "unlink":cfg.sources.RemoveAll(p=>p.path==d.S("path"));cfg.manual.Remove(d.S("path"));cfg.launchers.Remove(d.S("path"));break;

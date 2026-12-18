@@ -1,6 +1,7 @@
 static class Verify {
  public static void Main(string[] args){
   if(args.Length!=0){Environment.Exit(args.Length==2&&args[0]=="-test"&&args[1].EndsWith("Sample game.gb")&&File.Exists(args[1])?0:1);return;}
+  SetupTests.Run();
   string dir=Path.Combine(Environment.CurrentDirectory,"work","test-library","gb");
   Directory.CreateDirectory(dir);var rom=Path.Combine(dir,"Sample game.gb");File.WriteAllText(rom,"Launch check");
   var deep=Path.Combine(Directory.GetParent(dir)!.FullName,"Mixed","More","Extra","Nested","n64");

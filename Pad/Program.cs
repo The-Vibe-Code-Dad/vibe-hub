@@ -26,7 +26,16 @@ class PadWindow : Shell {
  [DllImport("user32")] static extern bool GetCursorInfo(ref CursorInfo info);
  [DllImport("user32")] static extern bool GetWindowRect(IntPtr h,out RECT rect);
  [StructLayout(LayoutKind.Sequential)] struct RECT{public int l,t,r,b;}
- static readonly string[] emulators={"retroarch","dolphin","suyu","ryujinx","yuzu","eden","citron","pcsx2","duckstation","rpcs3","ppsspp","citra","azahar","cemu","xemu","xenia","mgba","melonDS","mame","es-de","playnite.fullscreenapp","bigbox","pegasus-fe","flycast","gamebarftserver","zsnes","xboxpcapp","pcsx","desmume","project64","scummvm","dolphinqt2"};
+ static readonly string[] emulators=GameProcesses();
+ static string[] GameProcesses(){
+  try{
+   var catalog=JsonNode.Parse(File.ReadAllText(Path.Combine(Env.Root,"ui","emulators.json")))!;
+   var prefixes=catalog["gameProcesses"]!.Deserialize<string[]>()!;
+   var names=catalog["apps"]!.AsArray().Where(x=>x?["systems"] is JsonArray a&&a.Count>0)
+     .SelectMany(x=>x!["files"]!.Deserialize<string[]>()!).Select(file=>Path.GetFileNameWithoutExtension(file));
+   return prefixes.Concat(names).Where(n=>!string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+  }catch(Exception e){Env.Log(e);return [];}
+ }
  
  int SizeOfBoard=>settings["size"]?.GetValue<int>()??100;
  public PadWindow():base("Pad"){

@@ -1,0 +1,588 @@
+{
+  "apps": [
+    {
+      "name": "Steam",
+      "files": [
+        "steam.exe"
+      ],
+      "systems": [],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "Playnite",
+      "files": [
+        "Playnite.FullscreenApp.exe",
+        "Playnite.DesktopApp.exe"
+      ],
+      "systems": [],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "ES-DE",
+      "files": [
+        "ES-DE.exe"
+      ],
+      "systems": [],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "Discord",
+      "files": [
+        "Discord.exe"
+      ],
+      "systems": [],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "RetroArch",
+      "files": [
+        "retroarch.exe"
+      ],
+      "systems": [],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "Dolphin",
+      "files": [
+        "Dolphin.exe"
+      ],
+      "systems": [
+        "GameCube",
+        "Wii"
+      ],
+      "args": "-b -e \"{rom}\""
+    },
+    {
+      "name": "Cemu",
+      "files": [
+        "Cemu.exe"
+      ],
+      "systems": [
+        "Wii U"
+      ],
+      "args": "-f -g \"{rom}\""
+    },
+    {
+      "name": "Azahar",
+      "files": [
+        "azahar.exe",
+        "azahar-qt.exe"
+      ],
+      "systems": [
+        "Nintendo 3DS"
+      ],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "PCSX2",
+      "files": [
+        "pcsx2-qt.exe",
+        "pcsx2.exe",
+        "pcsx2-qtx64.exe"
+      ],
+      "systems": [
+        "PlayStation 2"
+      ],
+      "args": "-batch -fullscreen \"{rom}\""
+    },
+    {
+      "name": "RPCS3",
+      "files": [
+        "rpcs3.exe"
+      ],
+      "systems": [
+        "PlayStation 3"
+      ],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "DuckStation",
+      "files": [
+        "duckstation-qt-x64-ReleaseLTCG.exe",
+        "duckstation-qt-x64-Release.exe",
+        "duckstation-qt.exe"
+      ],
+      "systems": [
+        "PlayStation"
+      ],
+      "args": "-batch -fullscreen \"{rom}\""
+    },
+    {
+      "name": "PPSSPP",
+      "files": [
+        "PPSSPPWindows64.exe",
+        "PPSSPPWindows.exe"
+      ],
+      "systems": [
+        "PSP"
+      ],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "Vita3K",
+      "files": [
+        "Vita3K.exe"
+      ],
+      "systems": [
+        "PS Vita"
+      ],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "shadPS4",
+      "files": [
+        "shadPS4.exe"
+      ],
+      "systems": [
+        "PlayStation 4"
+      ],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "xemu",
+      "files": [
+        "xemu.exe"
+      ],
+      "systems": [
+        "Xbox"
+      ],
+      "args": "-dvd_path \"{rom}\""
+    },
+    {
+      "name": "Xenia",
+      "files": [
+        "xenia.exe",
+        "xenia_canary.exe"
+      ],
+      "systems": [
+        "Xbox 360"
+      ],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "mGBA",
+      "files": [
+        "mgba.exe"
+      ],
+      "systems": [
+        "Game Boy Advance",
+        "Game Boy",
+        "Game Boy Color"
+      ],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "Flycast",
+      "files": [
+        "flycast.exe"
+      ],
+      "systems": [
+        "Dreamcast"
+      ],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "suyu",
+      "files": [
+        "suyu.exe"
+      ],
+      "systems": [
+        "Switch"
+      ],
+      "args": "-f -g \"{rom}\""
+    },
+    {
+      "name": "Ryujinx",
+      "files": [
+        "Ryujinx.exe"
+      ],
+      "systems": [
+        "Switch"
+      ],
+      "args": "-f \"{rom}\""
+    },
+    {
+      "name": "melonDS",
+      "files": [
+        "melonDS.exe"
+      ],
+      "systems": [
+        "Nintendo DS"
+      ],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "Snes9x",
+      "files": [
+        "snes9x-x64.exe",
+        "snes9x.exe"
+      ],
+      "systems": [
+        "SNES"
+      ],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "Mesen",
+      "files": [
+        "Mesen.exe"
+      ],
+      "systems": [
+        "NES",
+        "SNES"
+      ],
+      "args": "\"{rom}\""
+    },
+    {
+      "name": "simple64",
+      "files": [
+        "simple64-gui.exe"
+      ],
+      "systems": [
+        "Nintendo 64"
+      ],
+      "args": "\"{rom}\""
+    }
+  ],
+  "cores": {
+    "Game Boy": [
+      "gambatte",
+      "mgba"
+    ],
+    "Game Boy Color": [
+      "gambatte",
+      "mgba"
+    ],
+    "Game Boy Advance": [
+      "mgba",
+      "vbam"
+    ],
+    "NES": [
+      "nestopia",
+      "mesen",
+      "fceumm"
+    ],
+    "SNES": [
+      "snes9x",
+      "bsnes"
+    ],
+    "Nintendo 64": [
+      "mupen64plus_next",
+      "parallel_n64"
+    ],
+    "Nintendo DS": [
+      "desmume",
+      "melonds"
+    ],
+    "Nintendo 3DS": [
+      "citra"
+    ],
+    "GameCube": [
+      "dolphin"
+    ],
+    "Wii": [
+      "dolphin"
+    ],
+    "Genesis": [
+      "blastem",
+      "genesis_plus_gx",
+      "picodrive"
+    ],
+    "Game Gear": [
+      "genesis_plus_gx"
+    ],
+    "Master System": [
+      "genesis_plus_gx"
+    ],
+    "Sega CD": [
+      "genesis_plus_gx"
+    ],
+    "32X": [
+      "picodrive"
+    ],
+    "Saturn": [
+      "mednafen_saturn",
+      "kronos"
+    ],
+    "Dreamcast": [
+      "flycast"
+    ],
+    "PSP": [
+      "ppsspp"
+    ],
+    "PlayStation": [
+      "mednafen_psx",
+      "swanstation",
+      "pcsx_rearmed"
+    ],
+    "PlayStation 2": [
+      "pcsx2"
+    ],
+    "Virtual Boy": [
+      "mednafen_vb"
+    ],
+    "Arcade": [
+      "fbneo",
+      "mame"
+    ],
+    "Neo Geo": [
+      "fbneo"
+    ],
+    "Neo Geo Pocket": [
+      "mednafen_ngp"
+    ],
+    "WonderSwan": [
+      "mednafen_wswan"
+    ],
+    "Atari 2600": [
+      "stella"
+    ],
+    "Atari 5200": [
+      "atari800"
+    ],
+    "Atari 7800": [
+      "prosystem"
+    ],
+    "Atari Jaguar": [
+      "virtualjaguar"
+    ],
+    "Atari Lynx": [
+      "handy"
+    ],
+    "PC Engine": [
+      "mednafen_pce_fast"
+    ],
+    "DOS": [
+      "dosbox_pure"
+    ],
+    "Amiga": [
+      "puae"
+    ],
+    "ColecoVision": [
+      "bluemsx"
+    ],
+    "Commodore 64": [
+      "vice_x64"
+    ],
+    "ZX Spectrum": [
+      "fuse"
+    ],
+    "Intellivision": [
+      "freeintv"
+    ]
+  },
+  "aliases": {
+    "ps4": "PlayStation 4",
+    "playstation4": "PlayStation 4",
+    "ps5": "PlayStation 5",
+    "playstation5": "PlayStation 5",
+    "xbox series x": "Xbox Series X|S",
+    "xbox series s": "Xbox Series X|S",
+    "xbox series": "Xbox Series X|S",
+    "xboxseriesx": "Xbox Series X|S",
+    "xboxseriess": "Xbox Series X|S",
+    "xboxseries": "Xbox Series X|S",
+    "xsx": "Xbox Series X|S",
+    "xss": "Xbox Series X|S",
+    "scarlett": "Xbox Series X|S",
+    "xboxone": "Xbox One",
+    "jaguar": "Atari Jaguar",
+    "atarijaguar": "Atari Jaguar",
+    "atarilynx": "Atari Lynx",
+    "atari5200": "Atari 5200",
+    "colecovision": "ColecoVision",
+    "intellivision": "Intellivision",
+    "channelf": "Channel F",
+    "c64": "Commodore 64",
+    "zxspectrum": "ZX Spectrum",
+    "ps": "PlayStation",
+    "psone": "PlayStation",
+    "nintendo switch": "Switch",
+    "nintendo gamecube": "GameCube",
+    "ngpc": "Neo Geo Pocket",
+    "nintendo wii": "Wii",
+    "gc": "GameCube",
+    "gamecube": "GameCube",
+    "wii": "Wii",
+    "wiiu": "Wii U",
+    "switch": "Switch",
+    "gba": "Game Boy Advance",
+    "gb": "Game Boy",
+    "gbc": "Game Boy Color",
+    "n64": "Nintendo 64",
+    "nes": "NES",
+    "snes": "SNES",
+    "sfc": "SNES",
+    "nds": "Nintendo DS",
+    "n3ds": "Nintendo 3DS",
+    "3ds": "Nintendo 3DS",
+    "psx": "PlayStation",
+    "ps1": "PlayStation",
+    "ps2": "PlayStation 2",
+    "ps3": "PlayStation 3",
+    "psp": "PSP",
+    "genesis": "Genesis",
+    "megadrive": "Genesis",
+    "mastersystem": "Master System",
+    "gamegear": "Game Gear",
+    "dreamcast": "Dreamcast",
+    "saturn": "Saturn",
+    "arcade": "Arcade",
+    "mame": "Arcade",
+    "fbneo": "Arcade",
+    "neogeo": "Neo Geo",
+    "xbox": "Xbox",
+    "xbox360": "Xbox 360",
+    "atari2600": "Atari 2600",
+    "atari7800": "Atari 7800",
+    "pcengine": "PC Engine",
+    "virtualboy": "Virtual Boy",
+    "amiga": "Amiga",
+    "dos": "DOS",
+    "psvita": "PS Vita",
+    "sega32x": "32X",
+    "segacd": "Sega CD",
+    "ngp": "Neo Geo Pocket",
+    "wonderswan": "WonderSwan"
+  },
+  "formats": {
+    "pkg": "Other",
+    "xvc": "Other",
+    "msixvc": "PC",
+    "dmg": "Game Boy",
+    "sgb": "Game Boy",
+    "gbx": "Game Boy Color",
+    "fds": "NES",
+    "unif": "NES",
+    "fig": "SNES",
+    "swc": "SNES",
+    "bs": "SNES",
+    "ndd": "Nintendo 64",
+    "dsi": "Nintendo DS",
+    "3dsx": "Nintendo 3DS",
+    "cxi": "Nintendo 3DS",
+    "cia": "Nintendo 3DS",
+    "wia": "GameCube",
+    "tgc": "GameCube",
+    "dol": "GameCube",
+    "ccd": "PlayStation",
+    "toc": "PlayStation",
+    "mds": "PlayStation 2",
+    "isz": "PlayStation 2",
+    "xiso": "Xbox",
+    "xex": "Xbox 360",
+    "xbe": "Xbox",
+    "ngc": "Neo Geo Pocket",
+    "wsc": "WonderSwan",
+    "sg": "Master System",
+    "smsplus": "Master System",
+    "smdx": "Genesis",
+    "j64": "Atari Jaguar",
+    "jag": "Atari Jaguar",
+    "lnx": "Atari Lynx",
+    "a52": "Atari 5200",
+    "col": "ColecoVision",
+    "int": "Intellivision",
+    "ngpc": "Neo Geo Pocket",
+    "wii": "Wii",
+    "chf": "Channel F",
+    "wsx": "WonderSwan",
+    "ipf": "Amiga",
+    "hdf": "Amiga",
+    "d64": "Commodore 64",
+    "t64": "Commodore 64",
+    "tap": "ZX Spectrum",
+    "tzx": "ZX Spectrum",
+    "z80": "ZX Spectrum",
+    "sgx": "PC Engine",
+    "7zip": "Other",
+    "rar": "Other",
+    "iso": "Other",
+    "bin": "PlayStation",
+    "chd": "PlayStation",
+    "m3u": "PlayStation",
+    "cue": "PlayStation",
+    "pbp": "PlayStation",
+    "img": "PlayStation",
+    "nsp": "Switch",
+    "xci": "Switch",
+    "ncz": "Switch",
+    "nsz": "Switch",
+    "xcz": "Switch",
+    "wbfs": "Wii",
+    "rvz": "GameCube",
+    "gcz": "GameCube",
+    "ciso": "GameCube",
+    "gcm": "GameCube",
+    "wux": "Wii U",
+    "wua": "Wii U",
+    "wud": "Wii U",
+    "rpx": "Wii U",
+    "3ds": "Nintendo 3DS",
+    "cci": "Nintendo 3DS",
+    "nds": "Nintendo DS",
+    "gb": "Game Boy",
+    "gbc": "Game Boy Color",
+    "gba": "Game Boy Advance",
+    "nes": "NES",
+    "unf": "NES",
+    "sfc": "SNES",
+    "smc": "SNES",
+    "v64": "Nintendo 64",
+    "n64": "Nintendo 64",
+    "z64": "Nintendo 64",
+    "gen": "Genesis",
+    "md": "Genesis",
+    "smd": "Genesis",
+    "sms": "Master System",
+    "gg": "Game Gear",
+    "gdi": "Dreamcast",
+    "cdi": "Dreamcast",
+    "a26": "Atari 2600",
+    "a78": "Atari 7800",
+    "pce": "PC Engine",
+    "vb": "Virtual Boy",
+    "cso": "PSP",
+    "zso": "PSP",
+    "zip": "Arcade",
+    "7z": "Other",
+    "adf": "Amiga",
+    "ws": "WonderSwan",
+    "ngp": "Neo Geo Pocket",
+    "32x": "32X"
+  },
+  "gameProcesses": [
+    "retroarch",
+    "dolphin",
+    "suyu",
+    "ryujinx",
+    "yuzu",
+    "eden",
+    "citron",
+    "pcsx2",
+    "duckstation",
+    "rpcs3",
+    "ppsspp",
+    "citra",
+    "azahar",
+    "cemu",
+    "xemu",
+    "xenia",
+    "mgba",
+    "melonDS",
+    "mame",
+    "es-de",
+    "playnite.fullscreenapp",
+    "bigbox",
+    "pegasus-fe",
+    "flycast",
+    "gamebarftserver",
+    "zsnes",
+    "xboxpcapp",
+    "pcsx",
+    "desmume",
+    "project64",
+    "scummvm",
+    "dolphinqt2"
+  ]
+}

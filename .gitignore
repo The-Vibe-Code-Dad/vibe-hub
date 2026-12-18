@@ -22,3 +22,6 @@ links.json
 *.srm
 *.state*
 
+previous-library.json
+*.vibefolders
+*.before-setup

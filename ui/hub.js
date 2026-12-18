@@ -235,7 +235,8 @@ function settings(which=settingsTab){
   +setting('Navigation sounds','Play a soft tone on selection.',toggle('sfx',P.sfx));
  }
  if(which=='Library'){
-  body+=`<div class="row wrap">${btn('scan','','refresh-cw','Rescan','primary')+btn('addmenu','','plus','Add games')+btn('filter','Hidden','eye-off','Hidden titles')}</div>`+
+  body+=setting('Library setup','Link or move game folders, find apps and choose emulators.',btn('setup-start','','sliders-horizontal','Setup','primary')+(cfg.sources.length?btn('exportFolders','','download','Export map'):''))+
+  `<div class="row wrap">${btn('scan','','refresh-cw','Rescan','primary')+btn('addmenu','','plus','Add games')+btn('filter','Hidden','eye-off','Hidden titles')}</div>`+
   setting('ES-DE game lists',lib.esPath||'Use local ES-DE settings and artwork.',toggle('esde',cfg.esde))+setting('Steam','Scan installed games and local artwork.',toggle('steam',cfg.steam))+
   sect('Game folders',btn('addmenu','','folder-plus','Browse…'))+cfg.sources.map(s=>setting(s.path,(s.platform||'Auto-detect')+(s.deep?' · Include subfolders':'')+' · '+(lib.counts[s.path]??'—')+' matched',btn('unlink',s.path,'folder-minus','Unlink'))).join('')+
   ((cfg.launchers||[]).length?sect('Launchers',btn('addLauncher','','plus','Add launcher'))+cfg.launchers.map(p=>setting(p,'Quick launch',btn('unlink',p,'minus','Unlink'))).join(''):'')+
@@ -244,7 +245,7 @@ function settings(which=settingsTab){
  }
  if(which=='Emulators'){
   let systems=[...new Set([...platforms().filter(x=>lib.systems.includes(x)),...Object.keys(cfg.players),...lib.systems])];
-  body+=`<p>Check installed emulators and RetroArch cores for each platform. Choose a system to change its player.</p><div class="row" style="margin:1rem 0">${select('system',systems,systems[0])}${btn('playerConfig','','settings-2','Configure','primary')}</div>`+suggestedSystems(true)
+  body+=setting('Find emulators','Choose trusted emulator folders or check Windows shortcuts.',btn('setup-start','','folder-search','Setup'))+`<p>Check installed emulators and RetroArch cores for each platform. Choose a system to change its player.</p><div class="row" style="margin:1rem 0">${select('system',systems,systems[0])}${btn('playerConfig','','settings-2','Configure','primary')}</div>`+suggestedSystems(true)
  }
  if(which=='System'){
   body+=setting('Start Hub with Windows','Open your library when you sign in.',toggle('start',appStart))+setting('Start Pad with Windows','Run desktop controls quietly in the system tray.',toggle('padStart',padStart))+setting('Open Hub full screen','Apply every time Hub starts.',toggle('launchFull',launchFull))+setting('Full screen now','Switch this window or press F11.',toggle('full',full))+
@@ -295,7 +296,7 @@ function addmenu(){
  show('add','Find games',`<div class="stack"><div class="inset stack"><h3>Scan a ROM folder</h3><p>Choose a folder or drive. Includes PS4, PS5 and Xbox Series X|S. Use the left stick for the pointer and A to select.</p>
  ${btn('addFolder','','folder-open','Browse for folder…','primary')}
  <div class="row between">${select('platform',['Auto-detect',...lib.systems],'Auto-detect')}<label style="flex-direction:row"><input type="checkbox" id="deep" checked>Include subfolders</label></div></div>
- <div class="options">${option('addLauncher','','rocket','Add launcher','Windows app or shortcut')+option('add','','file-plus-2','Choose individual files','Games, programs or shortcuts')+option('scan','','refresh-cw','Rescan saved folders',lib.cfg.sources.length+' selected locations')+option('matches','','cpu','Emulators and cores',Object.keys(lib.review).length+' files to review')+option('settings','Library','folders','Manage locations','View or unlink folders')}</div>
+ <div class="options">${option('setup-start','','sliders-horizontal','Library setup','Relink folders and find emulators')+option('addLauncher','','rocket','Add launcher','Windows app or shortcut')+option('add','','file-plus-2','Choose individual files','Games, programs or shortcuts')+option('scan','','refresh-cw','Rescan saved folders',lib.cfg.sources.length+' selected locations')+option('matches','','cpu','Emulators and cores',Object.keys(lib.review).length+' files to review')+option('settings','Library','folders','Manage locations','View or unlink folders')}</div>
  ${lib.cfg.sources.map(s=>`<small class="ell">${q(s.path)} · ${q(s.platform||'Auto-detect')}</small>`).join('')}</div>`)
 }
 function shots(g){return [...(g.shots||[]),...(P.meta[g.id]?.shots||[])].filter(img)}
@@ -345,6 +346,8 @@ function beep(){
  try{let c=audioCtx??=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=620;g.gain.value=.025;g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.08);o.start();o.stop(c.currentTime+.085)}catch{}
 }
 async function act(a,v=''){
+ if(a.startsWith('setup-'))return setupFlow.run(a.slice(6),v);
+ if(a==='exportFolders'){if(await api(a))toast('Game folder map exported');return}
  let g=byID[v],m=()=>P.meta[context]??={},fld=P.folders.find(x=>x.id==v),title=byID[context]?nm(byID[context]):'';
  if(!P)return;
  switch(a){
@@ -474,7 +477,7 @@ async function act(a,v=''){
  save();render()
 }
 document.addEventListener('click',e=>{
- if(e.target===overlay)return back();const b=e.target.closest('[data-a]');if(!b)return;
+ if(e.target===overlay)return back();if(modal==='setup'&&!dialog.contains(e.target))return;const b=e.target.closest('[data-a]');if(!b)return;
  beep();act(b.dataset.a,b.dataset.v)
 });
 document.addEventListener('contextmenu',e=>{e.preventDefault();let t=e.target.closest('.tile,.resume-card');if(t)details(t.dataset.v)});
@@ -567,6 +570,9 @@ document.addEventListener('focusin',e=>{
 document.addEventListener('pointerdown',e=>{let pick=e.target.closest('.pick');if(pick)classicIndex=+pick.dataset.index;lastPad=false;document.body.classList.remove('padmode')});
 document.addEventListener('keydown',e=>{
  if(!P)return;
+ if(modal==='setup'&&e.key==='Tab'){
+  e.preventDefault();let items=[...dialog.querySelectorAll('button,input,select')];items[(items.indexOf(document.activeElement)+(e.shiftKey?-1:1)+items.length)%items.length]?.focus();return
+ }
  if(e.key=='F11'){e.preventDefault();act('full');return}
  if(e.key=='Escape'){e.preventDefault();return back()}
  if(e.target.matches('input,textarea,select')){
@@ -574,7 +580,7 @@ document.addEventListener('keydown',e=>{
   return
  }
  if(e.key.startsWith('Arrow')){e.preventDefault();control(e.key.slice(5).toLowerCase())}
- if(e.key=='/'||e.ctrlKey&&e.key.toLowerCase()=='f'){e.preventDefault();search()}
+ if(!modal&&(e.key=='/'||e.ctrlKey&&e.key.toLowerCase()=='f')){e.preventDefault();search()}
  if(['x','y'].includes(e.key.toLowerCase()))control(e.key.toLowerCase())
 });
 window.receive=d=>{
@@ -601,4 +607,4 @@ let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);
 window.addEventListener('focus',()=>{if(P&&!modal&&(tab=='Home'||tab=='Activity')){render();refreshResume()}});
 document.addEventListener('pointerup',e=>{if(e.pointerType=='touch'&&e.target.closest('input:not([type=checkbox]),textarea'))e.target.focus()});
 let version='';
-api('init').then(({library,running=[],version:v,players,startup,padStart:ps,launchFull:lf,full:f})=>{version=v;setLib(library);active=Object.fromEntries(running.map(s=>[s.id,s]));appStart=startup;padStart=ps;launchFull=lf;full=f;lastPad=f;if(f)document.body.classList.add('padmode');useDb(players);render();if(db.players.length>1)profiles()});
+api('init').then(({library,running=[],version:v,players,startup,padStart:ps,launchFull:lf,full:f})=>{version=v;setLib(library);active=Object.fromEntries(running.map(s=>[s.id,s]));appStart=startup;padStart=ps;launchFull=lf;full=f;lastPad=f;if(f)document.body.classList.add('padmode');useDb(players);render();if(!lib.cfg.setupVersion)setupFlow.run('start');else if(db.players.length>1)profiles()});

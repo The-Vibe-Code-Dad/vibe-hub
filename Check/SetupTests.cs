@@ -1,0 +1,62 @@
+using System.Text.Json;
+static class SetupTests {
+ public static void Run(){
+  static void Assert(bool ok,string message){if(!ok)throw new Exception(message);}
+  var blank=Library.Initial();
+  var empty=new Library();empty.Scan(blank);empty.Recommend(blank);
+  Assert(blank.setupVersion==0&&!blank.esde&&!blank.steam&&!blank.shortcuts&&blank.sources.Count==0&&
+   blank.players.Count==0&&empty.games.Count==0&&empty.detected.Count==0,"New libraries must start empty.");
+  var root=Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory,"work","setup-"+Guid.NewGuid().ToString("N"))).FullName;
+  string Make(string rel,string text="Test only"){
+   var path=Path.Combine(root,rel);
+   Directory.CreateDirectory(Path.GetDirectoryName(path)!);File.WriteAllText(path,text);return path;
+  }
+  var old=Path.Combine(root,"Old location");
+  var now=Path.Combine(root,"Moved library");
+  var example=Make(@"Moved library\gb\Example.gb");
+  var id=Library.Id(Path.Combine(old,@"gb\Example.gb"));
+  var map=Make("test.vibefolders",JsonSerializer.Serialize(new {version=1,folders=new[]{new Source(old)},players=new{unknown="ignored"},launchers=new[]{"ignored"}}));
+  var setup=Library.Initial();var item=Locations.ReadMap(map).folders.Single();
+  Locations.Link(setup,item with{path=now,origin=item.path});
+  var scan=new Library();scan.Scan(setup);
+  Assert(scan.games.Count==1&&scan.games[id].path==example&&scan.games[id].online&&setup.launchers.Count==0&&setup.players.Count==0,"Folder map should relink without copying program settings.");
+  bool duplicate=false;
+  try{Locations.Link(setup,new(now.ToUpperInvariant()+Path.DirectorySeparatorChar));}catch(IOException){duplicate=true;}
+  Assert(duplicate&&setup.sources.Count==1,"Equivalent locations must be rejected.");
+  Locations.Link(setup,setup.sources[0] with{deep=false},0);
+  var flat=new Library();flat.Scan(setup);
+  Assert(flat.games.Count==0,"Respect subfolder choice.");
+  var next=Path.Combine(root,"Moved twice");
+  var moved=Make(@"Moved twice\gb\Example.gb");
+  Locations.Link(setup,setup.sources[0] with{path=next,deep=true},0);
+  Locations.Link(setup,new(Path.Combine(root,"Disconnected")));
+  var twice=new Library();twice.Scan(setup);
+  Assert(twice.games[id].path==moved&&twice.warnings.Count==1&&File.Exists(example),"Preserve identity on repeat moves, leave originals in place and report unavailable folders.");
+  var invalid=Make("invalid.vibefolders","{\"version\":1,\"folders\":[{\"path\":\"..\"}]}");
+  try{Locations.ReadMap(invalid);throw new Exception("Relative folder map was accepted.");}catch(IOException){}
+  Console.WriteLine("PASS empty first run, maps, repeated moves, duplicate folders, recursion, offline paths and invalid map");
+  string ra=Make(@"Tools here\Portable build\retroarch.exe");
+  Make(@"Tools here\Portable build\retroarch.cfg","libretro_directory = \":\\Custom Cores\"\nlibretro_info_path = \":\\Custom Info\"");
+  var core=Make(@"Tools here\Portable build\Custom Cores\gambatte_libretro.dll");
+  Make(@"Tools here\Portable build\Custom Info\gambatte_libretro.info","corename = \"Gambatte Test\"\nsupported_extensions = \"gb|gbc\"");
+  var dolphin=Make(@"Tools here\Different folder\Dolphin.exe");
+  Make(@"Not selected\mgba.exe");
+  var before=new Library();before.Recommend(setup);
+  Assert(before.suggestions["Game Boy"].All(c=>!c.installed),"Do not search unselected locations.");
+  setup.programFolders.Add(Path.Combine(root,"Tools here"));
+  var apps=new Library();apps.Recommend(setup);
+  var candidate=apps.suggestions["Game Boy"].First();
+  Assert(candidate.installed&&candidate.player?.exe==ra&&candidate.player.args.Contains(core)&&candidate.title.Contains("Gambatte Test"),"Custom RetroArch directories and core metadata");
+  Assert(apps.suggestions["Game Boy"].Count(o=>o.installed)==1&&apps.suggestions["Wii"].First().player?.exe==dolphin&&setup.players.Count==0,"Suggest detected apps without auto-binding.");
+  var missing=new Player(ra,"-L \"missing_libretro.dll\" \"{rom}\"");
+  Assert(!Library.Available(missing),"Missing cores must stay unavailable.");
+  setup.players["Game Boy"]=candidate.player!;
+  var restore=JsonSerializer.Deserialize<Setup>(JsonSerializer.Serialize(setup))!;
+  var interrupted=new Library{cancellation=new CancellationToken(true)};
+  try{interrupted.Scan(restore);throw new Exception("Cancellation ignored.");}catch(OperationCanceledException){}
+  Assert(interrupted.games.Count==0,"Cancelled scan should not index games.");
+  var after=new Library();after.Recommend(restore);
+  Assert(after.suggestions["Game Boy"].First().current&&restore.sources[0].origin==old,"Preserve exact mappings on restart.");
+  Console.WriteLine("PASS program discovery, custom core directories, missing cores, opt-in assignment and persisted choices");
+ }
+}

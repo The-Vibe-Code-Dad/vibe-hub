@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0
+
+- Added a first-run library wizard with gamepad controls, an optional Windows shortcut check and separate locations for games and emulators.
+- Replaced machine-specific library paths and fixed launcher defaults with an editable catalog and explicit player choices. Steam and ES-DE are opt-in on new installations.
+- Added folder map import and export, relinking and a cancellable preview. A relink preserves game IDs when the relative paths match.
+- Added per-platform emulator and RetroArch core recommendations, including core checks in custom folders and a manual program picker.
+
 ## 2.1.3
 
 - Reframed Purple Lounge from behind one end of the sofa. The new artwork shows two hand-sized controllers on a coffee table and three consoles in the entertainment center.

@@ -13,7 +13,7 @@ static class Env {
  public static readonly string Root=AppContext.BaseDirectory;
  public static readonly string Local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
  public static readonly string Home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
- public static readonly string Data=Directory.CreateDirectory(Path.Combine(Local,Test?"VibeLab":"VibePC","Data")).FullName;
+ public static readonly string Data=Directory.CreateDirectory(Path.Combine(Local,Test?(Environment.GetEnvironmentVariable("VIBE_CLEAN_TEST")=="1"?"VibeSetupLab":"VibeLab"):"VibePC","Data")).FullName;
  public static bool Test=>Environment.GetEnvironmentVariable("VIBE_LAB")=="1";
  public static string PathOf(string name)=>Path.Combine(Data,name);
  public static JsonNode? Load(string name){
