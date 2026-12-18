@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Drawing.Imaging;
-class Hub:Shell {
+partial class Hub:Shell {
  [STAThread] static void Main()=>Env.Run("Hub",()=>new Hub());
  Setup cfg=Env.Load("sources.json")?.Deserialize<Setup>()??Library.Initial();
  Library lib=new();
@@ -19,7 +19,11 @@ class Hub:Shell {
   public string owner=player,key=Guid.NewGuid().ToString("N");public Title game=title;public Process? proc=process;
   public long begin=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),played,updated=Environment.TickCount64,sent;
   public EventWaitHandle? active;
-  public object Info()=>new{owner,key,id=game.id,game.name,begin,seconds=played/1000};
+  public long last;
+  public bool capture=true,focused;
+  public nint capturedWindow;
+  public GamePreview? preview;
+  public object Info()=>new{owner,key,id=game.id,game.name,begin,last,seconds=played/1000};
  }
  readonly List<GameSession> sessions=[];
  public Hub():base("Hub"){
@@ -39,7 +43,7 @@ class Hub:Shell {
     try{Send(new{refresh=await Scan()});}catch(Exception ex){Env.Log(ex);}
    }
   };
-  FormClosed+=(_,_)=>{poll.Dispose();foreach(var s in sessions){s.active?.Dispose();s.proc?.Dispose();}};
+  FormClosed+=(_,_)=>{poll.Dispose();foreach(var s in sessions){FinishPreview(s);s.active?.Dispose();s.proc?.Dispose();}};
   FormClosing+=(_,_)=>{Env.Signal("HideBoard");};
   Shown+=(_,_)=>{
    if((!signIn||Env.Startup("Pad"))&&!Env.Active("PadAlive"))Env.Companion("Pad",true);
@@ -93,14 +97,27 @@ class Hub:Shell {
     }
     if(s.proc!=null){end=s.proc.HasExited;focus=!end&&s.proc.Id==pid;}
     else end=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()-s.begin>90000;
-    if(focus)s.played+=Math.Clamp(now-s.updated,0,1250);
+    if(focus){
+     s.played+=Math.Clamp(now-s.updated,0,1250);
+     s.last=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    }
     s.updated=now;
    }catch{end=s.proc!=null;}
-   if(end||now-s.sent>4000){
+   bool changed=s.focused!=focus;
+   if(s.game.kind!="app"){
+    if(!focus||end||fg!=s.capturedWindow)FinishPreview(s);
+    if(focus&&s.capture&&s.capturedWindow==0&&s.proc!=null&&s.played>350){
+     s.capturedWindow=fg;
+     try{s.preview=new GamePreview(fg,s.proc.Id);}catch(Exception e){Env.Log(e);}
+    }
+    if(changed)KeepRunning();
+   }
+   s.focused=focus;
+   if(end||changed||now-s.sent>4000){
     s.sent=now;Send(new{session=s.Info(),end});
    }
    if(end){
-    sessions.Remove(s);s.active?.Dispose();s.proc?.Dispose();
+    sessions.Remove(s);KeepRunning();s.active?.Dispose();s.proc?.Dispose();
     if(s.game.kind!="app"&&(fg==0||WindowState==FormWindowState.Minimized)&&sessions.Count==0)Open();
    }
   }
@@ -112,10 +129,14 @@ class Hub:Shell {
  protected override void Resource(CoreWebView2WebResourceRequestedEventArgs e){
   try{
    var key=Path.GetFileName(new Uri(e.Request.Uri).AbsolutePath);
-   var path=custom.GetValueOrDefault(key)??lib.Lookup(key);
+   if(embedded.TryGetValue(key,out var thumbnail)){
+    e.Response=view.CoreWebView2.Environment.CreateWebResourceResponse(new MemoryStream(thumbnail,false),200,"OK","Content-Type: "+Mime(key)+"\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff");return;
+   }
+   var path=previews.GetValueOrDefault(key)??custom.GetValueOrDefault(key)??lib.Lookup(key);
    if(path==null||!File.Exists(path))return;
    Stream stream;
-   if(Library.ImageFile(path)||Audio(path))stream=File.OpenRead(path);
+   if(previews.ContainsKey(key))stream=new MemoryStream(File.ReadAllBytes(path),false);
+   else if(Library.ImageFile(path)||Audio(path))stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
    else{
     using var ico=System.Drawing.Icon.ExtractIcon(path,0,128)??System.Drawing.Icon.ExtractAssociatedIcon(path);
     if(ico==null)return;
@@ -130,6 +151,7 @@ class Hub:Shell {
   try{
    var fresh=new Library();var options=JsonSerializer.Deserialize<Setup>(JsonSerializer.Serialize(cfg))!;
    await Task.Run(()=>{fresh.Scan(options);fresh.Recommend(options);});lib=fresh;
+   Reconnect();
    return new{games=lib.games.Values,cfg,lib.esPath,lib.warnings,lib.review,lib.suggestions,lib.counts,systems=Library.Platforms};
   }finally{working=false;}
  }
@@ -178,7 +200,22 @@ class Hub:Shell {
  protected override async Task<object?> Request(string op,JsonNode d){
   string id=d.S("game"),sys=d.S("system");
   switch(op){
-   case "init":return new{version=Env.Version,library=await Scan(),players=Env.Load("profiles.json"),startup=Env.Startup(kind),padStart=Env.Startup("Pad"),full,launchFull};
+   case "previewSetting":{
+    foreach(var item in sessions.Where(s=>s.owner==d.S("owner"))){
+     item.capture=d.B("capture",true);
+     if(!item.capture&&item.preview!=null){item.preview.Dispose();item.preview=null;item.capturedWindow=0;}
+    }
+    KeepRunning();return true;
+   }
+   case "resumeMeta":return ResumeMeta(d);
+   case "linkSave":{
+    if(!lib.games.TryGetValue(id,out var title)||title.kind=="app")throw new Exception("Choose a game.");
+    if(d.B("clear")){store.Link(d.S("owner"),id,"");return true;}
+    using var pick=new OpenFileDialog{Title="Choose an existing save for "+title.name,Filter="Game saves and states|*.sav;*.srm;*.save;*.state;*.state*;*.s??;*.dsv;*.gci|All files|*.*"};
+    if(pick.ShowDialog(this)!=DialogResult.OK)return false;
+    store.Link(d.S("owner"),id,pick.FileName);return true;
+   }
+   case "init":return new{version=Env.Version,library=await Scan(),running=sessions.Select(s=>s.Info()).ToArray(),players=Env.Load("profiles.json"),startup=Env.Startup(kind),padStart=Env.Startup("Pad"),full,launchFull};
    case "padStart":Env.Startup("Pad",d.B("v"));return Env.Startup("Pad");
    case "launchFull":launchFull=d.B("v");Env.Save("launch.json",new{full=launchFull});return launchFull;
    case "usePlayer":{
@@ -250,15 +287,18 @@ class Hub:Shell {
     var g=lib.games[id];
     var active=sessions.FirstOrDefault(s=>s.game.id==id);
     if(active!=null){
+     if(active.game.kind!="app"&&active.owner!=d.S("owner"))throw new Exception("This game is open for another player. Switch profiles to resume it.");
+     active.proc?.Refresh();
      var w=active.proc?.MainWindowHandle??IntPtr.Zero;
-     if(w!=0){Native.Restore(w);return true;}
+     if(w!=0){active.last=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();Native.Restore(w);Send(new{session=active.Info(),end=false});return true;}
      if(g.kind!="app")throw new Exception("Waiting for the game window.");
      Library.Launch(g,cfg);return true;
     }
-    var p=Library.Launch(g,cfg);
+    string extra=g.kind=="rom"?store.Arguments(d.S("owner"),g,cfg,d.B("resume"),d.B("autoState",true),d.B("capture",true)):"";
+    var p=Library.Launch(g,cfg,extra);
     if(g.kind=="steam"){p?.Dispose();p=null;}
     if(p!=null||g.kind=="steam"){
-     var session=new GameSession(d.S("owner"),g,p);Guard(session);sessions.Add(session);MonitorGames();
+     var session=new GameSession(d.S("owner"),g,p){capture=d.B("capture",true)};Guard(session);sessions.Add(session);KeepRunning();MonitorGames();
     }
     return true;
    }

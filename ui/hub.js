@@ -23,7 +23,7 @@ const save=()=>api('save',{v:db});
 function useDb(raw){
  db=raw?.players?.length?raw:{players:[player()],current:''};
  db.players=db.players.map(x=>({...player(),...x}));P=db.players.find(x=>x.id==db.current)||db.players[0];db.current=P.id;
- save();music(false)
+ checkpoints={};refreshResume();save();music(false)
 }
 function status(d=lastStatus){lastStatus=d;if(!$('#status'))return;
  $('#status').innerHTML=`<span class="row ${d.connected?'online':''}" title="${q(d.charge||'')}">${icon('gamepad-2',22)}${d.connected?'<i class="dot"></i>':''}</span>${icon(d.network?'wifi':'wifi-off',18)}${d.pc>=0?d.pc+'%':''}<b id="clock">${new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b>`}
@@ -80,6 +80,50 @@ function classicHome(games,systems){
  `${tabs.slice(0,classicGroup).join('')}<section><h2>${icon(ic,37)}${q(label)} ${count}</h2>${tray}<aside>${icon(ic,134)}<b>${q(entries[classicIndex][2])}</b><span>${q(entries[classicIndex][3])}</span></aside></section>${tabs.slice(classicGroup+1).join('')}`;
  return `<div class="classic ${mode}" style="--blade:${color}">${body}</div>`
 }
+
+let checkpoints={},resumeRequest=0,resumeFocus=false;
+const isLive=g=>active[g.id]?.owner===P.id&&active[g.id].last>0;
+const touched=s=>s.last??(s.seconds>0?s.begin:0);
+function resumeGames(){
+ const rows=[],seen=new Set();
+ for(const s of [...P.log].sort((a,b)=>touched(b)-touched(a))){
+  const g=byID[s.id];
+  if(!g||g.kind=='app'||!touched(s)||seen.has(s.id)||P.hidden.includes(s.id))continue;
+  seen.add(s.id);rows.push([g,s]);
+  if(rows.length==4)break
+ }
+ return rows
+}
+async function refreshResume(){
+ const owner=P.id,ids=resumeGames().map(([g])=>g.id),seq=++resumeRequest;
+ if(!ids.length){checkpoints={};return}
+ const next=await api('resumeMeta',{owner,ids,capture:P.previews!==false});
+ if(seq!=resumeRequest||owner!=P.id||!next)return;
+ checkpoints=next;
+ if(tab=='Home'&&!modal)render()
+}
+function saveTime(ms){
+ const d=new Date(ms),now=new Date();
+ const clock=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ return d.toDateString()==now.toDateString()?clock:d.toLocaleDateString([],{month:'short',day:'numeric'})+' · '+clock
+}
+function resumeCard([g,s]){
+ const meta=checkpoints[g.id]||{},live=isLive(g),linked=meta.linked&&!meta.save,other=active[g.id]&&!live;
+ const state=meta.mode=='dolphin'||(meta.mode=='retro'&&P.autoState!==false);
+ const action=live?'Resume':other?'Other player':!g.online?'Offline':state?'Load state':'Reopen';
+ const line=linked?'Save unavailable':meta.save?'Saved '+saveTime(meta.save):'Played '+saveTime(touched(s));
+ const art=img(meta.image)||img(P.meta[g.id]?.shots?.at(-1))||img(g.shots?.at(-1))||img(P.meta[g.id]?.art)||img(g.art);
+ const title=[nm(g),g.platform,action,line,meta.file].filter(Boolean).join(' · ');
+ return `<button class="resume-card ${live?'live':''}" ${data('resume',g.id)} aria-label="${q(title)}" title="${q(title)}">
+  <span class="resume-visual ${meta.capture?'captured':''}">${art?`<img src="${art}" alt="" draggable="false">`:marks[g.platform]?`<img class="resume-mark" src="platforms/${marks[g.platform]}.svg" alt="">`:icon('gamepad-2',48)}</span>
+  <span class="resume-copy"><span class="resume-action">${live?'<i></i>':icon(!g.online?'hard-drive':state?'history':'play',14)}${q(action)}</span><b>${q(nm(g))}</b><span class="resume-time">${q(line)}</span></span>
+ </button>`
+}
+function resumeRow(){
+ const rows=resumeGames();
+ return `<section class="resume" aria-label="Resume game">${sect('Resume game',rows.length?btn('nav','Activity','history','History','ghost'):'')}
+ ${rows.length?`<div class="resume-grid">${rows.map(resumeCard).join('')}</div>`:`<div class="resume-empty">${icon('gamepad-2',29)}<span>Your last four games will appear here. Press both sticks during a game to return to VibeHub.</span></div>`}</section>`
+}
 function home(){
  const all=shown(),online=all.filter(g=>g.online),pins=P.dock.map(id=>byID[id]).filter(g=>g&&!P.hidden.includes(g.id));
  let games=[...new Set([...pins,...online.filter(g=>g.platform=="Launchers"),...online.filter(g=>g.kind=='app'),...online])].slice(0,Math.max(12,pins.length+online.filter(g=>g.platform=='Launchers').length));
@@ -87,7 +131,7 @@ function home(){
  if(classicMode())return classicHome(games,systems);
  let launch=games.length?`<div class="track" data-track="Quick launch">${games.map(g=>tile(g,true)).join('')}</div>`:btn('nav','Library','library','Open library');
  let consoles=systems.length?`<div class="console-grid">${systems.map((x,i)=>platformTile(x,i,all.filter(g=>g.platform==x))).join('')}</div>`:btn('addmenu','','folder-plus','Add games');
- return `<div class="landing"><section aria-label="Quick launch">${sect('Quick launch','<div class="row">'+btn('addLauncher','','plus','Add launcher','ghost')+btn('filter','Ready','chevron-right','View all','ghost')+'</div>')}${launch}</section><section aria-label="Platforms">${sect('Platforms',btn('addmenu','','plus','Add games','ghost'))}${consoles}</section></div>`
+ return `<div class="landing ${resumeGames().length?'has-resumes':''}">${resumeRow()}<section aria-label="Quick launch">${sect('Quick launch','<div class="row">'+btn('addLauncher','','plus','Add launcher','ghost')+btn('filter','Ready','chevron-right','View all','ghost')+'</div>')}${launch}</section><section aria-label="Platforms">${sect('Platforms',btn('addmenu','','plus','Add games','ghost'))}${consoles}</section></div>`
 }
 function results(){
  let pool=filter=='Hidden'?G.filter(g=>P.hidden.includes(g.id)):shown(),f=P.folders.find(t=>t.id==folder);
@@ -137,11 +181,11 @@ function render(reset=false){
  for(let mode of modes)document.body.classList.toggle('mode-'+mode,tab=='Home'&&classicMode()==mode);
  document.body.style.setProperty('--wallpaper','url("'+(img(P.wall)||'horizon.png')+'")');
  let pos=$main.scrollTop;chromeUI();$main.innerHTML=tab=='Home'?home():tab=='Library'?library():tab=='Collections'?collections():activity();$main.scrollTo({top:reset?0:pos,behavior:'instant'});
- if(lastPad&&!modal){let b=$main.querySelector('.classic .current')||(tab=='Home'&&lastPlatform&&$$('.platform').find(t=>t.dataset.v===lastPlatform))||$$('.tile').find(t=>t.dataset.v==focusId)||$main.querySelector('.tile,.platform,.system')||$main.querySelector('button');if(b)b.focus({preventScroll:!reset})}
+ if(lastPad&&!modal){let b=$main.querySelector('.classic .current')||(tab=='Home'&&resumeFocus&&$$('.resume-card').find(t=>t.dataset.v===focusId))||(tab=='Home'&&lastPlatform&&$$('.platform').find(t=>t.dataset.v===lastPlatform))||$$('.tile').find(t=>t.dataset.v==focusId)||$main.querySelector('.resume-card,.tile,.platform,.system')||$main.querySelector('button');if(b)b.focus({preventScroll:!reset})}
  const pick=$main.querySelector('.pick.current');if(pick)pick.parentElement.scrollTop=pick.offsetTop-(pick.parentElement.clientHeight-pick.offsetHeight)*.38;
 }
 function go(to,f='All',dir='',search=''){
- if(to!='Home')lastPlatform='';fromHome=false;
+ if(to!='Home')lastPlatform='';fromHome=false;resumeFocus=false;
  close();tab=to;filter=f;folder=dir;query=search;page=0;focusId='';bulk=false;selected.clear();render(true)
 }
 function show(which,title,html,back=null){
@@ -199,6 +243,8 @@ function settings(which=settingsTab){
  }
  if(which=='System'){
   body+=setting('Start Hub with Windows','Open your library when you sign in.',toggle('start',appStart))+setting('Start Pad with Windows','Run desktop controls quietly in the system tray.',toggle('padStart',padStart))+setting('Open Hub full screen','Apply every time Hub starts.',toggle('launchFull',launchFull))+setting('Full screen now','Switch this window or press F11.',toggle('full',full))+
+  setting('Game previews','Keep one local image per recent game. Windows may outline the captured window.',toggle('previews',P.previews!==false))+
+  setting('RetroArch checkpoints','Use a separate state folder for this player. Compatible cores save on clean exit.',toggle('autoState',P.autoState!==false))+
   setting('Controller and keyboard','Manage pointer speed, game mode and QWERTY.',btn('pad','','gamepad-2','Vibe Pad'))+
   setting('Player backup','Includes all profiles and imported art and music. Games and emulator paths stay on this PC.',btn('backup','','archive','Export')+btn('restore','','archive-restore','Restore'))+
   setting('Local data','Library settings and profile files.',btn('link','data','folder','Open folder'))+sect('Controller shortcuts')+
@@ -259,6 +305,10 @@ function details(id,t='Overview'){
  let body=`<div class="detail">${cover(g)}<div class="stack"><small>${q(g.platform)} · ${g.online?'Available':'Offline'}</small><h2>${q(ttl)}</h2><div class="row wrap">${g.online?btn('play',id,'play',active[id]?'Resume':'Launch','primary'):btn('scan','','refresh-cw','Rescan','primary')}${btn('fav',id,'star',f?'Unfavorite':'Favorite')+btn('pin',id,pin?'pin-off':'pin',pin?'Unpin':'Pin')}</div></div></div>
  <div class="row filters wrap">${['Overview','Media','Activity','Achievements'].map(t=>btn('gameTab',t,'',t,t==gameTab?'active':'')).join('')}</div>`;
  if(t=='Overview')body+=`<div class="stack">${!g.online?'<p>Reconnect the game drive and rescan, or add the file from its current location.</p>':''}<p>${q(m.desc||g.summary)}</p>${m.notes?`<div class="inset">${q(m.notes)}</div>`:''}<small style="overflow-wrap:anywhere">${q(g.path)}</small><div class="options">${option('addTo',id,'folder-plus','Collections')+option('edit',id,'pencil','Edit details')+option('hide',id,h?'eye':'eye-off',h?'Restore to library':'Hide for this player')+(g.kind=='rom'?option('playerConfig',g.platform,'cpu','Emulator',lib.cfg.players[g.platform]?.exe.split('\\').pop()||'Choose a player'):'')+(g.kind!='app'?option('link','time','clock','HowLongToBeat')+option('link','trailer','film','Find a trailer'):'')+(active[id]?option('stop',id,'square','Close window'):'')}</div></div>`;
+ if(t=='Overview'&&g.kind!='app'){
+  let cp=checkpoints[id];
+  body+=`<div class="inset row wrap" style="margin-top:1rem"><div class="grow"><b>Last save</b><p>${q(cp?.save?cp.file+' · '+saveTime(cp.save):'Link a save if the game manages its own files.')}</p><small>Compatible emulator states can load directly. Other games use their own Continue menu.</small></div>${btn('linkSave',id,'folder-open','Link save')+btn('unlinkSave',id,'rotate-ccw','Auto-detect')}</div>`
+ }
  if(t=='Media')body+=`<div class="stack"><div class="row wrap">${btn('art',id,'image','Choose cover')+btn('findArt',id,'search','Steam artwork')+btn('shots',id,'images','Add screenshots')+(m.art?btn('clearArt',id,'rotate-ccw','Reset'):'')}</div>${galleries([g])}</div>`;
  if(t=='Activity')body+=activity(id);
  if(t=='Achievements')body+=`<p>Open your achievement service to view its progress. You can also keep a personal completion checklist here.</p><div class="row" style="margin:1rem 0">${btn('link',g.steam?'achievements':'steam','trophy','Steam')+btn('link','retro','medal','RetroAchievements')}</div><div class="stack">${(m.goals||[]).map((o,i)=>option('goal',i,o.done?'check-circle':'circle',o.text,'',o.done)).join('')}<div class="row"><input id="goal" maxlength="90" placeholder="New goal">${btn('addGoal','','plus','Add')}</div></div>`;
@@ -281,7 +331,7 @@ async function rescan(op='scan',params={}){
  let old=modal;
  if(op=='scan')toast('Scanning game folders…');
  let fresh=await api(op,params);if(!fresh)return;
- setLib(fresh);close();render();toast(G.length+' titles · '+G.filter(x=>x.online).length+' available');
+ setLib(fresh);refreshResume();close();render();toast(G.length+' titles · '+G.filter(x=>x.online).length+' available');
  if(op=='addLauncher'){classicGroup=0;classicIndex=0;go('Home');toast('Launcher added to Quick launch');return}
  if(op=='addFolder'||op=='scan')scanResults();else if(op=='classify')reviewFiles(sourcePage);else if(op=='usePlayer'){config(params.system);toast('Emulator selected for '+params.system)}else if(old=='settings')settings();else if(op=='player')settings('Emulators');else if(op=='add')go('Library')
 }
@@ -320,15 +370,24 @@ async function act(a,v=''){
     if(a=='batchOut')fld.ids=fld.ids.filter(x=>x!=id)
    }
    bulk=false;selected.clear();break;
+  case 'linkSave':case 'unlinkSave':{
+   if(await api('linkSave',{game:v,owner:P.id,clear:a=='unlinkSave'})){
+    const info=await api('resumeMeta',{owner:P.id,ids:[v],capture:P.previews!==false});Object.assign(checkpoints,info);render();details(v);toast(a=='linkSave'?'Save linked':'Using automatic save detection')
+   }return
+  }
+  case 'resume':
+   focusId=v;resumeFocus=true;
+   if(!isLive(g)&&(!g.online||g.kind=='rom'&&!lib.cfg.players[g.platform]))return details(v);
+   return act('continue',v);
   case 'game':
    focusId=v;
    if(bulk){if(selected.has(v))selected.delete(v);else selected.add(v);render();return}
    if(!g.online||g.kind=='rom'&&!lib.cfg.players[g.platform])return details(v);
    return act('play',v);
-  case 'play':
-   if(!g||!g.online)return details(v);
-   if(g.kind=='rom'&&!lib.cfg.players[g.platform])return config(g.platform);
-   music(false);close();toast('Opening '+nm(g));await api('play',{game:v,owner:P.id});return;
+  case 'continue':case 'play':
+   if(!g||!isLive(g)&&!g.online)return details(v);
+   if(!isLive(g)&&g.kind=='rom'&&!lib.cfg.players[g.platform])return config(g.platform);
+   music(false);close();toast((isLive(g)?'Resuming ':'Opening ')+nm(g));await api('play',{game:v,owner:P.id,resume:a=='continue',capture:P.previews!==false,autoState:P.autoState!==false});return;
   case 'stop':return show('confirm','Close this window?',`<div class="stack"><p>Save your progress in the game first. Vibe will ask the app to close normally.</p>${btn('confirmStop',v,'square','Request close','primary')}</div>`);
   case 'confirmStop':await api('stop',{game:v});close();return;
   case 'random':{
@@ -364,6 +423,7 @@ async function act(a,v=''){
    else if(v=='launchFull')launchFull=await api('launchFull',{v:!launchFull});
    else if(v=='full')return act('full');
    else if(v=='sfx')P.sfx=!P.sfx;
+   else if(v=='previews'||v=='autoState'){P[v]=P[v]===false;if(v=='previews')await api('previewSetting',{owner:P.id,capture:P[v]});refreshResume();render()}
    else return rescan('source',{system:v,v:!lib.cfg[v]});
    save();settings();if(lastPad)dialog.querySelector('button[data-a="toggle"][data-v="'+v+'"]')?.focus();return;
   case 'wall':case 'resetWall':case 'music':{
@@ -412,7 +472,7 @@ document.addEventListener('click',e=>{
  if(e.target===overlay)return back();const b=e.target.closest('[data-a]');if(!b)return;
  beep();act(b.dataset.a,b.dataset.v)
 });
-document.addEventListener('contextmenu',e=>{e.preventDefault();let t=e.target.closest('.tile');if(t)details(t.dataset.v)});
+document.addEventListener('contextmenu',e=>{e.preventDefault();let t=e.target.closest('.tile,.resume-card');if(t)details(t.dataset.v)});
 document.addEventListener('change',e=>{
  let el=e.target,v=el.value,id=el.id;
  if(id=='filter')return go('Library',v);
@@ -433,7 +493,12 @@ document.addEventListener('drop',e=>{
 function move(dir){
  let el=document.activeElement,root=modal?dialog:document;
  let buttons=[...root.querySelectorAll('button:not(:disabled),input,select,textarea')].filter(x=>x.offsetWidth&&x.offsetHeight);
- if(!buttons.includes(el)){(root.querySelector('.tile,.platform')||root.querySelector('button:not([data-a=back])')||buttons[0])?.focus();return}
+ if(!buttons.includes(el)){(root.querySelector('.resume-card,.tile,.platform')||root.querySelector('button:not([data-a=back])')||buttons[0])?.focus();return}
+ if(!modal&&tab=='Home'&&(dir=='down'&&el.classList.contains('resume-card')||dir=='up'&&el.classList.contains('tile'))){
+  let candidates=$$(dir=='up'?'.resume-card':'.track .tile').filter(b=>{let a=b.getBoundingClientRect();return a.left>=0&&a.right<=innerWidth});
+  let center=b=>{let r=b.getBoundingClientRect();return r.left+r.width/2},x=center(el);
+  if(candidates.length){let pick=candidates.sort((a,b)=>Math.abs(center(a)-x)-Math.abs(center(b)-x))[0];pick.focus({preventScroll:true});pick.scrollIntoView({block:'nearest',inline:'nearest'});return}
+ }
  if(!modal&&tab=='Home'&&(dir=='down'&&el.classList.contains('tile')||dir=='up'&&el.classList.contains('platform'))){
   const targets=dir=='down'?$$('.platform'):$$('.track .tile');
   let r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
@@ -462,7 +527,7 @@ function move(dir){
  if(best){best.focus({preventScroll:true});best.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});if(best.classList.contains('tile'))focusId=best.dataset.v}
 }
 function control(k){
- const el=document.activeElement,id=el?.dataset?.a=='game'?el.dataset.v:'';
+ const el=document.activeElement,id=['game','resume'].includes(el?.dataset?.a)?el.dataset.v:'';
  lastPad=true;document.body.classList.add('padmode');
  if(k=='b')return back();
  if(!modal&&tab=='Home'&&classicMode()&&['left','right','up','down'].includes(k)&&!el.closest('header,footer'))return classicMove(k);
@@ -489,6 +554,8 @@ function control(k){
 }
 document.addEventListener('focusin',e=>{
   if(tab!='Home'||modal)return;
+  resumeFocus=e.target.classList.contains('resume-card');
+  if(resumeFocus){focusId=e.target.dataset.v;lastPlatform=''}
   if(e.target.classList.contains('platform'))lastPlatform=e.target.dataset.v;
   if(e.target.classList.contains('tile')){focusId=e.target.dataset.v;lastPlatform=''}
  });
@@ -507,20 +574,26 @@ document.addEventListener('keydown',e=>{
 });
 window.receive=d=>{
  if(d.scanning)toast("Scanning your selected location…");
- if(d.refresh&&P){setLib(d.refresh);render();if(modal=='details'&&byID[context])details(context,gameTab);toast('Drives updated · '+G.filter(g=>g.online).length+' available')}
+ if(d.refresh&&P){setLib(d.refresh);refreshResume();render();if(modal=='details'&&byID[context])details(context,gameTab);toast('Drives updated · '+G.filter(g=>g.online).length+' available')}
  if(d.status)status(d);
  if(d.key&&P)control(d.key);
  if(d.session&&db){
   let s=d.session,owner=db.players.find(p=>p.id==s.owner);if(!owner)return;
-  let changed=d.end||!active[s.id];
+  let changed=d.end||d.parked||!active[s.id]||!active[s.id]?.last&&s.last;
   if(d.end)delete active[s.id];else active[s.id]=s;
   let i=owner.log.findIndex(l=>l.key==s.key);
   if(i>=0)owner.log[i]=s;else owner.log.push(s);
-  save();if(changed&&!modal)render()
+  save();
+  if(d.parked&&P.id==s.owner){
+   close();tab='Home';lastPlatform='';focusId=s.id;resumeFocus=true;lastPad=true;bulk=false;fromHome=false;
+   document.body.classList.add('padmode');render(true)
+  }
+  if(changed&&!modal)render();
+  if(changed&&s.owner==P.id&&byID[s.id]?.kind!='app')refreshResume()
  }
 };
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(P)render()},120)});
-window.addEventListener('focus',()=>{if(P&&!modal&&(tab=='Home'||tab=='Activity'))render()});
+window.addEventListener('focus',()=>{if(P&&!modal&&(tab=='Home'||tab=='Activity')){render();refreshResume()}});
 document.addEventListener('pointerup',e=>{if(e.pointerType=='touch'&&e.target.closest('input:not([type=checkbox]),textarea'))e.target.focus()});
 let version='';
-api('init').then(({library,version:v,players,startup,padStart:ps,launchFull:lf,full:f})=>{version=v;setLib(library);appStart=startup;padStart=ps;launchFull=lf;full=f;lastPad=f;if(f)document.body.classList.add('padmode');useDb(players);render();if(db.players.length>1)profiles()});
+api('init').then(({library,running=[],version:v,players,startup,padStart:ps,launchFull:lf,full:f})=>{version=v;setLib(library);active=Object.fromEntries(running.map(s=>[s.id,s]));appStart=startup;padStart=ps;launchFull=lf;full=f;lastPad=f;if(f)document.body.classList.add('padmode');useDb(players);render();if(db.players.length>1)profiles()});

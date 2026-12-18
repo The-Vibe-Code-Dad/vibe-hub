@@ -15,3 +15,10 @@ pad.json
 launch.json
 .env
 
+Resume/
+running.json
+links.json
+*.sav
+*.srm
+*.state*
+

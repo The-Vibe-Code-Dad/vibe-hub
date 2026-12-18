@@ -154,12 +154,12 @@ partial class Library {
    }
   }
  }
- public static Process? Launch(Title g,Setup cfg){
+ public static Process? Launch(Title g,Setup cfg,string options=""){
   if(g.kind=="steam")return Env.Start("steam://rungameid/"+g.steam);
   if(!File.Exists(g.path))throw new IOException("File is offline. Reconnect its drive and rescan.");
   if(g.kind!="rom")return Env.Start(g.path);
   if(!cfg.players.TryGetValue(g.platform,out var p)||!File.Exists(p.exe))throw new InvalidOperationException("Choose a launcher or emulator for "+g.platform+" in Settings.");
   var args=p.args.Trim();if(args=="{none}")args="";else if(!args.Contains("{rom}")&&!args.Contains("{folder}"))args+=" \"{rom}\"";
-  return Process.Start(new ProcessStartInfo(p.exe,args.Replace("{folder}",Path.GetDirectoryName(g.path)!).Replace("{rom}",g.path)){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(p.exe)!});
+  return Process.Start(new ProcessStartInfo(p.exe,args.Replace("{folder}",Path.GetDirectoryName(g.path)!).Replace("{rom}",g.path)+options){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(p.exe)!});
  }
 }

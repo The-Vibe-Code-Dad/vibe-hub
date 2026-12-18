@@ -159,3 +159,38 @@ body.mode-blades{background:linear-gradient(155deg,#3f617bea,#172636eb 60%,#0b18
 
 header .brand span{margin-left:-.28rem}.blades .pick:not(.current){text-shadow:0 1px 3px #0008}
 
+/* Last four games */
+.resume-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.08vw}
+.resume-empty{display:flex;align-items:center;gap:.85rem;max-width:max-content;border-radius:1rem;background:linear-gradient(110deg,#101926bb,#06091180);color:#f3f6fc;border:1px solid #ffffff26;backdrop-filter:blur(16px);font-size:.91rem;padding:.82rem 1.18rem;line-height:1.36}
+.resume-empty svg{color:var(--ac);flex:none}
+.resume-card{width:100%;padding:0;border:0;isolation:isolate;position:relative;height:clamp(105px,min(15.1vh,8.8vw),254px);display:flex;align-items:stretch;justify-content:flex-end;text-align:left;overflow:hidden;color:white;border-radius:1.1rem;background:#04070c96;backdrop-filter:blur(19px);box-shadow:0 .22rem .72rem #02061140;transition:transform .18s,filter .18s}
+.resume-card::before,.resume-card::after{content:'';position:absolute;inset:0;pointer-events:none}
+.resume-card::before{background:linear-gradient(90deg,transparent 0%,#0103070d 21%,#02030699 41%,#030406cb 56%,#04060999 100%);z-index:-1}
+.resume-card::after{box-shadow:inset 0 0 0 1px #ffffff36;border-radius:inherit}
+.resume-visual{position:absolute;inset:0 37% 0 0;mask-image:linear-gradient(to right,#000 40%,transparent 98%);z-index:-2;display:flex;align-items:center;background:linear-gradient(130deg,#4e6d8a,#152737);color:#fff9}
+.resume-visual img{display:block;width:100%;height:100%;object-fit:cover;object-position:40% center}
+.resume-visual img.resume-mark{width:53%;margin-left:8%;object-fit:contain}
+.resume-visual svg{margin-left:19%}
+.resume-copy{align-self:center;width:56%;min-width:0;display:flex;flex-direction:column;gap:clamp(4px,.67vh,13px);padding:.5rem .6rem .5rem .25rem;text-shadow:0 1px 4px #000}
+.resume-copy b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:clamp(14px,1.15vw,30px);font-weight:635;line-height:1.13;letter-spacing:-.015em;overflow-wrap:anywhere}
+.resume-action{display:flex;align-items:center;gap:.32em;font-size:clamp(11px,.84vw,22px);font-weight:540;color:#f2f5fa}
+.resume-action svg{width:1em;height:1em}
+.resume-action i{height:.54em;width:.54em;display:inline-block;border-radius:50%;background:#79ffd2;box-shadow:0 0 12px #52edbf99}
+.resume-card.live .resume-action{color:#a1ffdd}
+.resume-time{font-size:clamp(11px,.78vw,21px);color:#d8dee8;white-space:normal;line-height:1.18;overflow-wrap:anywhere}
+.resume-card:hover{filter:brightness(1.14);background:#090c10be;transform:translateY(-2px)}
+.resume-card:focus-visible,.padmode .resume-card:focus{z-index:1;outline:3px solid white;outline-offset:4px;box-shadow:0 0 0 5px #071320b3,0 9px 23px #02040959;transform:scale(1.025)}
+.resume-card:active{transform:scale(.985)}
+.has-resumes{gap:clamp(12px,2.35vh,35px);padding-top:.35rem}
+.has-resumes .section{margin-bottom:.68rem}
+.has-resumes .tile .cover{height:clamp(70px,min(11vh,6.8vw),220px)}
+.has-resumes .face{height:clamp(105px,min(18.25vh,11.2vw),310px)}
+@media(max-height:850px){.landing{gap:1.8vh;padding-top:.2rem}.landing .section{margin-bottom:.52rem}.landing .section h2{font-size:1.3rem}.at-home header{height:4.7rem}.at-home footer{height:3.35rem;padding-bottom:.5rem}.has-resumes .tile b,.has-resumes .platform small{margin-top:.42rem}.resume-copy{gap:.33em}}
+@media(max-width:1200px){.resume-copy{width:60%;padding-right:.48rem}.resume-card{border-radius:.9rem}.resume-grid{gap:1.3vw}.resume-action,.resume-time{font-size:clamp(10px,1.03vw,13px)}.resume-copy b{font-size:clamp(12px,1.25vw,16px)}}
+@media(max-height:645px){.resume-card{height:95px}.has-resumes .section{margin-bottom:.32rem}.has-resumes .face{height:95px}.has-resumes .tile .cover{height:61px}.landing .section h2{font-size:1.2rem}.resume-empty{padding:.45rem .7rem}}
+@media(prefers-reduced-motion:reduce){.resume-card{transition:none}}
+
+.resume-visual.captured img{transform:scale(1.18);transform-origin:45% 52%}
+
+@media(min-width:1160px){.console-grid:has(.platform:nth-child(6)){grid-template-columns:repeat(6,minmax(0,1fr))}.console-grid:has(.platform:nth-child(6)) .face{height:min(17.6vh,10vw)}}
+

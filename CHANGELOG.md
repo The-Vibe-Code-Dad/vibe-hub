@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0
+
+- Added four rounded Resume game cards above Quick launch on the default home screen. Each player has their own recent games, save times and artwork.
+- Both sticks return to the Hub and keep the game open. Live cards reconnect to the same process when possible.
+- Added automatic save detection, optional manual links, compatible RetroArch and Dolphin checkpoint loading and in-game save labels.
+- Added save thumbnails and replace-in-place game window previews. Retention is limited to four generated window previews per player.
+- Added checks for thumbnail replacement, player isolation, embedded images and emulator arguments. Hub now uses Windows Graphics Capture and targets Windows 10 version 2004 or newer.
+
 ## 2.0.0
 
 - Renamed Orbit Hub and Orbit Pad to VibeHub and Vibe Pad. Both read the same VERSION at build time.

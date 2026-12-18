@@ -2,7 +2,7 @@
 
 A Windows game library and an XInput desktop controller. Both apps run locally. See [VERSION](VERSION) for the current release and [CHANGELOG.md](CHANGELOG.md) for changes.
 
-## Build on Windows x64
+## Build on Windows 10 version 2004 or newer, x64
 
 Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) and the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/). From a PowerShell window in this source directory run `.\Build.ps1` or use these commands.
 
@@ -22,6 +22,19 @@ Build.ps1 writes to `Release\<version>`. The direct commands write to `Release\l
 - **Settings → Appearance → Home menu** changes the current player's dashboard. Use left and right for categories and up and down for entries on the three classic menus. They are independent interfaces inspired by console navigation.
 - In Hub, A opens a selection, B goes back, X toggles a favorite, Y shows details, LB and RB switch tabs and Menu opens quick controls. Use A or LT and RT to change a focused dropdown.
 - On the desktop, the left stick moves the pointer, A clicks, B right-clicks, the right stick scrolls and X opens QWERTY. Automatic typing follows a controller click in a text field. Hold View and Menu to pause or resume. Press both sticks to return to Hub.
+
+## Resume game
+
+The default home menu shows up to four different games per player, ordered by the last time each game was in the foreground. Start games through VibeHub. Desktop launchers, apps, hidden titles and launches that never receive focus stay out of this row.
+
+- **Resume** returns to a game still running. Press both sticks (L3 + R3) while playing to minimize the game and return to Home. RetroArch and Dolphin can pause on focus loss. A game that continues in the background can still advance or use the controller. Pause it first if needed. Live sessions require the game process to remain open.
+- **Load state** opens a supported RetroArch or Dolphin checkpoint. Compatible RetroArch cores save when you exit cleanly. VibeHub uses a per-player, per-game state folder and a launch override. The main emulator configuration and normal in-game saves stay in their regular locations. The separate VibeHub slots do not replace manual state slots from other sessions.
+- **Reopen** starts a closed game. Use Continue or Load in the game's own menu. A saved time identifies the last modified save file. Played indicates that no save time was found.
+- **Y → Link save** lets you select a file if automatic detection misses it. Choose Auto-detect to remove the link. Ordinary save files and linked files stay in place. A local profile is not an isolated Windows or online gaming account.
+
+VibeHub reads matching saves, adjacent thumbnails and supported embedded PNG or JPEG pictures. For other previews, it samples only the foreground game window using Windows Graphics Capture. Windows may outline the window. Capture can be unavailable for some games, in which case game art may appear. Settings → System has switches for previews and RetroArch checkpoints.
+
+Under `%LOCALAPPDATA%\VibePC\Data\Resume`, generated window previews are replaced in place, up to four per player. The States subfolder holds actual checkpoints and must be backed up separately. The profile export excludes game saves, active processes, linked save paths and generated window captures.
 
 ## Console finder
 

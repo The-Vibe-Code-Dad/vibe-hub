@@ -41,6 +41,36 @@ static class Verify {
   s.players[g.platform]=new(Environment.ProcessPath!,"-test \"{rom}\"");using var p=Library.Launch(g,s)!;p.WaitForExit();
   if(p.ExitCode!=0)throw new Exception("Emulator arguments failed");
   Console.WriteLine("PASS folder scan, platform detection, launching, path with spaces.");
+  var temp=Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory,"work","resume-"+Guid.NewGuid().ToString("N"))).FullName;
+  var resume=new ResumeStore(temp);
+  var card=resume.Preview("owner",g.id);
+  resume.ReplacePreview("owner",g.id,[1,2]);resume.ReplacePreview("owner",g.id,[7,9,11]);
+  if(!File.ReadAllBytes(card).SequenceEqual(new byte[]{7,9,11})||Directory.GetFiles(Path.GetDirectoryName(card)!).Length!=1)throw new Exception("Preview replacement");
+  resume.ReplacePreview("other",g.id,[10,20]);
+  for(int n=0;n<6;n++)resume.ReplacePreview("owner",n.ToString(),[(byte)n]);
+  if(Directory.GetFiles(Path.GetDirectoryName(card)!,"*.jpg").Length!=5||File.ReadAllBytes(resume.Preview("other",g.id))[0]!=10)throw new Exception("Four per player");
+  var linkedSave=Path.Combine(temp,"game.sav");
+  var png=Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFgAI/ScL1WQAAAABJRU5ErkJggg==");
+  File.WriteAllBytes(linkedSave,[4,3,2,1,..png,0,0]);
+  if(ResumeStore.Embedded(linkedSave) is not { } found||!found.image.SequenceEqual(png))throw new Exception("Embedded PNG preview");
+  var archived=Path.Combine(temp,"state.p2s");
+  using(var z=new System.IO.Compression.ZipArchive(File.Create(archived),System.IO.Compression.ZipArchiveMode.Create)){
+   using var entry=z.CreateEntry("Screenshot.png").Open();entry.Write(png);
+  }
+  if(ResumeStore.Embedded(archived)?.image.Length!=png.Length)throw new Exception("Zipped state preview");
+  File.WriteAllBytes(linkedSave+".png",png);
+  resume.Link("owner",g.id,linkedSave);
+  if(resume.Find("owner",g,s)?.picture!=linkedSave+".png"||resume.HasLink("other",g.id))throw new Exception("Save image or player link");
+  var slot=Path.Combine(temp,"game.state1");File.WriteAllText(slot,"test");
+  s.players[g.platform]=new(Path.Combine(temp,"retroarch.exe"),"\"{rom}\"");
+  resume.Link("owner",g.id,slot);
+  var launch=resume.Arguments("owner",g,s,true,true);
+  if(!launch.Contains("--appendconfig")||File.ReadAllText(slot)!="test"||Directory.GetFiles(temp,"*.state.auto",SearchOption.AllDirectories).Length!=1)throw new Exception("Load state copy");
+  s.players[g.platform]=new(Path.Combine(temp,"Dolphin.exe"),"-b -e \"{rom}\"");
+  File.WriteAllText(slot+".s01","example");resume.Link("owner",g.id,slot+".s01");
+  if(!resume.Arguments("owner",g,s,true,true).Contains("--save_state=")||resume.Arguments("owner",g,s,false,true).Contains("--save_state="))throw new Exception("Dolphin arguments");
+  s.players[g.platform]=new(Environment.ProcessPath!,"");
+  Console.WriteLine("PASS four previews, replacement, profile isolation, embedded and adjacent images, state loading");
   var pad=new Controller();if(pad.Edges(4096)!=4096||pad.Edges(4096)!=0||pad.Edges(0)!=0||pad.Edges(8192)!=8192)throw new Exception("Edges");
   Console.WriteLine("PASS button press, hold and release. Connected: "+pad.Read(out var state)+" "+pad.Battery);
   foreach(var x in s.players.Where(x=>!File.Exists(x.Value.exe)))Console.WriteLine("Missing: "+x.Key);
