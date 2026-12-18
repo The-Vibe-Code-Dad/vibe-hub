@@ -2,19 +2,22 @@
 
 A local game library and gamepad desktop controller for Windows and Linux. See the [Linux installation and controller guide](linux/README.md) for Debian packages, portable archives, desktop permissions and migrating game folders. See [VERSION](VERSION) for the current release and [CHANGELOG.md](CHANGELOG.md) for changes.
 
-## Version 2.4.2
+## Version 2.4.3
 
-Open **Menu → What’s new** for patch notes. See the [release guide](docs/guide-2.4.2.md) and [Save & switch decisions](docs/handoff.md) for handoffs, clean exit backups, private saves, display presets and the test limits. The guide describes the optional Ludusavi Windows companion. A source build can point to a separate installation.
+Open **Menu → What’s new** for patch notes. See the [release guide](docs/guide-2.4.3.md) and [Save & switch decisions](docs/handoff.md) for handoffs, clean exit backups, private saves, display presets and the test limits. The guide describes the optional Ludusavi Windows companion. A source build can point to a separate installation.
 
 ## Build on Windows 10 version 2004 or newer, x64
 
 Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) and the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/). From a PowerShell window in this source directory run `.\Build.ps1` or use these commands.
 
 ```powershell
+./Get-SDL.ps1
 dotnet publish Hub -c Release -o Release\local
 dotnet publish Pad -c Release -o Release\local
 dotnet run --project Check -c Release
 ```
+
+Get-SDL.ps1 retrieves the SDL2 x64 runtime from the official release, checks the pinned SHA-256 digest and stages the library and notice for the build. Build.ps1 calls it automatically. Keep SDL2.dll and README-SDL.txt beside the applications. A build without SDL is limited to XInput on Windows.
 
 Build.ps1 writes to `Release\<version>`. The direct commands write to `Release\local`. Keep both executables, the ui folder and the runtime files together. A prebuilt copy needs the .NET 8 Desktop Runtime for x64 and WebView2. Run VibeHub.exe to open the library and VibePad.exe to show desktop control settings. The Check project creates sample files under work/test-library.
 
@@ -31,6 +34,10 @@ First launch opens **Library setup**. Reopen it at **Settings → Library → Se
 For a new PC, choose **Settings → Library → Export map**. Copy the games separately, then select **Import folder map** in setup and link each row to its new folder. A private `.vibefolders` file contains paths and scan options for game folders only. Import a player backup separately for favorites and history. Keep the folder structure and filenames intact. Separate save links may need to be updated. Steam and ES-DE are separate integrations.
 
 The packaged [catalog](ui/emulators.json) defines folder aliases, recognized extensions, executable names, arguments and core suggestions without machine paths. Player choices and detected paths stay in local settings. See the [setup decisions](docs/setup.md), [glossary](GLOSSARY.md) and [folder identity decision](docs/adr/0001-portable-game-folders.md).
+
+## Controller support
+
+Open Vibe Pad’s Keyboard guide to see shortcuts for Xbox, PlayStation and Switch. Change Controller labels in Settings for an adapter. See the [shortcut table](docs/guide-2.4.3.md#controller-shortcuts). The examples below use Xbox labels.
 
 ## Start playing
 

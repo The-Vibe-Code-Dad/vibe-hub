@@ -29,9 +29,9 @@ const extraTools=(()=>{
   ${sect('Save files')+entry('files','','archive','Back up saves','All Hub states across players plus your choice of save files')+entry('recover','','folder-open','Recover to a new folder','Keep original saves untouched')+entry('undo','','rotate-ccw','Undo last profile restore','Recover the previous players after restarting')}
   </div>`,()=>settings('System'));
  function what(){show('notes','What’s new · '+version,`<div class="stack extras updates">
- <div class="inset lead"><b>LIBRARY SETUP</b><h2>Find games and emulators together</h2><p>Hub checks each selected folder for games and emulators. Existing launch choices stay in place.</p></div>
- <div class="update-grid">${[['folders','Multiple folders','Choose several game folders at once or add locations across drives. Repeated folders keep their original settings.'],['cpu','Automatic detection','Known emulators in your game folders appear right away. Review each program and core before choosing one.'],['folder-search','Emulator folders','Use Add games to search extra directories for emulators. These folders stay separate from your games.'],['gamepad-2','Using a controller','Choose Add more folders to link the next location. Use Scan again to refresh the list of emulators.']].map(([i,t,s])=>'<div class="inset"><b class="row">'+icon(i,20)+t+'</b><p>'+s+'</p></div>').join('')}</div>
- ${btn('setup-start','','folders','Open library setup','primary')}</div>`,()=>settings('System'))}
+ <div class="inset lead"><b>CONTROLLER SUPPORT</b><h2>Your controller, your shortcuts</h2><p>Press a button on an Xbox, PlayStation or Switch controller. The keyboard and Hub will show its controls.</p></div>
+ <div class="update-grid">${[['gamepad-2','Controller labels','Xbox, PlayStation and Switch prompts follow your active controller. Choose a layout manually in Vibe Pad settings.'],['keyboard','QWERTY shortcuts','Use the left trigger for Caps and the right bumper for Enter. Hold the left face button for Backspace.'],['type','Typing shortcuts','Use the left bumper for Shift and the top face button for Space. Caps changes letters until you close the keyboard.'],['settings-2','Manual selection','Open Controller labels in Vibe Pad settings to choose a layout for a generic controller or adapter.']].map(([i,t,s])=>'<div class="inset"><b class="row">'+icon(i,20)+t+'</b><p>'+s+'</p></div>').join('')}</div>
+ ${btn('pad','','gamepad-2','Open Vibe Pad','primary')}</div>`,()=>settings('System'))}
  function readiness(g){
   let p=handler(g),custom=lib.cfg.overrides?.[g.id],ext=name(g.path).split('.').pop().toUpperCase();
   let choice=(lib.suggestions[g.platform]||[]).filter(o=>o.installed&&o.player);
@@ -157,7 +157,7 @@ const extraTools=(()=>{
     setLib(data);render();return readiness(byID[context])
    }
    if(cmd==='hardcore'){P.hardcore=!P.hardcore;save();render();return details(v,'Achievements')}
-   if(cmd==='raHelp')return show('help','RetroAchievements','<p>Choose a game and press Y. Open Achievements → Sync progress. Enter the numeric game ID from the game page, your username and Web API key.</p>'+btn('link','retro','medal','Visit RetroAchievements'),addonMenu);
+   if(cmd==='raHelp')return show('help','RetroAchievements','<p>Choose a game and press '+padGuide.label('Y')+'. Open Achievements → Sync progress. Enter the numeric game ID from the game page, your username and Web API key.</p>'+btn('link','retro','medal','Visit RetroAchievements'),addonMenu);
    if(cmd==='ra')return show('sync','RetroAchievements',`<div class="stack extras"><label>Username<input id="rauser" maxlength="64" value="${q(P.meta[v]?.ra?.user||P.raUser)}"></label><label>Game ID<input id="raid" inputmode="numeric" maxlength="10" value="${q(P.meta[v]?.ra?.id)}"></label><label>Web API key<input type="password" autocomplete="off" id="token"></label><small>Sent only to RetroAchievements. The key is discarded after this request. Your profile stores progress and username.</small>${button('sync',v,'refresh-cw','Sync progress','primary')}</div>`,()=>details(v,'Achievements'));
    if(cmd==='sync'){
     const user=$('#rauser').value.trim(),raId=$('#raid').value.trim(),token=$('#token').value.trim();$('#token').value='';

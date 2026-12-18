@@ -25,8 +25,8 @@ function useDb(raw){
  db.players=db.players.map(x=>({...player(),...x}));P=db.players.find(x=>x.id==db.current)||db.players[0];db.current=P.id;
  checkpoints={};refreshResume();save();music(false)
 }
-function status(d=lastStatus){lastStatus=d;if(!$('#status'))return;
- $('#status').innerHTML=`<span class="row ${d.connected?'online':''}" title="${q(d.charge||'')}">${icon('gamepad-2',22)}${d.connected?'<i class="dot"></i>':''}</span>${icon(d.network?'wifi':'wifi-off',18)}${d.pc>=0?d.pc+'%':''}<b id="clock">${new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b>`}
+function status(d=lastStatus){lastStatus=d;padGuide.set(d.family);if(!$('#status'))return;
+ $('#status').innerHTML=`<span class="row ${d.connected?'online':''}" title="${q([d.connected?padGuide.title():'Disconnected',d.device,d.charge].filter(Boolean).join(' · '))}">${icon('gamepad-2',22)}${d.connected?'<i class="dot"></i>':''}</span>${icon(d.network?'wifi':'wifi-off',18)}${d.pc>=0?d.pc+'%':''}<b id="clock">${new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</b>`}
 function chromeUI(){
  document.documentElement.style.setProperty('--ac',col(P.color));
  document.documentElement.style.setProperty('--cols',displayTools.columns());
@@ -37,7 +37,7 @@ function cover(g){
  const m=P.meta[g.id]||{},art=img(m.art)||img(g.art),logo=img(g.logo),i=G.indexOf(g),c=covers[Math.max(0,i)%covers.length];
  return `<div class="cover" style="--c1:${c[0]};--c2:${c[1]}"><div class="pattern"></div>${art?`<img loading="lazy" class="art" src="${art}">`:logo?`<img class="logo" src="${logo}">`:`<div class="monogram">${q(nm(g).split(/\s+/).filter(x=>/[a-z0-9]/i.test(x)).slice(0,2).map(x=>x[0]).join('').toUpperCase())}</div>`}${!g.online?`<div class="badge">${icon('hard-drive',14)}Offline</div>`:active[g.id]?'<div class="badge">Running</div>':''}${P.fav.includes(g.id)?`<div class="badge fav">${icon('star',15)}</div>`:''}</div>`
 }
-const tile=(g,compact=false)=>`<button class="tile ${selected.has(g.id)?'chosen':''}" ${data('game',g.id)} title="${q(displayTools.label(g))} · Y or right-click for details" draggable="true">${cover(g)}${displayTools.badge(g)}<b>${q(displayTools.label(g))}</b>${compact?'':`<small>${q(g.platform)}</small>`}</button>`;
+const tile=(g,compact=false)=>`<button class="tile ${selected.has(g.id)?'chosen':''}" ${data('game',g.id)} title="${q(displayTools.label(g))} · ${padGuide.label('Y')} or right-click for details" draggable="true">${cover(g)}${displayTools.badge(g)}<b>${q(displayTools.label(g))}</b>${compact?'':`<small>${q(g.platform)}</small>`}</button>`;
 const platforms=()=>[...new Set(shown().map(g=>g.platform))].sort((a,b)=>Number(['Apps','Emulators'].includes(a))-Number(['Apps','Emulators'].includes(b))||a.localeCompare(b));
 function systemTile(name,i,items,custom=''){
  items=displayTools.group(items);
@@ -230,7 +230,7 @@ function settings(which=settingsTab){
  const setting=(t,desc,action)=>`<div class="row setting"><div class="grow"><b>${q(t)}</b><p>${q(desc)}</p></div>${action}</div>`;
  const toggle=(k,on)=>`<button class="switch ${on?'on':''}" aria-label="${q(k)}" ${data('toggle',k)}></button>`;
  if(which=='Appearance'){
-  body+=setting('Home menu','Saved for this player. Use A to cycle styles.',select('menu',menuStyles,P.menu))+displayTools.appearance(setting)
+  body+=setting('Home menu','Saved for this player. Use '+padGuide.label('A')+' to cycle styles.',select('menu',menuStyles,P.menu))+displayTools.appearance(setting)
   +setting('Accent color','Also used on your player icon.',`<div class="row">${swatches(P.color)}</div>`)
   +setting('Home wallpaper',img(P.wall)?'Custom wallpaper · Reset to return to Purple Lounge.':'Purple Lounge · Default background',btn('wall','','image','Browse')+(P.wall?btn('resetWall','','rotate-ccw','','','Reset'):''))
   +setting('Library layout','Drag tiles to reorder. Each size keeps its own order.',select('view',['Grid','Posters','Pages','Row','Cover flow'],P.layout))
@@ -257,10 +257,10 @@ function settings(which=settingsTab){
   setting('Game previews','Keep one local image per recent game. Windows may outline the captured window.',toggle('previews',P.previews!==false))+
   setting('RetroArch checkpoints','Use a separate state folder for this player. Compatible cores save on clean exit.',toggle('autoState',P.autoState!==false))+
   setting('Private RetroArch in-game saves','With checkpoints on, use a separate save folder for this player. Existing shared saves stay in place.',toggle('privateSaves',!!P.privateSaves))+
-  setting('Controller and keyboard','Manage pointer speed, game mode and QWERTY.'+(lastStatus.desktop===false?' Desktop controls unavailable. Connect desktop in Vibe Pad.':'')+'',btn('pad','','gamepad-2','Vibe Pad'))+
+  setting('Controller and keyboard',(lastStatus.connected?padGuide.title()+' connected. ':'')+'Manage controller labels, pointer speed and QWERTY.'+(lastStatus.desktop===false?' Desktop controls unavailable. Connect desktop in Vibe Pad.':'')+'',btn('pad','','gamepad-2','Vibe Pad'))+
   setting('Player backup','Profiles, art and music only. Back up game saves separately in Add-ons & recovery.',btn('backup','','archive','Export')+btn('restore','','archive-restore','Restore'))+
   setting('Local data','Library settings and profile files.',btn('link','data','folder','Open folder'))+sect('Controller shortcuts')+
-  '<p>Left stick or D-pad moves. A selects. B goes back. X toggles a favorite. Y opens details. Use the bumpers to change tabs, Menu for quick controls, and View for search. Press both sticks to return from a game. Right-click a tile for details.</p>'
+  padGuide.label('<p>Left stick or D-pad moves. A selects. B goes back. X toggles a favorite. Y opens details. Use the bumpers to change tabs, Menu for quick controls, and View for search. Press both sticks to return from a game. Right-click a tile for details.</p>')
  }
  show('settings','Settings  ·  v'+version,body)
 }

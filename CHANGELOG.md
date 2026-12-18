@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.3 · Windows and Linux
+
+- Added Xbox, PlayStation and Nintendo Switch recognition. Prompts follow the active controller in Hub, Pad and QWERTY. A manual label setting handles adapters.
+- Added a live keyboard guide and consistent shortcuts for Backspace, Enter, Space, one-shot Shift and keyboard-local Caps. On Linux the top face button now inserts Space and the left bumper controls Shift.
+- Added SDL2 input for Windows with XInput fallback. See the [controller guide](docs/guide-2.4.3.md#controller-shortcuts) for mappings and compatibility limits.
+
 ## 2.4.2 · Windows and Linux
 
 - Added multiple game and emulator folder selection, including a gamepad route across drives. Repeated folders retain their options.

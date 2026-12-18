@@ -1,4 +1,4 @@
-﻿<Project>
+<Project>
  <PropertyGroup>
   <TargetFramework>net8.0-windows</TargetFramework>
   <OutputType>WinExe</OutputType>
@@ -17,6 +17,8 @@
  <ItemGroup>
   <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58" />
   <Compile Include="../Common.cs" Link="Common.cs" />
+  <Compile Include="../Controllers.cs" Link="Controllers.cs" />
+  <Content Include="../native/SDL2.dll;../native/README-SDL.txt" Condition="Exists('$(MSBuildThisFileDirectory)native/SDL2.dll')" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   <Content Include="../ui/**/*" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
  </ItemGroup>
 </Project>

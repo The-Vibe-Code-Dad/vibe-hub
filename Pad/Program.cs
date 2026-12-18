@@ -64,7 +64,7 @@ class PadWindow : Shell {
   if(startingHidden)Opacity=0;
   Shown+=(_,_)=>{if(startingHidden){Hide();startingHidden=false;Opacity=1;}};
   FormClosing+=(_,e)=>{if(!exit&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
-  FormClosed+=(_,_)=>{tick.Dispose();UnhookWindowsHookEx(hook);Release();board.Dispose();tray.Visible=false;tray.Dispose();boardRequest.Dispose();hideRequest.Dispose();};
+  FormClosed+=(_,_)=>{tick.Dispose();pad.Dispose();UnhookWindowsHookEx(hook);Release();board.Dispose();tray.Visible=false;tray.Dispose();boardRequest.Dispose();hideRequest.Dispose();};
   events.Tick+=(_,_)=>{
    if(hideRequest.WaitOne(0))board.Hide();
    if(boardRequest.WaitOne(0)){Detect(Native.GetForegroundWindow());if(hub)ShowBoard();}
@@ -73,7 +73,8 @@ class PadWindow : Shell {
  void Pause(){
   paused=!paused;Release();if(paused)board.Hide();
   tray.Text=paused?"Vibe Pad • Paused":"Vibe Pad";toggle.Text=paused?"Resume desktop controls":"Pause desktop controls";
-  tray.ShowBalloonTip(1600,"Vibe Pad",paused?"Desktop controls paused. View + Menu to resume.":"Desktop controls resumed.",ToolTipIcon.Info);
+  var labels=PadLayout.Labels(pad.Family);
+  tray.ShowBalloonTip(1600,"Vibe Pad",paused?$"Desktop controls paused. {labels[8]} + {labels[9]} to resume.":"Desktop controls resumed.",ToolTipIcon.Info);
   report=0;
  }
  static bool TextField(Point screenPoint,bool ibeam){
@@ -147,9 +148,16 @@ class PadWindow : Shell {
   if(board.Visible&&(fg!=board.Target||(Native.GetAsyncKeyState(27)&0x8000)!=0)){++clickId;board.Hide();}
   bool connected=pad.Read(out var p);
   tick.Interval=connected?10:65;
+  board.SetFamily(pad.Family);
+  if(pad.Changed){
+   if(left||right)rearm=true;
+   Release();++clickId;block=swallow=navHeld=0;chord=0;previous=0;
+   menuKey=viewKey=false;report=0;dx=dy=scroll=0;
+   if(!connected){board.Hide();rearm=true;}
+  }
 
   if(ready&&Visible&&WindowState!=FormWindowState.Minimized&&(now>report||p.Keys!=previous)){
-   report=now+280;Send(new{status=true,connected,paused,game,battery=pad.Battery,slot=pad.index+1,buttons=p.Keys,x=p.lx/32768d,y=p.ly/32768d,rx=p.rx/32768d,ry=p.ry/32768d});
+   report=now+280;Send(new{status=true,connected,paused,game,family=pad.Family,detected=pad.Detected,device=pad.DeviceName,typing=board.Visible,battery=pad.Battery,slot=pad.index+1,buttons=p.Keys,x=p.lx/32768d,y=p.ly/32768d,rx=p.rx/32768d,ry=p.ry/32768d});
   }
   var keys=p.Keys; int rising=keys&~previous; previous=keys;
   if(!connected){rearm=true;++clickId;menuKey=viewKey=false;navHeld=0;Release();pad.Edges(0);return;}
@@ -194,7 +202,7 @@ class PadWindow : Shell {
   object? result=null;
   switch(op){
    case "init":result=new{version=Env.Version,settings,startup=Env.Startup(kind)};report=0;break;
-   case "save":settings=data["v"]!.DeepClone();Env.Save("pad.json",settings);Detect(Native.GetForegroundWindow());break;
+   case "save":settings=data["v"]!.DeepClone();Env.Save("pad.json",settings);pad.Preference(settings.S("family"));board.SetFamily(pad.Family);report=0;Detect(Native.GetForegroundWindow());break;
 
    case "board":ShowBoard();break;
    case "pause":Pause();break;

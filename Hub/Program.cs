@@ -47,7 +47,7 @@ partial class Hub:Shell {
     try{Send(new{refresh=await Scan()});}catch(Exception ex){Env.Log(ex);}
    }
   };
-  FormClosed+=(_,_)=>{poll.Dispose();foreach(var s in sessions){FinishPreview(s);s.active?.Dispose();s.proc?.Dispose();}};
+  FormClosed+=(_,_)=>{poll.Dispose();controller.Dispose();foreach(var s in sessions){FinishPreview(s);s.active?.Dispose();s.proc?.Dispose();}};
   FormClosing+=(_,_)=>{Env.Signal("HideBoard");};
   Shown+=(_,_)=>{
    if((!signIn||Env.Startup("Pad"))&&!Env.Active("PadAlive"))Env.Companion("Pad",true);
@@ -71,10 +71,10 @@ partial class Hub:Shell {
   bool connected=controller.Read(out var p);
   int edge=controller.Edges(connected?p.Nav:0);
   if(!ready||!visible)return;
-  if(now>=nextStatus){
+  if(controller.Changed||now>=nextStatus){
    nextStatus=now+1800;
    var battery=SystemInformation.PowerStatus;
-   Send(new{status=true,connected,charge=controller.Battery,pc=battery.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery)?-1:(int)(battery.BatteryLifePercent*100),network=System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()});
+   Send(new{status=true,connected,family=controller.Family,detected=controller.Detected,device=controller.DeviceName,slot=controller.index+1,charge=controller.Battery,pc=battery.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery)?-1:(int)(battery.BatteryLifePercent*100),network=System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()});
   }
   if(!connected)return;
   if(Env.Active("Board")){boardDelay=now+225;return;}

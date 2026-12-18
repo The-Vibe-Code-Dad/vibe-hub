@@ -1,4 +1,4 @@
-# VibeHub and Vibe Pad for Linux · 2.4.2
+# VibeHub and Vibe Pad for Linux · 2.4.3
 
 The Debian package targets Debian 12 and Ubuntu 24.04 desktop installations. It provides **VibeHub** and **Vibe Pad** in the applications menu. Both windows share one local session. New libraries begin empty.
 
@@ -7,7 +7,7 @@ The Debian package targets Debian 12 and Ubuntu 24.04 desktop installations. It 
 Open a terminal in the directory containing the downloaded package.
 
 ```sh
-sudo apt install ./VibeHub-2.4.2-Linux-all.deb
+sudo apt install ./VibeHub-2.4.3-Linux-all.deb
 vibehub
 ```
 
@@ -19,8 +19,8 @@ Use the system Python 3.10 or later with PyGObject, GTK 3, WebKitGTK 4.1, the AT
 
 ```sh
 sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0 python3-xlib libsdl2-2.0-0 xdg-utils at-spi2-core
-tar -xzf VibeHub-2.4.2-Linux.tar.gz
-cd VibeHub-2.4.2-Linux
+tar -xzf VibeHub-2.4.3-Linux.tar.gz
+cd VibeHub-2.4.3-Linux
 ./vibehub
 ```
 
@@ -36,7 +36,7 @@ Use `./vibepad` for desktop controls. To install the archive for just your accou
 ## Controller and desktop
 
 - Use a connected SDL2 game controller. The D-pad or left stick navigates Hub. A selects, B goes back, and Menu opens quick controls. In file dialogs with desktop controls active, use the left stick and A. Without desktop permission, use the D-pad, bumpers and Menu to confirm a folder.
-- In Vibe Pad, the left stick moves the pointer, A or RT clicks, B right-clicks, the right stick scrolls, and X opens QWERTY. On the keyboard, A types, X erases, Y switches case, RB inserts a space, Menu sends Enter and B dismisses. Hold View and Menu to pause desktop controls.
+- In Vibe Pad, the left stick moves the pointer, A or RT clicks, B right-clicks, the right stick scrolls, and X opens QWERTY. On the keyboard, A types, X erases, Y inserts space, LB shifts once, LT toggles Caps, RB or Menu sends Enter and B dismisses. These examples use Xbox labels. Open the [shortcut table](../docs/guide-2.4.3.md#controller-shortcuts) for PlayStation and Switch. Vibe Pad settings can override labels for a controller adapter. Hold View and Menu to pause desktop controls.
 - On X11, desktop control uses XTest. Automatic typing follows a controller click into an editable field exposed by AT-SPI. A physical mouse click alone does not request the keyboard. Use X when an app does not expose focus or a field already has focus.
 - On Wayland, open Vibe Pad and select **Connect desktop**. Approve pointer and keyboard access through a compatible Remote Desktop portal. Your desktop can deny or limit injection, focus changes and keyboard overlays. Hub navigation uses SDL directly. If global control is unavailable, use an X11 login session. No root access or permanent input-device permission is required.
 - Press both sticks to bring Hub back while leaving a launched game running. Pause the game first. This does not freeze the process. X11 can reactivate a directly launched game window. On Wayland you may need the desktop switcher. Launchers that detach, including Steam, may require reopening the game through the launcher and can report approximate play time.
@@ -44,7 +44,7 @@ Use `./vibepad` for desktop controls. To install the archive for just your accou
 
 ## Save & switch and add-ons
 
-The [2.4.2 guide](../docs/guide-2.4.2.md) covers private saves, supported handoffs, local thumbnails and achievements. Use **Menu → Add-ons & recovery** to select Linux Ludusavi or install it on your PATH. The Debian and portable packages do not bundle an emulator or Ludusavi. Hub can confirm a second quit request over RetroArch’s private input after a successful save. For unsupported sessions use the game’s own menu to save and quit. A Wayland compositor can prevent foreground activation and the hotkey retry.
+The [2.4.3 guide](../docs/guide-2.4.3.md) covers private saves, supported handoffs, local thumbnails and achievements. Use **Menu → Add-ons & recovery** to select Linux Ludusavi or install it on your PATH. The Debian and portable packages do not bundle an emulator or Ludusavi. Hub can confirm a second quit request over RetroArch’s private input after a successful save. For unsupported sessions use the game’s own menu to save and quit. A Wayland compositor can prevent foreground activation and the hotkey retry.
 
 ## Data and removal
 

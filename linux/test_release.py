@@ -10,12 +10,14 @@ from pathlib import Path
 import struct
 import tempfile
 import traceback
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 import zipfile
 import zlib
 
 import app
+import controls
 import engine
 import extras
 import service
@@ -503,6 +505,173 @@ class ReleaseTests(unittest.TestCase):
             self.hub.request("handoff", **request)
         self.assertEqual(child.commands, [b"SAVE_STATE\n", b"QUIT\n"])
         self.assertEqual(Path(str(self.slot)+".handoff").read_bytes(), NEW)
+
+
+class TestBoard(controls.Keyboard):
+    """Use the production QWERTY layout and actions without creating a window."""
+    def __init__(self):
+        self.sent=[]
+        self.send=self.sent.append
+        self.on_hide=None
+        self.window=Mock()
+        self.window.hide.side_effect=lambda: setattr(self.window.is_visible, "return_value", False)
+        self.family="generic"
+        self.hints=Mock()
+        self.show(100)
+
+    def draw(self):
+        self.window.is_visible.return_value=True
+        self.buttons=[[SimpleNamespace(get_label=lambda k=k:k) for k in row] for row in self.rows()]
+
+    def highlight(self):
+        pass
+
+
+class ControllerTests(unittest.TestCase):
+    def setUp(self):
+        self.sdl=s=Mock()
+        self.connected=[101,202]
+        self.pressed={101:set(),202:set()}
+        self.axes={}
+        s.SDL_NumJoysticks.side_effect=lambda:len(self.connected)
+        s.SDL_JoystickGetDeviceInstanceID.side_effect=self.connected.__getitem__
+        s.SDL_IsGameController.return_value=1
+        s.SDL_GameControllerOpen.side_effect=self.connected.__getitem__
+        s.SDL_GameControllerGetType.side_effect={101:7,202:5}.__getitem__
+        s.SDL_GameControllerGetVendor.return_value=0
+        s.SDL_GameControllerName.side_effect={101:b"DualSense\x00",202:b"Switch\nPro" }.__getitem__
+        s.SDL_GameControllerGetAttached.side_effect=self.connected.__contains__
+        s.SDL_GameControllerGetAxis.side_effect=lambda ptr,index:self.axes.get((ptr,index),0)
+        s.SDL_GameControllerGetButton.side_effect=lambda ptr,index:index in self.pressed[ptr]
+        with patch.object(controls.ct,"CDLL",return_value=s):
+            self.pad=controls.Controller()
+
+    def test_controller_families_and_safe_names(self):
+        for family,kinds,vid,name in (("xbox",(1,2),0x045e,"Xbox Series"),
+                                      ("ps",(3,4,7),0x054c,"DualShock 4"),
+                                      ("switch",(5,11,12,13),0x057e,"Joy-Con (R)")):
+            for kind in kinds:
+                self.assertEqual(controls.family_for(kind,0,""),family)
+            self.assertEqual(controls.family_for(0,vid,""),family)
+            self.assertEqual(controls.family_for(0,0,name),family)
+        self.assertEqual(controls.family_for(0,0,"USB Pad"),"generic")
+        self.assertEqual(controls.display_name(None),"Controller")
+        self.assertNotIn("<",controls.display_name(b"<test>\x00\xff"))
+        self.assertLessEqual(len(controls.display_name(b"x"*180)),80)
+        self.sdl.SDL_SetHint.assert_any_call(b"SDL_GAMECONTROLLER_USE_BUTTON_LABELS",b"0")
+        calls=[c[0] for c in self.sdl.method_calls]
+        self.assertLess(calls.index("SDL_SetHint"),calls.index("SDL_InitSubSystem"))
+
+    def test_active_pad_switch_and_unplug(self):
+        self.pressed[101]={0}
+        self.assertEqual(self.pad.read()[:2],(0,0))
+        self.pressed[101].clear()
+        self.pad.read()
+        self.assertEqual(self.pad.status("auto")["family"],"ps")
+        self.axes[202,0]=24000
+        self.pad.read()
+        self.assertFalse(self.pad.changed)
+        self.axes.clear()
+        self.pressed[202]={0}
+        self.assertEqual(self.pad.read()[:2],(4096,4096))
+        self.assertTrue(self.pad.changed)
+        self.assertEqual(self.pad.status("xbox"),dict(family="xbox",detected="switch",slot=2,
+                                                    device="Switch Pro",buttons=4096,connected=True))
+        self.assertEqual(self.pad.read()[:2],(4096,0))
+        self.pressed[101]={2}
+        self.assertEqual(self.pad.read()[:2],(16384,16384))
+        self.connected.remove(101)
+        self.assertEqual(self.pad.read()[:2],(0,0))
+        self.sdl.SDL_GameControllerClose.assert_called_once_with(101)
+        self.assertEqual(self.pad.status("auto")["slot"],2)
+        self.pressed[202].clear()
+        self.pad.read()
+        self.axes[202,4]=26000
+        self.assertEqual(self.pad.read()[:2],(65536,65536))
+        self.connected.clear()
+        self.assertEqual(self.pad.read()[:2],(0,0))
+        self.assertFalse(self.pad.status("auto")["connected"])
+
+    def test_shortcuts_follow_position_and_hide_resets(self):
+        board=TestBoard()
+        for family,hint in (("xbox","X Backspace"),("ps","Square Backspace"),("switch","Y Backspace")):
+            board.show(100)
+            board.sent.clear()
+            board.set_family(family)
+            self.assertIn(hint,board.shortcuts())
+            board.input(2,2,0)
+            for key in (256,4096,4096,65536,4096,256,4096,4096,32768,512,16):
+                board.input(key,key,1)
+            self.assertEqual(board.sent,["Q","q","Q","q","Q","Space","Enter","Enter"])
+            self.assertTrue(board.caps)
+            self.assertEqual(board.rows()[0],"1234567890")
+            board.input(256,256,2)
+            self.assertEqual(board.rows()[0],"!@#$%^&*()")
+            board.input(8192,8192,3)
+            self.assertFalse(board.window.is_visible() or board.shift or board.caps)
+
+    def test_backspace_repeats_only_after_a_fresh_press(self):
+        board=TestBoard()
+        board.input(0,16384,0)
+        board.input(0,16384,1)
+        self.assertEqual(board.sent,[])
+        board.input(16384,16384,2)
+        board.input(0,16384,2.2)
+        board.input(0,16384,2.5)
+        board.input(0,16384,2.6)
+        board.input(0,0,2.7)
+        board.input(0,16384,4)
+        self.assertEqual(board.sent,["Backspace"]*3)
+        board.input(16384,16384,5)
+        board.hide()
+        board.show(100)
+        board.input(0,16384,7)
+        self.assertEqual(len(board.sent),4)
+
+    @patch("app.Gio")
+    def test_status_and_safe_desktop_transition(self, gio):
+        hub,pad=Mock(),Mock()
+        hub.window.is_active.return_value=pad.window.is_active.return_value=False
+        desktop=Mock(ready=True)
+        desktop.active.return_value=(0,0,False)
+        board=TestBoard()
+        board.hide()
+        obj=SimpleNamespace(views=dict(hub=hub,pad=pad),desktop=desktop,pad=self.pad,board=board,
+                            settings=dict(family="switch",auto=False),sessions={},buttons=set(),
+                            last_tick=0,last_status=0,last_pad_status=None,focus_time=0,dialog=None,
+                            pad_on=True,paused=False,rearm=False,click_at=0,editor=None)
+        obj.release=lambda:app.Vibe.release(obj)
+        obj.open_board=lambda editor:app.Vibe.open_board(obj,editor)
+        board.on_hide=lambda:app.Vibe.board_closed(obj)
+        tick=lambda:app.Vibe.input(obj)
+        tick()
+        for view in (hub,pad):
+            fields=view.send.call_args.kwargs
+            self.assertEqual({k:fields[k] for k in self.pad.status("auto")},self.pad.status("switch"))
+        self.pressed[101]={0}
+        tick()
+        desktop.mouse.assert_called_once_with(1,True)
+        self.pressed[202]={1}
+        tick()
+        desktop.mouse.assert_called_with(1,False)
+        self.pressed[202].clear()
+        tick()
+        self.pressed[202]={2}
+        tick()
+        tick()
+        self.assertTrue(board.window.is_visible())
+        self.assertFalse(board.sent)
+        self.pressed[202].clear()
+        tick()
+        self.pressed[202]={1}
+        tick()
+        tick()
+        self.assertFalse(board.window.is_visible())
+        self.assertEqual(desktop.mouse.call_count,2)
+        # A real mouse focus event alone cannot open the board.
+        app.Vibe.focused(obj,SimpleNamespace(detail1=True,source=Mock()))
+        self.assertFalse(app.Vibe.after_click(obj,123))
+        self.assertFalse(board.window.is_visible())
 
 
 if __name__ == "__main__":

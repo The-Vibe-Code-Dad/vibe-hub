@@ -1,6 +1,7 @@
 $ErrorActionPreference='Stop'
 $version=(Get-Content (Join-Path $PSScriptRoot VERSION) -Raw).Trim()
 if($version -notmatch '^\d+\.\d+\.\d+$'){throw 'Use a three-part version'}
+& (Join-Path $PSScriptRoot 'Get-SDL.ps1')
 $destination=Join-Path $PSScriptRoot "Release\$version"
 foreach ($name in @('Hub','Pad')){
   $project=Join-Path $PSScriptRoot $name

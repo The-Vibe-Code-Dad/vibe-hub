@@ -91,8 +91,17 @@ static class Verify {
   if(!resume.Arguments("owner",g,s,true,true,true,resume.Find("owner",g,s)!.written).Contains("--save_state=")||resume.Arguments("owner",g,s,false,true).Contains("--save_state="))throw new Exception("Dolphin arguments");
   s.players[g.platform]=new(Environment.ProcessPath!,"");
   Console.WriteLine("PASS four previews, replacement, profile isolation, embedded and adjacent images, state loading");
-  var pad=new Controller();if(pad.Edges(4096)!=4096||pad.Edges(4096)!=0||pad.Edges(0)!=0||pad.Edges(8192)!=8192)throw new Exception("Edges");
+  using var pad=new Controller();if(pad.Edges(4096)!=4096||pad.Edges(4096)!=0||pad.Edges(0)!=0||pad.Edges(8192)!=8192)throw new Exception("Edges");
   Console.WriteLine("PASS button press, hold and release. Connected: "+pad.Read(out var state)+" "+pad.Battery);
+  Console.WriteLine($"Controller source {(pad.UsingSDL?"SDL":"XInput")} · {pad.DeviceName} · {pad.Detected}");
+  foreach(var (kind,family) in new[]{(1,"xbox"),(2,"xbox"),(3,"ps"),(4,"ps"),(7,"ps"),(5,"switch"),(11,"switch"),(12,"switch"),(13,"switch"),(0,"generic")}){
+   if(PadLayout.Identify(kind,0,"")!=family)throw new Exception("Controller type");
+  }
+  if(PadLayout.Identify(0,0x054c,"")!="ps"||PadLayout.Identify(0,0x057e,"")!="switch"||PadLayout.Identify(0,0,"DualSense")!="ps")throw new Exception("Vendor and model detection");
+  foreach(var (bit,action) in new[]{(4096,"Select"),(8192,"Done"),(32768,"Space"),(16384,"Back"),(65536,"Caps"),(512,"Enter"),(16,"Enter"),(256,"Shift")})
+   if(PadLayout.Keyboard(bit)!=action)throw new Exception("Keyboard mapping "+action);
+  if(PadLayout.Use("generic","ps")!="ps"||PadLayout.Use("switch","auto")!="switch"||PadLayout.Labels("ps")[2]!="□"||PadLayout.Labels("switch")[0]!="B")throw new Exception("Button legends");
+  Console.WriteLine("PASS Xbox, PlayStation, Switch and Joy-Con layouts, override and keyboard shortcuts");
   foreach(var x in s.players.Where(x=>!File.Exists(x.Value.exe)))Console.WriteLine("Missing: "+x.Key);
  }
 }

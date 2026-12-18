@@ -74,25 +74,6 @@ struct PadState {
  public int Nav=> Keys | (lx>17000?8:lx< -17000?4:0) | (ly>17000?1:ly< -17000?2:0);
  public static readonly Dictionary<int,string> Labels=new(){{1,"up"},{2,"down"},{4,"left"},{8,"right"},{16,"menu"},{32,"view"},{64,"ls"},{128,"rs"},{256,"lb"},{512,"rb"},{4096,"a"},{8192,"b"},{16384,"x"},{32768,"y"},{65536,"lt"},{131072,"rt"}};
 }
-class Controller {
- [DllImport("xinput1_4.dll")] static extern uint XInputGetState(int index,out PadState state);
- [DllImport("xinput1_4.dll")] static extern uint XInputGetBatteryInformation(int index,byte kind,out ushort info);
- public int index=-1; long retry; long repeat; int held;
- public string Battery {get{if(index<0||XInputGetBatteryInformation(index,0,out ushort b)!=0)return "";return (b&255)==1?"USB":(b&255)==0?"":new[]{"Empty","Low","Medium","Full"}[Math.Min(3,b>>8)];}}
- public bool Read(out PadState state){
-  state=default;if(index>=0&&XInputGetState(index,out state)==0)return true;
-  index=-1;if(Environment.TickCount64<retry)return false;
-  retry=Environment.TickCount64+950;
-  for(int i=0;i<4;i++)if(XInputGetState(i,out state)==0){index=i;return true;}
-  return false;
- }
- public int Edges(int keys,int repeatMask=15){
-  int result=keys&~held;long now=Environment.TickCount64;
-  if(keys!=held)repeat=now+410;
-  else if((keys&repeatMask)!=0&&now>=repeat){result|=keys&repeatMask;repeat=now+100;}
-  held=keys;return result;
- }
-}
 static class Native {
  [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
  [DllImport("user32")] public static extern bool AllowSetForegroundWindow(int pid);

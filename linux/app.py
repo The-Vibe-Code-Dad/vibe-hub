@@ -102,6 +102,8 @@ class Vibe(Gtk.Application):
         self.full=self.launch_full=read("launch",{}).get("full",True)
         self.pad_on=True
         self.settings=read("pad",{})
+        self.settings.setdefault("family","auto")
+        self.last_pad_status=None
         self.speed_x=self.speed_y=self.wheel=self.last_tick=self.last_status=self.combo=0
         self.rearm=True
         self.click_at=0
@@ -121,7 +123,7 @@ class Vibe(Gtk.Application):
             self.desktop=Portal() if WAYLAND else XDesktop()
         except Exception:
             self.desktop=Portal()
-        self.board=Keyboard(self.type_key)
+        self.board=Keyboard(self.type_key,self.board_closed)
         try:
             gi.require_version("Atspi","2.0")
             from gi.repository import Atspi
@@ -260,8 +262,7 @@ class Vibe(Gtk.Application):
             self.show("pad" if role=="hub" else "hub")
             return True
         if op in ("keyboard","board"):
-            self.editor=view
-            self.board.show(self.settings.get("size",100))
+            self.open_board(view)
             return True
         if op=="dismiss":
             self.board.hide()
@@ -271,6 +272,7 @@ class Vibe(Gtk.Application):
                 return dict(settings=self.settings,startup=startup("pad"),version=VERSION)
             if op=="save":
                 self.settings=v
+                self.settings.setdefault("family","auto")
                 write("pad",v)
             elif op=="pause":
                 self.paused=not self.paused
@@ -585,6 +587,7 @@ class Vibe(Gtk.Application):
     def after_click(self,when):
         if self.click_at!=when or self.paused or self.board.window.is_visible() or not self.pad_on:
             return False
+        self.click_at=0
         pad=self.views.get("pad")
         if pad and pad.window.is_active():
             pad.js("checkEditor()")
@@ -594,11 +597,24 @@ class Vibe(Gtk.Application):
             if focus and self.last_focus_at>=when-.03:
                 state=focus.get_state_set()
                 if state.contains(self.atspi.StateType.EDITABLE) and state.contains(self.atspi.StateType.FOCUSED):
-                    self.editor=None
-                    self.board.show(self.settings.get("size",100))
+                    self.open_board(None)
         except Exception:
             pass
         return False
+
+    def open_board(self,editor):
+        self.click_at=0
+        self.release()
+        self.editor=editor
+        self.rearm=True
+        self.board.set_family(self.pad.status(self.settings.get("family"))["family"])
+        self.board.show(self.settings.get("size",100))
+
+    def board_closed(self):
+        # A held face button must not turn into a click when returning to the desktop.
+        self.click_at=0
+        self.rearm=True
+        self.editor=None
 
     def type_key(self,key):
         if self.editor:
@@ -632,15 +648,28 @@ class Vibe(Gtk.Application):
         dt=min(.04,t-self.last_tick)
         self.last_tick=t
         mask,edge,nav,(x,y,rx,ry)=self.pad.read()
+        status=self.pad.status(self.settings.get("family","auto"))
+        changed=status!=self.last_pad_status
+        self.last_pad_status=status
+        if self.pad.changed:
+            if self.buttons:
+                self.rearm=True
+            self.release()
+            self.board.erase_at=0
+            self.speed_x=self.speed_y=self.wheel=self.combo=self.click_at=0
+            self.sticks=False
+            self.suppressed=0
+        if changed:
+            self.board.set_family(status["family"])
         hub=self.views.get("hub")
         pad=self.views.get("pad")
         in_hub=hub and hub.window.is_active() and hub.window.get_visible() and not self.dialog
-        if t>=self.last_status:
+        if changed or t>=self.last_status:
             self.last_status=t+(.09 if pad and pad.window.get_visible() else 1.5)
             self.active=self.desktop.active()
             if hub:
-                hub.send(status=True,desktop=self.desktop.ready and self.pad_on and not self.paused,connected=bool(self.pad.ptr),charge="",pc=-1,
-                         network=Gio.NetworkMonitor.get_default().get_network_available())
+                hub.send(status=True,desktop=self.desktop.ready and self.pad_on and not self.paused,charge="",pc=-1,
+                         network=Gio.NetworkMonitor.get_default().get_network_available(),**status)
         pid,_,fullscreen=self.active
         playing=any(not s["parked"] and (not pid or not s["proc"] or pid==s["proc"].pid) for s in self.sessions.values())
         if pid and pid!=os.getpid() and not playing:
@@ -651,11 +680,13 @@ class Vibe(Gtk.Application):
                 pass
         game=bool((playing and self.settings.get("guard",True)) or
                   (fullscreen and self.settings.get("fullscreen",True) and pid!=os.getpid()))
-        if pad and pad.window.get_visible() and t>=self.focus_time:
+        if pad and pad.window.get_visible() and (changed or t>=self.focus_time):
             self.focus_time=t+.09
-            pad.send(status=True,paused=self.paused,connected=bool(self.pad.ptr),game=game,slot=1,
-                     battery="" if self.desktop.ready else "Connect desktop for global controls",buttons=mask,x=x,y=-y,rx=rx,ry=-ry)
-        if not self.pad.ptr:
+            pad.send(status=True,paused=self.paused,game=game,typing=self.board.window.is_visible(),
+                     battery="" if self.desktop.ready else "Connect desktop for global controls",x=x,y=-y,rx=rx,ry=-ry,**status)
+        if not status["connected"]:
+            if self.pad.changed and self.board.window.is_visible():
+                self.board.hide()
             self.rearm=True
             self.click_at=0
             self.release()
@@ -692,11 +723,7 @@ class Vibe(Gtk.Application):
         self.combo=0
         if self.board.window.is_visible():
             self.release()
-            if edge:
-                self.board.input(edge)
-                if not self.board.window.is_visible():
-                    self.rearm=True
-                    self.click_at=0
+            self.board.input(edge,mask,t)
             return
         if in_hub:
             self.release()
@@ -730,6 +757,9 @@ class Vibe(Gtk.Application):
             self.release()
             return
         self.suppressed=0
+        if edge&16384:
+            self.open_board(pad if pad and pad.window.is_active() else None)
+            return
         dead=min(.85,max(.05,self.settings.get("dead",21)*.01))
         def axis(value):
             return (1 if value>=0 else -1)*max(0,(abs(value)-dead)/(1-dead))**1.65
@@ -757,9 +787,6 @@ class Vibe(Gtk.Application):
                         GLib.timeout_add(240,self.after_click,t)
                 else:
                     self.buttons.discard(b)
-        if edge&16384:
-            self.editor=pad if pad and pad.window.is_active() else None
-            self.board.show(self.settings.get("size",100))
         for bit,key in [(1,"Up"),(2,"Down"),(4,"Left"),(8,"Right"),(16,"Return"),(32,"Tab"),
                         (256,"Tab"),(512,"Tab"),(32768,"Super_L")]:
             if edge&bit and (bit>8 or mask&bit):
@@ -769,4 +796,3 @@ class Vibe(Gtk.Application):
 if __name__=="__main__":
     os.umask(0o077)
     raise SystemExit(Vibe().run(sys.argv))
-

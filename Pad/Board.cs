@@ -1,6 +1,8 @@
 using System.Drawing.Drawing2D;
 class Board:Form {
  readonly EventWaitHandle open=new(false,EventResetMode.ManualReset,Env.Name("Board"));
+ string family="generic";
+ public void SetFamily(string value){if(family!=value){family=value;Invalidate();}}
  public IntPtr Target;
  readonly string[][] rows=[
   ["1","2","3","4","5","6","7","8","9","0","-","=","Back"],
@@ -26,7 +28,7 @@ class Board:Form {
   if(window==0||window==Handle)return;
   Target=window; var screen=Screen.FromPoint(at).WorkingArea;
   int w=Math.Min(screen.Width-20,Math.Min((int)(screen.Height*1.3),Math.Clamp((int)(screen.Width*.6),810,1340)*size/100));
-  int h=(int)(w*.345); high=at.Y>screen.Bottom-h-32;
+  int h=(int)(w*.382); high=at.Y>screen.Bottom-h-32;
   Bounds=new Rectangle(screen.X+(screen.Width-w)/2,high?screen.Y+10:screen.Bottom-h-10,w,h);
   row=1;col=1;LayoutKeys();if(!Visible)Show();Invalidate();
  }
@@ -37,8 +39,8 @@ class Board:Form {
  void LayoutKeys(){
   boxes.Clear();unit=Width/1000f;
   using var path=Round(ClientRectangle,(int)(34*unit));var prior=Region;Region=new Region(path);prior?.Dispose();
-  int gap=Math.Max(3,(int)(6*unit)),head=(int)(51*unit),bh=(Height-head-2*gap)/5;
-  hide=new Rectangle(Width-120*gap/6,3,118*gap/6,head-6);
+  int gap=Math.Max(3,(int)(6*unit)),head=(int)(86*unit),bh=(Height-head-2*gap)/5;
+  hide=new Rectangle((int)(864*unit),2,(int)(130*unit),(int)(37*unit));
   for(int i=0;i<rows.Length;i++){
    float[] weights=rows[i].Select(s=>s=="Space"?6f:s.Length>1?1.48f:1f).ToArray();
    float part=(Width-3*gap)/weights.Sum(),x=gap*2;
@@ -57,14 +59,28 @@ class Board:Form {
   using var sm=new Font("Segoe UI",14*unit,FontStyle.Bold,GraphicsUnit.Pixel);
   using var lg=new Font("Segoe UI",22*unit,FontStyle.Regular,GraphicsUnit.Pixel);
   using var hint=new Font("Segoe UI",15*unit,FontStyle.Regular,GraphicsUnit.Pixel);
+  using var glyph=new Font("Segoe UI Symbol",15*unit,FontStyle.Regular,GraphicsUnit.Pixel);
   using var dim=new SolidBrush(Color.FromArgb(168,183,200));
   using var normal=new SolidBrush(Color.FromArgb(47,57,71));
   using var fn=new SolidBrush(Color.FromArgb(37,46,59));
   using var accent=new SolidBrush(Color.FromArgb(116,239,206));
   using var mid=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
-  g.DrawString("VIBE     /     QWERTY",sm,accent,18*unit,14*unit);
-  g.DrawString("D-pad  Move        A  Type        X  Delete        Y  Space        LB  Shift        B  Hide",hint,dim,213*unit,13*unit);
-  g.DrawString("Hide   ×",sm,Brushes.White,hide,mid);
+  var keys=PadLayout.Labels(family);
+  string name=family switch{"ps"=>"PlayStation","switch"=>"Nintendo Switch","xbox"=>"Xbox",_=>"Gamepad"};
+  g.DrawString("VIBE     /     QWERTY",sm,accent,16*unit,10*unit);
+  g.DrawString(name+"    ·    D-pad to move",hint,dim,195*unit,9*unit);
+  g.DrawString(caps?"Caps on":"Caps off",sm,caps?accent:dim,730*unit,10*unit);
+  g.DrawString(keys[1]+"    Hide",glyph,Brushes.White,hide,mid);
+  string[] actions=["Type","Backspace","Space","Shift","Caps","Enter"];
+  int[] labels=[0,2,3,4,6,5];
+  for(int i=0;i<actions.Length;i++){
+   float x=16+i*162;
+   var r=new Rectangle((int)(x*unit),(int)(43*unit),(int)(43*unit),(int)(29*unit));
+   using var cap=Round(r,Math.Max(3,(int)(14*unit)));
+   g.FillPath(i==4&&caps||i==3&&shift?accent:normal,cap);
+   g.DrawString(keys[labels[i]],glyph,i==4&&caps||i==3&&shift?Brushes.Black:Brushes.White,r,mid);
+   g.DrawString(actions[i],hint,dim,(x+49)*unit,48*unit);
+  }
   foreach(var (rect,r,c) in boxes){
    string k=rows[r][c];bool sel=row==r&&col==c;
    bool on=k=="Shift"&&shift||k=="Caps"&&caps||k=="Ctrl"&&ctrl;
@@ -97,14 +113,15 @@ class Board:Form {
   Invalidate();
  }
  public void Input(int bits){
-  if(bits==0)return;if((bits&8192)!=0){Hide();return;}
+  if(bits==0)return;
   if((bits&3)!=0){
    var from=boxes.First(b=>b.r==row&&b.c==col).rect;
    row=(row+rows.Length+((bits&1)!=0?-1:1))%rows.Length;
    col=boxes.Where(b=>b.r==row).MinBy(b=>Math.Abs(b.rect.Left+b.rect.Width/2-from.Left-from.Width/2)).c;
   }
   if((bits&12)!=0)col=(col+rows[row].Length+((bits&4)!=0?-1:1))%rows[row].Length;
-  if((bits&256)!=0)Press("Shift");if((bits&512)!=0)Press("Enter");
-  if((bits&4096)!=0)Press(rows[row][col]);if((bits&16384)!=0)Press("Back");if((bits&32768)!=0)Press("Space");Invalidate();
+  var key=PadLayout.Keyboard(bits);
+  if(key!=null)Press(key=="Select"?rows[row][col]:key);
+  Invalidate();
  }
 }

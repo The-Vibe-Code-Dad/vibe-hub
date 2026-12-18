@@ -15,4 +15,21 @@ window.onunhandledrejection=e=>toast(e.reason?.message||'Please try again');
 window.onerror=m=>toast(String(m).slice(0,160));
 document.addEventListener('click',e=>{let b=e.target.closest('[data-api]');if(b)api(b.dataset.api)});
 const brand=app=>`<div class="brand"><svg viewBox="0 0 54 50" height="40" fill="none"><g transform="rotate(-32 27 25)"><circle cx="27" cy="25" r="16" fill="currentColor"/><ellipse cx="27" cy="25" rx="25" ry="7" stroke="currentColor" stroke-width="3"/><path d="M12 30Q27 35 42 30" stroke="#111820" stroke-width="2.4"/><circle cx="44" cy="11" r="3.4" fill="#f9fafb"/></g></svg>Vibe${app=='Pad'?' ':''}<span>${app}</span></div>`;
-const ctrl=(key,text)=>`<div class="legend"><kbd>${key}</kbd>${text}</div>`;
+// Internal names are physical positions. Never change game input to change a prompt.
+const padGuide=(()=>{
+ const titles={xbox:'Xbox',ps:'PlayStation',switch:'Nintendo Switch',generic:'Gamepad'};
+ const layout={
+  ps:{A:'×',B:'○',X:'□',Y:'△',LB:'L1',RB:'R1',LT:'L2',RT:'R2',View:'Create',Menu:'Options'},
+  switch:{A:'B',B:'A',X:'Y',Y:'X',LB:'L',RB:'R',LT:'ZL',RT:'ZR',View:'−',Menu:'+'}
+ };
+ let family='generic';
+ const label=k=>String(k).replace(/\b(?:LT|RT|LB|RB|A|B|X|Y|View|Menu)\b/g,s=>layout[family]?.[s]||s);
+ function set(value){
+  if(!Object.hasOwn(titles,value)||family===value)return;
+  family=value;
+  document.documentElement.dataset.family=family;
+  for(const el of $$('[data-padkey]'))el.textContent=label(el.dataset.padkey);
+ }
+ return {set,label,title:()=>titles[family],family:()=>family};
+})();
+const ctrl=(key,text)=>`<div class="legend"><kbd data-padkey="${esc(key)}">${esc(padGuide.label(key))}</kbd>${text}</div>`;
