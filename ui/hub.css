@@ -194,14 +194,35 @@ header .brand span{margin-left:-.28rem}.blades .pick:not(.current){text-shadow:0
 
 @media(min-width:1160px){.console-grid:has(.platform:nth-child(6)){grid-template-columns:repeat(6,minmax(0,1fr))}.console-grid:has(.platform:nth-child(6)) .face{height:min(17.6vh,10vw)}}
 
-/* The lounge's TV and gamepads share a shelf 18.8% of the image width from the top. */
+
+/* The front edge of the coffee table is 27.2% of the panorama width from the top. */
 .at-home.lounge{
- background-color:#0d0719;
- background-image:linear-gradient(180deg,#0c0519ed 0%,#0f061f91 7.5%,#190b2406 14.5%,#19072504 23%,#15051e50 34%,#12082097 49%,#0d0719b0 68%,#0d0719 84%),var(--wallpaper);
- background-size:100% 100%,max(100vw,150vh) auto;
- background-position:center,center min(0px,calc(max(24vh,var(--shelf,28vh)) - max(18.8vw,28.2vh) - .35rem))
+ --scene-width:clamp(130vh,100vw,157vh);
+ --table-y:max(27vh,var(--table-edge,36vh));
+ isolation:isolate;
+ background:radial-gradient(ellipse at 40% 0%,#52225a 0%,#2e102f 37%,#190923 62%,#0f0918 88%);
 }
+.at-home.lounge:before,.at-home.lounge:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+.at-home.lounge:before{
+ width:var(--scene-width);left:50%;right:auto;transform:translateX(-50%);
+ background:var(--wallpaper) center min(0px,calc(var(--table-y) - var(--scene-width)*.272 - .7rem)) / 100% auto no-repeat;
+ mask-image:linear-gradient(to right,transparent,black 12%,black 88%,transparent),linear-gradient(black 0%,black calc(var(--table-y) - 1.1rem),transparent min(calc(var(--table-y) + var(--scene-width)*.057 - .7rem),calc(var(--scene-width)/3)));
+ mask-composite:intersect;
+}
+.at-home.lounge:after{background:linear-gradient(180deg,#0c0519d9 0%,#0f061f7a 7%,transparent 14%,transparent 25%,#18071e2e 37%,#18071d68 54%,#0c08170a 94%)}
+.at-home.lounge .landing{gap:1.6vh;padding-top:max(1rem,calc(27vh - 5.55rem))}
+.at-home.lounge .landing .section{min-height:0;margin-bottom:.48rem}
+.at-home.lounge .landing .section button{padding-block:.25rem}
+.at-home.lounge .landing .tile .cover{height:clamp(65px,10vh,210px)}
+.at-home.lounge .landing .face{height:clamp(100px,16.8vh,320px)}
+.at-home.lounge .landing .resume-card{height:clamp(101px,13.2vh,235px)}
+.at-home.lounge .landing .tile b,.at-home.lounge .platform small{margin-top:.42rem}
 .at-home.lounge .landing .section h2,.at-home.lounge .section button{text-shadow:0 1px 4px #1b051d,0 2px 14px #07020fde}
 .at-home.lounge .resume-empty{background:linear-gradient(112deg,#24112cd6,#120b1ec2)}
 .at-home.lounge .resume-empty svg{color:#edbafe}
+@media(max-height:850px){
+ .at-home.lounge .landing{padding-top:max(.4rem,calc(24.5vh - 4.7rem));gap:1.25vh}
+ .at-home.lounge .landing .resume-card{height:clamp(92px,13vh,110px)}
+ .at-home.lounge .landing .section{margin-bottom:.35rem}
+}
 

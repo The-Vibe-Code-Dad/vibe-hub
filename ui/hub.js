@@ -181,11 +181,11 @@ function render(reset=false){
  for(let mode of modes)document.body.classList.toggle('mode-'+mode,tab=='Home'&&classicMode()==mode);
  const customWall=img(P.wall);
  document.body.classList.toggle('lounge',tab=='Home'&&!classicMode()&&!customWall);
- document.body.style.setProperty('--wallpaper','url("'+(customWall||'lounge.png')+'")');
+ document.body.style.setProperty('--wallpaper','url("'+(customWall||(classicMode()?'lounge-room.png':'lounge.png'))+'")');
  let pos=$main.scrollTop;chromeUI();$main.innerHTML=tab=='Home'?home():tab=='Library'?library():tab=='Collections'?collections():activity();$main.scrollTo({top:reset?0:pos,behavior:'instant'});
- // Keep the controller shelf just above the first visible row at each display size.
+ // Keep the front edge of the coffee table just above the first row.
  const firstRow=$main.querySelector('.resume-grid,.resume-empty');
- if(firstRow&&!customWall)document.body.style.setProperty('--shelf',Math.round(firstRow.getBoundingClientRect().top+$main.scrollTop)+'px');
+ if(firstRow&&!customWall)document.body.style.setProperty('--table-edge',Math.round(firstRow.getBoundingClientRect().top+$main.scrollTop)+'px');
  if(lastPad&&!modal){let b=$main.querySelector('.classic .current')||(tab=='Home'&&resumeFocus&&$$('.resume-card').find(t=>t.dataset.v===focusId))||(tab=='Home'&&lastPlatform&&$$('.platform').find(t=>t.dataset.v===lastPlatform))||$$('.tile').find(t=>t.dataset.v==focusId)||$main.querySelector('.resume-card,.tile,.platform,.system')||$main.querySelector('button');if(b)b.focus({preventScroll:!reset})}
  const pick=$main.querySelector('.pick.current');if(pick)pick.parentElement.scrollTop=pick.offsetTop-(pick.parentElement.clientHeight-pick.offsetHeight)*.38;
 }

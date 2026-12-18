@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.2
+
+- Moved both controllers onto a walnut coffee table in the Purple Lounge wallpaper.
+- Adjusted the home screen spacing for the tabletop and added a full-room version for the classic menus. Custom player wallpapers keep their existing layout.
+
 ## 2.1.1
 
 - Made Purple Lounge the default home wallpaper. The gaming room artwork adjusts to the space above Resume game.
