@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.1
+
+- Made Purple Lounge the default home wallpaper. The gaming room artwork adjusts to the space above Resume game.
+- Existing player wallpapers stay in place. Reset in Appearance restores the new default.
+
 ## 2.1.0
 
 - Added four rounded Resume game cards above Quick launch on the default home screen. Each player has their own recent games, save times and artwork.

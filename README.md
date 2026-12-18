@@ -23,6 +23,8 @@ Build.ps1 writes to `Release\<version>`. The direct commands write to `Release\l
 - In Hub, A opens a selection, B goes back, X toggles a favorite, Y shows details, LB and RB switch tabs and Menu opens quick controls. Use A or LT and RT to change a focused dropdown.
 - On the desktop, the left stick moves the pointer, A clicks, B right-clicks, the right stick scrolls and X opens QWERTY. Automatic typing follows a controller click in a text field. Hold View and Menu to pause or resume. Press both sticks to return to Hub.
 
+The default Purple Lounge wallpaper puts the TV and two controllers above the first row. Choose a custom background under **Settings → Appearance → Home wallpaper**. Reset restores Purple Lounge for the active player.
+
 ## Resume game
 
 The default home menu shows up to four different games per player, ordered by the last time each game was in the foreground. Start games through VibeHub. Desktop launchers, apps, hidden titles and launches that never receive focus stay out of this row.

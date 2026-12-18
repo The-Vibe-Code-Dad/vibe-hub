@@ -179,8 +179,13 @@ function activity(id=''){
 function render(reset=false){
  document.body.classList.toggle('at-home',tab=='Home');
  for(let mode of modes)document.body.classList.toggle('mode-'+mode,tab=='Home'&&classicMode()==mode);
- document.body.style.setProperty('--wallpaper','url("'+(img(P.wall)||'horizon.png')+'")');
+ const customWall=img(P.wall);
+ document.body.classList.toggle('lounge',tab=='Home'&&!classicMode()&&!customWall);
+ document.body.style.setProperty('--wallpaper','url("'+(customWall||'lounge.png')+'")');
  let pos=$main.scrollTop;chromeUI();$main.innerHTML=tab=='Home'?home():tab=='Library'?library():tab=='Collections'?collections():activity();$main.scrollTo({top:reset?0:pos,behavior:'instant'});
+ // Keep the controller shelf just above the first visible row at each display size.
+ const firstRow=$main.querySelector('.resume-grid,.resume-empty');
+ if(firstRow&&!customWall)document.body.style.setProperty('--shelf',Math.round(firstRow.getBoundingClientRect().top+$main.scrollTop)+'px');
  if(lastPad&&!modal){let b=$main.querySelector('.classic .current')||(tab=='Home'&&resumeFocus&&$$('.resume-card').find(t=>t.dataset.v===focusId))||(tab=='Home'&&lastPlatform&&$$('.platform').find(t=>t.dataset.v===lastPlatform))||$$('.tile').find(t=>t.dataset.v==focusId)||$main.querySelector('.resume-card,.tile,.platform,.system')||$main.querySelector('button');if(b)b.focus({preventScroll:!reset})}
  const pick=$main.querySelector('.pick.current');if(pick)pick.parentElement.scrollTop=pick.offsetTop-(pick.parentElement.clientHeight-pick.offsetHeight)*.38;
 }
@@ -224,7 +229,7 @@ function settings(which=settingsTab){
  if(which=='Appearance'){
   body+=setting('Home menu','Saved for this player. Use A to cycle styles.',select('menu',menuStyles,P.menu))
   +setting('Accent color','Also used on your player icon.',`<div class="row">${swatches(P.color)}</div>`)
-  +setting('Home wallpaper','Choose a landscape image for the full screen.',btn('wall','','image','Browse')+(P.wall?btn('resetWall','','rotate-ccw','','','Reset'):''))
+  +setting('Home wallpaper',img(P.wall)?'Custom wallpaper · Reset to return to Purple Lounge.':'Purple Lounge · Default background',btn('wall','','image','Browse')+(P.wall?btn('resetWall','','rotate-ccw','','','Reset'):''))
   +setting('Library layout','Drag tiles to reorder. Each size keeps its own order.',select('view',['Grid','Posters','Pages','Row','Cover flow'],P.layout))
   +setting('Columns and page rows','The grid adapts to smaller displays.',select('columns',[3,4,5,6,7,8,9,10],P.cols)+select('rows',[1,2,3,4,5],P.rows))
   +setting('Navigation sounds','Play a soft tone on selection.',toggle('sfx',P.sfx));

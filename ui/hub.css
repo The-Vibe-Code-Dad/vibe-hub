@@ -194,3 +194,14 @@ header .brand span{margin-left:-.28rem}.blades .pick:not(.current){text-shadow:0
 
 @media(min-width:1160px){.console-grid:has(.platform:nth-child(6)){grid-template-columns:repeat(6,minmax(0,1fr))}.console-grid:has(.platform:nth-child(6)) .face{height:min(17.6vh,10vw)}}
 
+/* The lounge's TV and gamepads share a shelf 18.8% of the image width from the top. */
+.at-home.lounge{
+ background-color:#0d0719;
+ background-image:linear-gradient(180deg,#0c0519ed 0%,#0f061f91 7.5%,#190b2406 14.5%,#19072504 23%,#15051e50 34%,#12082097 49%,#0d0719b0 68%,#0d0719 84%),var(--wallpaper);
+ background-size:100% 100%,max(100vw,150vh) auto;
+ background-position:center,center min(0px,calc(max(24vh,var(--shelf,28vh)) - max(18.8vw,28.2vh) - .35rem))
+}
+.at-home.lounge .landing .section h2,.at-home.lounge .section button{text-shadow:0 1px 4px #1b051d,0 2px 14px #07020fde}
+.at-home.lounge .resume-empty{background:linear-gradient(112deg,#24112cd6,#120b1ec2)}
+.at-home.lounge .resume-empty svg{color:#edbafe}
+
