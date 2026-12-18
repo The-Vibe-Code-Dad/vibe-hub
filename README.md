@@ -1,6 +1,6 @@
 # VibeHub and Vibe Pad
 
-A Windows game library and an XInput desktop controller. Both apps run locally. See [VERSION](VERSION) for the current release and [CHANGELOG.md](CHANGELOG.md) for changes.
+A local game library and gamepad desktop controller for Windows and Linux. See the [Linux installation and controller guide](linux/README.md) for Debian packages, portable archives, desktop permissions and migrating game folders. See [VERSION](VERSION) for the current release and [CHANGELOG.md](CHANGELOG.md) for changes.
 
 ## Build on Windows 10 version 2004 or newer, x64
 

@@ -2,8 +2,8 @@
 
 ## Round 1 • Ownership
 
-1. **Who runs setup?** Once per Windows user. Every local player shares the library. Finishing or skipping records the choice independently of the active profile. Reopen Setup in Settings → Library.
-2. **What is selected on a new PC?** No games, integrations, launchers or emulator paths. The player picks local folders or drives in the Windows picker. Checking Windows shortcuts for possible programs is separate from scanning games.
+1. **Who runs setup?** Once per local Windows or Linux user. Every local player shares the library. Finishing or skipping records the choice independently of the active profile. Reopen Setup in Settings → Library.
+2. **What is selected on a new PC?** No games, integrations, launchers or emulator paths. The player picks local folders or drives in the Windows picker. Checking Windows shortcuts or the Linux command path for possible programs is separate from scanning games.
 3. **What about upgrades?** Keep saved sources, platform assignments, disabled integrations, custom arguments and player history. Earlier versions could display a library without ever saving sources. On the original PC an optional local snapshot can restore those locations during setup.
 
 ## Round 2 • Moving a library

@@ -25,3 +25,7 @@ links.json
 previous-library.json
 *.vibefolders
 *.before-setup
+__pycache__/
+*.pyc
+*.deb
+*.tar.gz

@@ -1,0 +1,227 @@
+[
+  {
+    "name": "Steam",
+    "files": [
+      "steam"
+    ],
+    "systems": [],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "ES-DE",
+    "files": [
+      "es-de",
+      "emulationstation"
+    ],
+    "systems": [],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "Discord",
+    "files": [
+      "discord"
+    ],
+    "systems": [],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "RetroArch",
+    "files": [
+      "retroarch"
+    ],
+    "systems": [],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "Dolphin",
+    "files": [
+      "dolphin-emu",
+      "dolphin-emu-qt"
+    ],
+    "systems": [
+      "GameCube",
+      "Wii"
+    ],
+    "args": "-b -e \"{rom}\""
+  },
+  {
+    "name": "Cemu",
+    "files": [
+      "cemu"
+    ],
+    "systems": [
+      "Wii U"
+    ],
+    "args": "-f -g \"{rom}\""
+  },
+  {
+    "name": "Azahar",
+    "files": [
+      "azahar",
+      "azahar-qt"
+    ],
+    "systems": [
+      "Nintendo 3DS"
+    ],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "PCSX2",
+    "files": [
+      "pcsx2-qt",
+      "pcsx2"
+    ],
+    "systems": [
+      "PlayStation 2"
+    ],
+    "args": "-batch -fullscreen \"{rom}\""
+  },
+  {
+    "name": "RPCS3",
+    "files": [
+      "rpcs3"
+    ],
+    "systems": [
+      "PlayStation 3"
+    ],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "DuckStation",
+    "files": [
+      "duckstation-qt",
+      "duckstation"
+    ],
+    "systems": [
+      "PlayStation"
+    ],
+    "args": "-batch -fullscreen \"{rom}\""
+  },
+  {
+    "name": "PPSSPP",
+    "files": [
+      "ppsspp",
+      "ppssppsdl",
+      "ppssppqt"
+    ],
+    "systems": [
+      "PSP"
+    ],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "Vita3K",
+    "files": [
+      "vita3k"
+    ],
+    "systems": [
+      "PS Vita"
+    ],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "shadPS4",
+    "files": [
+      "shadps4"
+    ],
+    "systems": [
+      "PlayStation 4"
+    ],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "xemu",
+    "files": [
+      "xemu"
+    ],
+    "systems": [
+      "Xbox"
+    ],
+    "args": "-dvd_path \"{rom}\""
+  },
+  {
+    "name": "mGBA",
+    "files": [
+      "mgba-qt",
+      "mgba"
+    ],
+    "systems": [
+      "Game Boy Advance",
+      "Game Boy",
+      "Game Boy Color"
+    ],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "Flycast",
+    "files": [
+      "flycast"
+    ],
+    "systems": [
+      "Dreamcast"
+    ],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "suyu",
+    "files": [
+      "suyu"
+    ],
+    "systems": [
+      "Switch"
+    ],
+    "args": "-f -g \"{rom}\""
+  },
+  {
+    "name": "Ryujinx",
+    "files": [
+      "ryujinx"
+    ],
+    "systems": [
+      "Switch"
+    ],
+    "args": "-f \"{rom}\""
+  },
+  {
+    "name": "melonDS",
+    "files": [
+      "melonds"
+    ],
+    "systems": [
+      "Nintendo DS"
+    ],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "Snes9x",
+    "files": [
+      "snes9x-gtk",
+      "snes9x"
+    ],
+    "systems": [
+      "SNES"
+    ],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "Mesen",
+    "files": [
+      "mesen"
+    ],
+    "systems": [
+      "NES",
+      "SNES"
+    ],
+    "args": "\"{rom}\""
+  },
+  {
+    "name": "simple64",
+    "files": [
+      "simple64-gui"
+    ],
+    "systems": [
+      "Nintendo 64"
+    ],
+    "args": "\"{rom}\""
+  }
+]

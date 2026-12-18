@@ -1,6 +1,6 @@
 # VibeHub
 
-Players share one library on a Windows account. Each player keeps their own favorites, layout and history.
+Players share one library on a Windows or Linux account. Each player keeps their own favorites, layout and history.
 
 ## Language
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0
+
+- Added a Linux host for VibeHub and Vibe Pad with Debian and portable packages. Windows binaries remain at 2.2.0.
+- Shared the first-run wizard, dashboard themes, artwork, profiles and platform catalog. Added native Linux program discovery, AppImage support, RetroArch core selection and Windows folder map import.
+- Added SDL2 controller navigation, a QWERTY keyboard, X11 desktop controls and optional Wayland portal access. See linux/README.md for desktop-specific limitations.
+
 ## 2.2.0
 
 - Added a first-run library wizard with gamepad controls, an optional Windows shortcut check and separate locations for games and emulators.
