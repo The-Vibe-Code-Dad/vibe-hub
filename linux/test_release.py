@@ -47,6 +47,7 @@ class FakeChild:
     returncode = None
     data = NEW
     exit_status = 0
+    quit_presses = 1
 
     def __init__(self, slot):
         self.slot = slot
@@ -63,14 +64,15 @@ class FakeChild:
             recovery = Path(str(self.slot)+".handoff")
             if not valid(recovery) or recovery.read_bytes() != self.data:
                 raise AssertionError("Quit requested without a verified recovery copy")
-            self.returncode = self.exit_status
+            if self.commands.count(line) >= self.quit_presses:
+                self.returncode = self.exit_status
         else:
             raise AssertionError(line)
         return len(line)
 
     def wait(self, timeout):
         if self.returncode is None:
-            raise AssertionError("Waiting for a running emulator")
+            raise app.subprocess.TimeoutExpired(["retroarch"], timeout)
         return self.returncode
 
     def poll(self):
@@ -83,6 +85,7 @@ class Hub:
     play = app.Vibe.play
     handoff = app.Vibe.handoff
     monitor = app.Vibe.monitor
+    auto_backup = app.Vibe.auto_backup
 
     def __init__(self, svc):
         self.service = svc
@@ -248,10 +251,13 @@ class ReleaseTests(unittest.TestCase):
         tool.chmod(0o755)
         self.pick.return_value = tool
         self.extra("tool")
-        run.return_value = Mock(returncode=0, stdout="preview", stderr="")
+        result = dict(overall=dict(processedGames=1, processedBytes=6), games={
+            "Sample": dict(decision="Processed", change="New",
+                           files={"/private/test.sav":dict(change="New", bytes=6)})})
+        run.return_value = Mock(returncode=0, stdout=json.dumps(result), stderr="")
         self.hub.sessions[self.key] = {}
-        self.assertEqual(self.extra("preview", backupTitle="  Sample $1  "), "preview")
-        base = [str(tool), "backup", "--no-cloud-sync"]
+        self.assertEqual(self.extra("preview", backupTitle="  Sample $1  "), "Preview · 1 file (6 bytes)\ntest.sav")
+        base = [str(tool), "--no-manifest-update", "backup", "--no-cloud-sync", "--api"]
         self.assertEqual(run.call_args.args[0], base+["--preview", "--", "Sample $1"])
         with self.assertRaises(ValueError):
             self.extra("saveNow")
@@ -260,9 +266,14 @@ class ReleaseTests(unittest.TestCase):
                 self.extra("preview", backupTitle=name)
         run.assert_called_once()
         self.hub.sessions.clear()
-        self.extra("saveNow")
+        self.assertEqual(self.extra("saveNow"), "Backed up 1 file (6 bytes).")
         self.assertEqual(run.call_args.args[0], base+["--force", "--", "Sample"])
         self.assertFalse(run.call_args.kwargs.get("shell"))
+        for raw in ("broken", json.dumps(dict(overall=dict(processedGames=0), games={}))):
+            run.return_value.stdout = raw
+            with self.assertRaises(ValueError):
+                self.extra("saveNow")
+        run.return_value.stdout = json.dumps(result)
         self.assertTrue(self.extra("openTool"))
         self.assertEqual(gui.call_args.args[0], [str(tool), "gui"])
         self.assertIsNone(self.svc.backup_job({}, self.game))
@@ -272,23 +283,56 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.extra("saveNow")
 
+    def test_automatic_backup_reports_the_result(self):
+        job = ("tool", "Sample")
+        for result, notice in [("Backed up 1 file.", "Backed up 1 file."),
+                               (ValueError("No saves."), "No saves."),
+                               (OSError("Internal details"), "Automatic backup failed. Check Ludusavi.")]:
+            with patch.object(app, "GLib", Mock(idle_add=lambda fn: fn())), \
+                    patch.object(self.svc, "ludusavi", side_effect=[result]) as backup:
+                self.hub.auto_backup(job, self.key, "one")
+                backup.assert_called_once_with(*job, False)
+                self.hub.views["hub"].send.assert_called_with(notice=notice, backupGame=self.key,
+                    backupOwner="one", backupOK=isinstance(result, str))
+
+    def test_automatic_backup_pending_only_on_clean_exit(self):
+        for code in (1, 0):
+            child, _ = self.launch_child()
+            child.returncode = code
+            job = ("tool", "Sample")
+            self.hub.sessions[self.key]["backup"] = job
+            send = self.hub.views["hub"].send
+            send.reset_mock()
+            with patch("app.threading.Thread") as worker:
+                self.hub.monitor()
+                if code:
+                    worker.assert_not_called()
+                    self.assertEqual(send.call_count, 1)
+                else:
+                    send.assert_called_with(backupGame=self.key, backupOwner="one", backupPending=True)
+                    worker.assert_called_once_with(target=self.hub.auto_backup, args=(job, self.key, "one"), daemon=True)
+                    worker.return_value.start.assert_called_once()
+
     @patch("extras.HTTPSConnection")
     def test_progress_is_read_only_and_secrets_stay_out_of_errors(self, client):
         conn = client.return_value
         response = conn.getresponse.return_value.__enter__.return_value
         response.status = 200
-        response.read.return_value = json.dumps(dict(Title="Sample", NumAchievements="13",
-            NumAwardedToUser=2, NumAwardedToUserHardcore=1)).encode()
+        progress = dict(Title="Sample", NumAchievements="13", NumAwardedToUser=2, NumAwardedToUserHardcore=1)
+        response.read.return_value = json.dumps(progress).encode()
         fields = dict(raId="12", user="x&g", token="fixture+key")
-        self.assertEqual(self.extra("ra", **fields), dict(title="Sample", total=13, normal=2, hard=1))
+        self.assertEqual(self.extra("ra", **fields), dict(title="Sample", total=13, normal=2, hard=1, items=[]))
         client.assert_called_once_with("retroachievements.org", timeout=18)
         conn.request.assert_called_once_with("GET", "/API/API_GetGameInfoAndUserProgress.php?g=12&u=x%26g&y=fixture%2Bkey")
+        progress["Achievements"] = {"1":dict(Title="Example", Points="5", DateEarned="date", DateEarnedHardcore="date")}
+        response.read.return_value = json.dumps(progress).encode()
+        self.assertEqual(self.extra("ra", **fields)["items"], [dict(title="Example", points=5, earned=True, hard=True)])
         with self.assertRaises(ValueError):
             self.extra("ra", **dict(fields, raId="-1"))
         response.status = 302
         with self.assertRaises(ValueError):
             self.extra("ra", **fields)
-        self.assertEqual(conn.request.call_count, 2)
+        self.assertEqual(conn.request.call_count, 3)
         conn.request.side_effect = OSError(fields["token"])
         try:
             self.extra("ra", **fields)
@@ -416,16 +460,40 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(self.slot.read_bytes(), NEW)
 
     @patch("app.time.sleep", return_value=None)
+    def test_handoff_honors_double_quit_confirmation(self, sleep):
+        child, request = self.launch_child()
+        child.quit_presses = 2
+        self.assertTrue(self.hub.request("handoff", **request))
+        self.assertEqual(child.commands, [b"SAVE_STATE\n", b"QUIT\n", b"QUIT\n"])
+        self.assertNotIn(self.key, self.hub.sessions)
+
+    @patch("app.time.sleep", return_value=None)
+    def test_quit_confirmation_stops_when_player_changes(self, sleep):
+        child, request = self.launch_child()
+        child.quit_presses = 2
+        def changed(timeout):
+            engine.write("profiles", dict(self.profiles, current="two"))
+            raise app.subprocess.TimeoutExpired(["retroarch"], timeout)
+        child.wait = changed
+        with self.assertRaises(ValueError):
+            self.hub.request("handoff", **request)
+        self.assertEqual(child.commands, [b"SAVE_STATE\n", b"QUIT\n"])
+        self.assertIsNone(child.poll())
+        self.assertFalse(self.hub.sessions[self.key]["busy"])
+        self.assertTrue(valid(Path(str(self.slot)+".handoff")))
+
+    @patch("app.time.sleep", return_value=None)
     def test_no_quit_for_stale_or_corrupt_state(self, sleep):
         child, request = self.launch_child()
-        for data in (None, b"damaged"):
+        for data in (None, b"damaged", b"still damaged"):
             child.data = data
             with self.assertRaises(ValueError):
                 self.hub.request("handoff", **request)
             self.assertIsNone(child.returncode)
             self.assertFalse(self.hub.sessions[self.key]["busy"])
             self.assertFalse(Path(str(self.slot)+".handoff").exists())
-        self.assertEqual(child.commands, [b"SAVE_STATE\n"]*2)
+            self.assertEqual(Path(str(self.slot)+".previous").read_bytes(), OLD)
+        self.assertEqual(child.commands, [b"SAVE_STATE\n"]*3)
 
     @patch("app.time.sleep", return_value=None)
     def test_failed_exit_retains_verified_checkpoint(self, sleep):

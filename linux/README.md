@@ -1,4 +1,4 @@
-# VibeHub and Vibe Pad for Linux · 2.4.0
+# VibeHub and Vibe Pad for Linux · 2.4.1
 
 The Debian package targets Debian 12 and Ubuntu 24.04 desktop installations. It provides **VibeHub** and **Vibe Pad** in the applications menu. Both windows share one local session. New libraries begin empty.
 
@@ -7,7 +7,7 @@ The Debian package targets Debian 12 and Ubuntu 24.04 desktop installations. It 
 Open a terminal in the directory containing the downloaded package.
 
 ```sh
-sudo apt install ./VibeHub-2.4.0-Linux-all.deb
+sudo apt install ./VibeHub-2.4.1-Linux-all.deb
 vibehub
 ```
 
@@ -19,8 +19,8 @@ Use the system Python 3.10 or later with PyGObject, GTK 3, WebKitGTK 4.1, the AT
 
 ```sh
 sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-atspi-2.0 python3-xlib libsdl2-2.0-0 xdg-utils at-spi2-core
-tar -xzf VibeHub-2.4.0-Linux.tar.gz
-cd VibeHub-2.4.0-Linux
+tar -xzf VibeHub-2.4.1-Linux.tar.gz
+cd VibeHub-2.4.1-Linux
 ./vibehub
 ```
 
@@ -44,7 +44,7 @@ Use `./vibepad` for desktop controls. To install the archive for just your accou
 
 ## Save & switch and add-ons
 
-The [2.4.0 guide](../docs/guide-2.4.0.md) covers private saves, supported handoffs, local thumbnails and achievements. Use **Menu → Add-ons & recovery** to select Linux Ludusavi or install it on your PATH. The Debian and portable packages do not bundle an emulator or Ludusavi. For unsupported sessions use the game’s own menu to save and quit. A Wayland compositor can prevent foreground activation and the hotkey retry.
+The [2.4.1 guide](../docs/guide-2.4.1.md) covers private saves, supported handoffs, local thumbnails and achievements. Use **Menu → Add-ons & recovery** to select Linux Ludusavi or install it on your PATH. The Debian and portable packages do not bundle an emulator or Ludusavi. Hub can confirm a second quit request over RetroArch’s private input after a successful save. For unsupported sessions use the game’s own menu to save and quit. A Wayland compositor can prevent foreground activation and the hotkey retry.
 
 ## Data and removal
 

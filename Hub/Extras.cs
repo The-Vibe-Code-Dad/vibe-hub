@@ -10,26 +10,92 @@ partial class Hub {
   if(title.Length is 0 or >300||title.StartsWith('-')||title.Any(char.IsControl))throw new IOException("Enter a Ludusavi game title.");
   return title;
  }
+ sealed class BackupError(string message):IOException(message);
+ const string ToolError="Open Ludusavi, update its game list and check the backup folder. Then retry.";
+ const string NoFiles="No non-empty saves found. Save in the game, then check the title and save paths in Ludusavi.";
+ // Show only verified counts and preview basenames. Raw CLI output may include personal paths.
+ static string BackupReport(string raw,int code,bool preview){
+  if(raw.Length>8000000)throw new BackupError(ToolError);
+  var report=JsonNode.Parse(raw)!.AsObject();
+  if(report["errors"] is JsonObject errors&&errors["unknownGames"] is JsonArray {Count:>0})
+   throw new BackupError("Game not found. Update Ludusavi's game list, then enter its exact title or add a custom game.");
+  if(code!=0||report["errors"] is not (null or JsonObject {Count:0}))throw new BackupError(ToolError);
+  var summary=report["overall"]!.AsObject();
+  var games=report["games"]!.AsObject();
+  int processed=summary["processedGames"]!.GetValue<int>();
+  long bytes=summary["processedBytes"]!.GetValue<long>();
+  if(games.Count==0||processed==0||bytes==0)throw new BackupError(NoFiles);
+  if(games.Count!=1||processed!=1)throw new BackupError(ToolError);
+  var game=games.First().Value!.AsObject();
+  if(game.S("decision")!="Processed")throw new BackupError(NoFiles);
+  int count=0;long size=0;
+  var names=new List<string>();
+  foreach(var (path,info) in game["files"]!.AsObject()){
+   if(info.B("failed"))throw new BackupError(ToolError);
+   if(info.B("ignored")||info.S("change")=="Removed")continue;
+   long length=info!["bytes"]!.GetValue<long>();
+   if(length==0)continue;
+   if(length<0||info.S("change") is not ("New" or "Different" or "Same"))throw new BackupError(ToolError);
+   count++;size=checked(size+length);
+   if(preview&&names.Count<50){
+    var name=Regex.Replace(Path.GetFileName(path),@"\p{Cc}"," ");
+    names.Add(name[..Math.Min(160,name.Length)]);
+   }
+  }
+  if(count==0)throw new BackupError(NoFiles);
+  if(size!=bytes||game.S("change") is not ("New" or "Different" or "Same"))throw new BackupError(ToolError);
+  string files=$"{count} file{(count==1?"":"s")} ({size} byte{(size==1?"":"s")})";
+  string message=game.S("change")=="Same"?"Already backed up · "+files+".":preview?"Preview · "+files:"Backed up "+files+".";
+  if(!preview)return message;
+  if(count>names.Count)names.Add($"… and {count-names.Count} more");
+  return message+"\n"+string.Join("\n",names);
+ }
  static async Task<string> Ludusavi(string tool,string title,bool preview){
-  if(!File.Exists(tool))throw new IOException("Choose Ludusavi in Add-ons first.");
+  if(!File.Exists(tool))throw new BackupError("Choose Ludusavi in Add-ons first.");
   await backupGate.WaitAsync();
   try{
-   var start=new ProcessStartInfo(tool){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
-   foreach(string arg in new[]{"backup","--no-cloud-sync",preview?"--preview":"--force","--",title})start.ArgumentList.Add(arg);
-   using var proc=Process.Start(start)??throw new IOException("Could not start Ludusavi.");
-   var output=proc.StandardOutput.ReadToEndAsync();var errors=proc.StandardError.ReadToEndAsync();
+   var start=new ProcessStartInfo(tool){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,
+    StandardOutputEncoding=Encoding.UTF8,RedirectStandardError=true,RedirectStandardInput=true};
+   foreach(string arg in new[]{"--no-manifest-update","backup","--no-cloud-sync","--api",preview?"--preview":"--force","--",title})start.ArgumentList.Add(arg);
+   using var proc=Process.Start(start)??throw new BackupError("Could not start Ludusavi. Check the executable in Add-ons.");
+   proc.StandardInput.Close();
+   var output=proc.StandardOutput.ReadToEndAsync();var errors=proc.StandardError.BaseStream.CopyToAsync(Stream.Null);
    await proc.WaitForExitAsync();
-   var response=((await output)+"\n"+(await errors)).Trim();
-   if(proc.ExitCode!=0)throw new IOException("Ludusavi could not back up this title. Check the name and manifest in Ludusavi.");
-   return response[..Math.Min(12000,response.Length)];
-  }finally{backupGate.Release();}
+   await errors;
+   return BackupReport(await output,proc.ExitCode,preview);
+  }catch(BackupError){throw;}
+  catch(System.ComponentModel.Win32Exception){throw new BackupError("Could not start Ludusavi. Check the executable in Add-ons.");}
+  catch{throw new BackupError(ToolError);}
+  finally{backupGate.Release();}
  }
  async void AfterExit(GameSession game){
   if(game.tool==null||game.backup==null)return;
-  string notice;
-  try{await Ludusavi(game.tool,game.backup,false);notice="Ludusavi backup completed · "+game.backup;}
-  catch{notice="Automatic backup failed. Check Ludusavi.";}
-  if(!IsDisposed&&ready)Send(new{notice});
+  string notice,backupGame=game.game.id,backupOwner=game.owner;
+  bool backupOK=false;
+  if(!IsDisposed&&ready)Send(new{backupGame,backupOwner,backupPending=true});
+  try{notice=await Ludusavi(game.tool,game.backup,false);backupOK=true;}
+  catch(BackupError error){notice=error.Message;}
+  catch{notice=ToolError;}
+  if(!IsDisposed&&ready)Send(new{notice,backupGame,backupOwner,backupOK});
+ }
+ static object ProgressReport(JsonNode result,string token){
+  static bool Awarded(JsonNode? date)=>date is JsonValue value&&value.TryGetValue<string>(out var text)&&!string.IsNullOrWhiteSpace(text);
+  string Label(JsonNode row){
+   var label=(row["Title"]?.GetValue<string>()??"").Replace(token,"[hidden]");
+   return label[..Math.Min(label.Length,200)];
+  }
+  IEnumerable<JsonNode?> rows=result["Achievements"] switch{
+   JsonObject obj=>obj.Select(x=>x.Value),JsonArray list=>list,_=>[]
+  };
+  var items=new List<object>();
+  foreach(var row in rows.OfType<JsonObject>()){
+   string title=Label(row);
+   if(title=="")continue;
+   bool hard=Awarded(row["DateEarnedHardcore"]);
+   items.Add(new{title,points=int.Parse(row["Points"]?.ToString()??"0"),earned=hard||Awarded(row["DateEarned"]),hard});
+   if(items.Count==500)break;
+  }
+  return new{title=Label(result),total=int.Parse(result.S("NumAchievements")),normal=int.Parse(result.S("NumAwardedToUser")),hard=int.Parse(result.S("NumAwardedToUserHardcore")),items};
  }
  static async Task<object> Achievements(JsonNode d){
   var id=d.S("raId");var user=d.S("user");var token=d.S("token");
@@ -37,7 +103,7 @@ partial class Hub {
   try{
    using var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(18),MaxResponseContentBufferSize=8000000};
    var result=JsonNode.Parse(await client.GetStringAsync("https://retroachievements.org/API/API_GetGameInfoAndUserProgress.php?g="+id+"&u="+Uri.EscapeDataString(user)+"&y="+Uri.EscapeDataString(token)));
-   return new{title=result.S("Title"),total=int.Parse(result.S("NumAchievements")),normal=int.Parse(result.S("NumAwardedToUser")),hard=int.Parse(result.S("NumAwardedToUserHardcore"))};
+   return ProgressReport(result!,token);
   }catch{throw new IOException("Unable to retrieve RetroAchievements progress. Check connection, username, Web API key and game ID.");}
  }
  static readonly Regex saveType=new(@"\.(?:sav[0-9]?|save|srm|dsv|gci|mem|mcr|rtc|SaveGame|s\d\d|state(?:\d+|\.auto(?:\.previous|\.handoff)?)?)$",RegexOptions.IgnoreCase);

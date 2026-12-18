@@ -2,9 +2,9 @@
 
 A local game library and gamepad desktop controller for Windows and Linux. See the [Linux installation and controller guide](linux/README.md) for Debian packages, portable archives, desktop permissions and migrating game folders. See [VERSION](VERSION) for the current release and [CHANGELOG.md](CHANGELOG.md) for changes.
 
-## Version 2.4.0
+## Version 2.4.1
 
-Open **Menu → What’s new** for patch notes. See the [release guide](docs/guide-2.4.0.md) and [Save & switch decisions](docs/handoff.md) for handoffs, clean exit backups, private saves, display presets and the test limits. The guide describes the optional Ludusavi Windows companion. A source build can point to a separate installation.
+Open **Menu → What’s new** for patch notes. See the [release guide](docs/guide-2.4.1.md) and [Save & switch decisions](docs/handoff.md) for handoffs, clean exit backups, private saves, display presets and the test limits. The guide describes the optional Ludusavi Windows companion. A source build can point to a separate installation.
 
 ## Build on Windows 10 version 2004 or newer, x64
 
@@ -17,6 +17,8 @@ dotnet run --project Check -c Release
 ```
 
 Build.ps1 writes to `Release\<version>`. The direct commands write to `Release\local`. Keep both executables, the ui folder and the runtime files together. A prebuilt copy needs the .NET 8 Desktop Runtime for x64 and WebView2. Run VibeHub.exe to open the library and VibePad.exe to show desktop control settings. The Check project creates sample files under work/test-library.
+
+For an optional two-player Windows checkpoint test, run `dotnet run --project Check -c Release -- --test-retro "<RetroArch executable>" "<core DLL>" "<disposable ROM>"`. Use trusted local programs and a test game. This exercise opens RetroArch three times with temporary player folders under work. It checks clean exit, separate saves and the load confirmation in the emulator log.
 
 ## Set up a library
 
@@ -46,7 +48,7 @@ The default Purple Lounge wallpaper looks over the couch toward a coffee table w
 The default home menu shows up to four different games per player, ordered by the last time each game was in the foreground. Start games through VibeHub. Desktop launchers, apps, hidden titles and launches that never receive focus stay out of this row.
 
 - **Resume** returns to a game still running. Press both sticks (L3 + R3) while playing to minimize the game and return to Home. RetroArch and Dolphin can pause on focus loss. A game that continues in the background can still advance or use the controller. Pause it first if needed. Live sessions require the game process to remain open.
-- **Load state** opens a supported RetroArch or Dolphin checkpoint. Compatible RetroArch cores save when you exit cleanly. VibeHub uses a per-player, per-game state folder and a launch override. The main emulator configuration and normal in-game saves stay in their regular locations unless you enable private save folders. The separate VibeHub slots do not replace manual state slots from other sessions.
+- **Load state** opens a supported RetroArch or Dolphin checkpoint. Compatible RetroArch cores save when you exit cleanly. For a game outside the recent row, open it in Library and choose **Load my checkpoint**. For another player’s managed session, choose **Save & switch** to request a verified checkpoint before closing it. VibeHub uses a per-player, per-game state folder and a launch override. The main emulator configuration and normal in-game saves stay in their regular locations unless you enable private save folders. The separate VibeHub slots do not replace manual state slots from other sessions.
 - **Reopen** starts a closed game. Use Continue or Load in the game's own menu. A saved time identifies the last modified save file. Played indicates that no save time was found.
 - **Y → Link save** lets you select a file if automatic detection misses it. Choose Auto-detect to remove the link. Ordinary save files and linked files stay in place. A local profile is not an isolated Windows or online gaming account.
 

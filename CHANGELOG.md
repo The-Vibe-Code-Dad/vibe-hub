@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.4.1 · Windows and Linux
+
+- Save & switch now handles minimized RetroArch windows through the game’s own menu on Windows and a second quit confirmation on Linux. A damaged retry leaves the last valid recovery copy intact.
+- The library offers a choice to load a private checkpoint or start fresh. Hub checks the selected game and program before requesting a handoff.
+- Ludusavi previews list filenames. Per-player backup results flag missing games, empty files and incomplete runs. Reopening the same game waits for its local backup.
+- Added a controller-friendly RetroAchievements list with points, filters and paging. Sync once after updating for the detailed view.
+- Added versioned in-app notes. See the [guide and test limits](docs/guide-2.4.1.md) and [handoff decisions](docs/handoff.md).
+
 ## 2.4.0 · Windows and Linux
 
 - Added Save & switch for managed RetroArch sessions, a checked recovery copy before normal exit, player checks on ordinary close requests and private in-game save folders as an option.

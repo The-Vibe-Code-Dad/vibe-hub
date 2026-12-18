@@ -169,7 +169,7 @@ sealed class ResumeStore {
    if(File.Exists(stamp)&&File.ReadAllText(stamp)!=fingerprint)
     throw new IOException("Different core or version. Restore the original core or disable RetroArch checkpoints before opening.");
    if(!StateCheck.Valid(autoFile))throw new IOException("Unrecognized or damaged checkpoint. Recover a previous copy in Save & backup or disable Hub checkpoints.");
-   File.Copy(autoFile,autoFile+".previous",true);
+   RetroHandoff.KeepPrevious(autoFile);
   }
   var state=chosen;
   bool load=state?.mode=="retro";
@@ -190,7 +190,7 @@ sealed class ResumeStore {
   var path=Path.Combine(dir,"vibe.cfg");
   string saves=privateSaves?"savefile_directory = \""+dir.Replace('\\','/')+"\"\nsort_savefiles_enable = \"false\"\nsort_savefiles_by_content_enable = \"false\"\nsavefiles_in_content_dir = \"false\"":"";
   File.WriteAllLines(path,[
-   saves,"stdin_cmd_enable = \"true\"","state_slot = \"-1\"","savestate_auto_index = \"false\"","input_save_state = \"f2\"",
+   saves,"ui_menubar_enable = \"true\"","state_slot = \"-1\"","savestate_auto_index = \"false\"",
    "config_save_on_exit = \"false\"","pause_nonactive = \"true\"","savestate_auto_save = \"true\"",
    "savestate_auto_load = \""+(load?"true":"false")+"\"","savestate_directory = \""+dir.Replace('\\','/')+"\"",
    "savestates_in_content_dir = \"false\"","sort_savestates_enable = \"false\"","sort_savestates_by_content_enable = \"false\"",

@@ -203,7 +203,7 @@ function show(which,title,html,back=null){
  if(lastPad)(dialog.querySelector('.filters button.active')||dialog.querySelector('button:not([data-a=back]),input,select,textarea'))?.focus({preventScroll:true})
 }
 function close(){if(!modal)return;overlay.hidden=true;dialog.innerHTML='';modal='';stepBack=null;prev?.focus?.({preventScroll:true});api('dismiss')}
-function back(){if(modal){api('dismiss');if(stepBack)stepBack();else close()}else if(bulk){bulk=false;selected.clear();render()}else if(fromHome&&tab=='Library'){lastPlatform=filter;go('Home')}else if(folder)go('Collections');else if(query||filter!='All')go('Library');else if(tab!='Home')go('Home');else api('min')}
+function back(){if(modal==='saving'&&!dialog.querySelector('[data-a="cancelNext"]'))return toast('Wait for the save check to finish.');if(modal){api('dismiss');if(stepBack)stepBack();else close()}else if(bulk){bulk=false;selected.clear();render()}else if(fromHome&&tab=='Library'){lastPlatform=filter;go('Home')}else if(folder)go('Collections');else if(query||filter!='All')go('Library');else if(tab!='Home')go('Home');else api('min')}
 function profiles(){
  show('profiles','Who’s playing?',`<div class="stack">${db.players.map(p=>`<div class="row"><button class="grow" ${data('switch',p.id)}>${avatar(p)}<span class="grow ell" style="text-align:left">${q(p.name)}</span>${p.id==P.id?icon('check'):''}<small>${time(sum(p.log))}</small></button>${btn('rename',p.id,'pencil','','','Edit player')}</div>`).join('')}${btn('rename','','user-plus','Add player','primary')}<p>Profiles share installed games. Each player has their own favorites, collections, layout and activity.</p></div>`)
 }
@@ -324,7 +324,7 @@ function details(id,t='Overview'){
  }
  if(t=='Media')body+=`<div class="stack"><div class="row wrap">${btn('art',id,'image','Choose cover')+btn('findArt',id,'search','Steam artwork')+btn('shots',id,'images','Add screenshots')+(m.art?btn('clearArt',id,'rotate-ccw','Reset'):'')}</div>${galleries([g])}</div>`;
  if(t=='Activity')body+=activity(id);
- if(t=='Achievements')body+=extraTools.achievements(g)+`<p>Open your achievement service to view its progress. You can also keep a personal completion checklist here.</p><div class="row" style="margin:1rem 0">${btn('link',g.steam?'achievements':'steam','trophy','Steam')+btn('link','retro','medal','RetroAchievements')}</div><div class="stack">${(m.goals||[]).map((o,i)=>option('goal',i,o.done?'check-circle':'circle',o.text,'',o.done)).join('')}<div class="row"><input id="goal" maxlength="90" placeholder="New goal">${btn('addGoal','','plus','Add')}</div></div>`;
+ if(t=='Achievements')body+=extraTools.achievements(g)+progressTools.panel(g)+`<p>Open your achievement service to view its progress. You can also keep a personal completion checklist here.</p><div class="row" style="margin:1rem 0">${btn('link',g.steam?'achievements':'steam','trophy','Steam')+btn('link','retro','medal','RetroAchievements')}</div><div class="stack">${(m.goals||[]).map((o,i)=>option('goal',i,o.done?'check-circle':'circle',o.text,'',o.done)).join('')}<div class="row"><input id="goal" maxlength="90" placeholder="New goal">${btn('addGoal','','plus','Add')}</div></div>`;
  show('details','Title details',body)
 }
 let toCollect=[];
@@ -353,7 +353,7 @@ function beep(){
  try{let c=audioCtx??=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=620;g.gain.value=.025;g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.08);o.start();o.stop(c.currentTime+.085)}catch{}
 }
 async function act(a,v=''){
- if(displayTools.handle(a,v))return;
+ if(progressTools.handle(a,v)||displayTools.handle(a,v))return;
  if(a.startsWith('extra-'))return extraTools.run(a.slice(6),v);
  if(a.startsWith('setup-'))return setupFlow.run(a.slice(6),v);
  if(a==='exportFolders'){if(await api(a))toast('Game folder map exported');return}
@@ -361,7 +361,7 @@ async function act(a,v=''){
  if(!P)return;
  switch(a){
   case 'classicGroup':classicGroup=+v;classicIndex=0;return render(true);
-  case 'back':return back();case 'done':close();render();return;
+  case 'cancelNext':return close();case 'back':return back();case 'done':close();render();return;
   case 'close':case 'min':return api(a);case 'pad':return api('companion');case 'transport':return api(a,{key:v});
   case 'link':return api('link',{key:v,title,game:byID[context]?.steam||''});
   case 'full':full=await api('full');render();if(modal=='settings')settings();return;
@@ -546,7 +546,7 @@ function move(dir){
 function control(k){
  const el=document.activeElement,id=['game','resume'].includes(el?.dataset?.a)?el.dataset.v:'';
  lastPad=true;document.body.classList.add('padmode');
- if(displayTools.control(k))return;
+ if(progressTools.control(k)||displayTools.control(k))return;
  if(k=='b')return back();
  if(!modal&&tab=='Home'&&classicMode()&&['left','right','up','down'].includes(k)&&!el.closest('header,footer'))return classicMove(k);
  if(['lt','rt'].includes(k)&&el.matches('select')){
@@ -594,7 +594,8 @@ document.addEventListener('keydown',e=>{
  if(['x','y'].includes(e.key.toLowerCase()))control(e.key.toLowerCase())
 });
 window.receive=d=>{
- if(d.notice)toast(d.notice);
+ if(d.backupGame)extraTools.recordBackup(d);
+ if(d.notice&&(!d.backupOwner||d.backupOwner===P?.id))toast(d.notice);
  if(d.scanning)toast("Scanning your selected location…");
  if(d.refresh&&P){setLib(d.refresh);refreshResume();render();if(modal=='details'&&byID[context])details(context,gameTab);toast('Drives updated · '+G.filter(g=>g.online).length+' available')}
  if(d.status)status(d);

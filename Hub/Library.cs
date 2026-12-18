@@ -153,6 +153,6 @@ partial class Library {
   if(g.kind!="rom")return Env.Start(g.path);
   if(cfg.For(g) is not Player p||!Available(p))throw new InvalidOperationException("Choose a launcher or emulator for "+g.platform+" in Settings.");
   var args=p.args.Trim();if(args=="{none}")args="";else if(!args.Contains("{rom}")&&!args.Contains("{folder}"))args+=" \"{rom}\"";
-  return Process.Start(new ProcessStartInfo(p.exe,args.Replace("{folder}",Path.GetDirectoryName(g.path)!).Replace("{rom}",g.path)+options){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(p.exe)!,RedirectStandardInput=options.Contains("--appendconfig=")});
+  return Process.Start(new ProcessStartInfo(p.exe,args.Replace("{folder}",Path.GetDirectoryName(g.path)!).Replace("{rom}",g.path)+options){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(p.exe)!});
  }
 }

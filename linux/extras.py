@@ -36,6 +36,84 @@ def _backup_name(d, game):
     return title
 
 
+_tool_error = "Open Ludusavi, update its game list and check the backup folder. Then retry."
+_no_files = "No non-empty saves found. Save in the game, then check the title and save paths in Ludusavi."
+
+
+def _backup_report(raw, code, preview):
+    # Never forward raw CLI text. It can contain usernames, full paths and diagnostics.
+    try:
+        if len(raw) > 8_000_000:
+            return None, _tool_error
+        report = json.loads(raw)
+        errors = report.get("errors") or {}
+        if errors.get("unknownGames"):
+            return None, "Game not found. Update Ludusavi's game list, then enter its exact title or add a custom game."
+        if code or errors:
+            return None, _tool_error
+        summary, games = report["overall"], report["games"]
+        if type(summary["processedGames"]) is not int or type(summary["processedBytes"]) is not int:
+            return None, _tool_error
+        if not games or not summary["processedGames"] or not summary["processedBytes"]:
+            return None, _no_files
+        if len(games) != 1 or summary["processedGames"] != 1:
+            return None, _tool_error
+        game = next(iter(games.values()))
+        if game["decision"] != "Processed":
+            return None, _no_files
+        names, count, size = [], 0, 0
+        for path, info in game["files"].items():
+            if info.get("failed"):
+                return None, _tool_error
+            if info.get("ignored") or info.get("change") == "Removed" or not info.get("bytes"):
+                continue
+            if info["change"] not in ("New", "Different", "Same") or type(info["bytes"]) is not int or info["bytes"] < 0:
+                return None, _tool_error
+            count += 1
+            size += info["bytes"]
+            if preview and len(names) < 50:
+                name = path.replace("\\", "/").split("/")[-1]
+                names.append(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", name)[:160])
+        if not count:
+            return None, _no_files
+        if size != summary["processedBytes"] or game["change"] not in ("New", "Different", "Same"):
+            return None, _tool_error
+        files = f"{count} file{'s' if count != 1 else ''} ({size} byte{'s' if size != 1 else ''})"
+        if game["change"] == "Same":
+            message = "Already backed up · " + files + "."
+        elif preview:
+            message = "Preview · " + files
+        else:
+            message = "Backed up " + files + "."
+        if preview and count > len(names):
+            names.append(f"… and {count-len(names)} more")
+        return "\n".join([message, *names]), None
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        return None, _tool_error
+
+
+def _progress(result, token):
+    def awarded(date):
+        return isinstance(date, str) and bool(date.strip())
+
+    def title(row):
+        value = row.get("Title")
+        return value.replace(token, "[hidden]")[:200] if isinstance(value, str) else ""
+
+    rows = result.get("Achievements") or {}
+    items = []
+    for row in (rows.values() if isinstance(rows, dict) else rows):
+        if not isinstance(row, dict) or not (label := title(row)):
+            continue
+        hard = awarded(row.get("DateEarnedHardcore"))
+        items.append(dict(title=label, points=int(row.get("Points") or 0),
+                          earned=hard or awarded(row.get("DateEarned")), hard=hard))
+        if len(items) == 500:
+            break
+    return dict(title=title(result), total=int(result["NumAchievements"]),
+                normal=int(result["NumAwardedToUser"]), hard=int(result["NumAwardedToUserHardcore"]), items=items)
+
+
 def _achievements(d):
     game_id = str(d.get("raId", ""))
     user, token = d.get("user"), d.get("token")
@@ -52,9 +130,7 @@ def _achievements(d):
                 data = response.read(8_000_001)
         if len(data)>8_000_000:
             raise ValueError()
-        result = json.loads(data)
-        return dict(title=result.get("Title",""), total=int(result["NumAchievements"]),
-                    normal=int(result["NumAwardedToUser"]), hard=int(result["NumAwardedToUserHardcore"]))
+        return _progress(json.loads(data), token)
     except Exception:
         raise ValueError("Unable to retrieve RetroAchievements progress. Check connection, username, Web API key and game ID.") from None
 
@@ -80,12 +156,18 @@ class Extras:
     def ludusavi(self, tool, title, preview):
         if not runnable(tool):
             raise ValueError("Choose Ludusavi in Add-ons first.")
-        args = [tool, "backup", "--no-cloud-sync", "--preview" if preview else "--force", "--", title]
-        with _backup_gate:
-            proc = subprocess.run(args, capture_output=True, encoding="utf-8", errors="replace")
-        if proc.returncode:
-            raise ValueError("Ludusavi could not back up this title. Check the name and manifest in Ludusavi.")
-        return (proc.stdout+"\n"+proc.stderr).strip()[:12000]
+        args = [tool, "--no-manifest-update", "backup", "--no-cloud-sync", "--api",
+                "--preview" if preview else "--force", "--", title]
+        try:
+            with _backup_gate:
+                proc = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                      stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+        except OSError:
+            raise ValueError("Could not start Ludusavi. Check the executable in Add-ons.") from None
+        message, error = _backup_report(proc.stdout, proc.returncode, preview)
+        if error:
+            raise ValueError(error)
+        return message
 
     def _export_saves(self):
         files = []

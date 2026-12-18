@@ -1,5 +1,6 @@
 static class Verify {
  public static void Main(string[] args){
+  if(args.Length==4&&args[0]=="--test-retro"){RetroCheck.Run(args[1],args[2],args[3]).GetAwaiter().GetResult();return;}
   if(args.Length!=0){Environment.Exit(args.Length==2&&args[0]=="-test"&&args[1].EndsWith("Sample game.gb")&&File.Exists(args[1])?0:1);return;}
   SetupTests.Run();
   string dir=Path.Combine(Environment.CurrentDirectory,"work","test-library","gb");
@@ -76,6 +77,12 @@ static class Verify {
   File.WriteAllBytes(slot,[]);
   if(resume.Find("owner",g,s)?.file!=priv)throw new Exception("Empty state selected");
   if(!StateCheck.Valid(priv)||StateCheck.Valid(slot))throw new Exception("State verification");
+  RetroHandoff.KeepPrevious(priv);
+  File.WriteAllBytes(priv,[1,2,3]);
+  RetroHandoff.KeepPrevious(priv);
+  if(!File.ReadAllBytes(priv+".previous").SequenceEqual(fixture))throw new Exception("Damaged state replaced recovery");
+  File.WriteAllBytes(priv,fixture);
+  Console.WriteLine("PASS retry keeps the known-good previous checkpoint");
   var single=new Library();single.Scan(new Setup{manual=[archive]});
   if(single.games[Library.Id(archive)].platform!="Game Boy Advance")throw new Exception("File and folder ZIP mismatch");
   Console.WriteLine("PASS private state beats stale link, empty state rejected, ZIP parity");

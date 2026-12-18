@@ -35,24 +35,30 @@ def signature(file):
     return (0,0)
 
 
+def checkpoint_copy(file,snap,suffix):
+    # A failed save may have damaged the current slot. Never replace the last
+    # good recovery copy until the staged file is complete and valid.
+    temp=file.with_name(uuid4().hex+".tmp")
+    try:
+        shutil.copyfile(file,temp)
+        with temp.open("r+b") as stream:
+            os.fsync(stream.fileno())
+        if signature(file)!=snap or temp.stat().st_size!=snap[0] or not valid(temp):
+            return False
+        temp.replace(str(file)+suffix)
+        return True
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def save_ready(file,before,attempts):
     for _ in range(attempts):
         time.sleep(.15)
         snap=signature(file)
         if snap!=before and snap[0]>0:
             time.sleep(.4)
-            if signature(file)!=snap:
-                continue
-            temp=file.with_suffix(".handoff.tmp")
-            try:
-                shutil.copyfile(file,temp)
-                with temp.open("r+b") as stream:
-                    os.fsync(stream.fileno())
-                if signature(file)==snap and temp.stat().st_size==snap[0] and valid(temp):
-                    temp.replace(str(file)+".handoff")
-                    return True
-            finally:
-                temp.unlink(missing_ok=True)
+            if signature(file)==snap and checkpoint_copy(file,snap,".handoff"):
+                return True
     return False
 
 
@@ -423,13 +429,16 @@ class Vibe(Gtk.Application):
         self.views["hub"].send(session=info,end=False)
         hub.iconify()
 
-    def auto_backup(self,job):
+    def auto_backup(self,job,game,owner):
+        ok=False
         try:
-            self.service.ludusavi(*job,False)
-            message="Ludusavi backup completed"
+            message=self.service.ludusavi(*job,False)
+            ok=True
+        except ValueError as exc:
+            message=str(exc)
         except Exception:
             message="Automatic backup failed. Check Ludusavi."
-        GLib.idle_add(lambda:self.views["hub"].send(notice=message))
+        GLib.idle_add(lambda:self.views["hub"].send(notice=message,backupGame=game,backupOwner=owner,backupOK=ok))
 
     def handoff(self,d):
         s=self.sessions.get(d["game"])
@@ -445,7 +454,7 @@ class Vibe(Gtk.Application):
             slot=s["slot"]
             before=signature(slot)
             if before[0]:
-                shutil.copyfile(slot,str(slot)+".previous")
+                checkpoint_copy(slot,before,".previous")
             command("SAVE_STATE")
             if not save_ready(slot,before,12):
                 if not s["xid"] or not hasattr(self.desktop,"activate"):
@@ -466,7 +475,18 @@ class Vibe(Gtk.Application):
                 raise ValueError("Player changed. Game left open.")
             command("QUIT")
             try:
-                if proc.wait(timeout=8)!=0:
+                try:
+                    code=proc.wait(timeout=.45)
+                except subprocess.TimeoutExpired:
+                    # RetroArch may require a second quit press. Keep the user's
+                    # setting and send it only to this verified session's pipe.
+                    if proc.poll() is None and current(d) and self.sessions.get(d["game"]) is s:
+                        try:
+                            command("QUIT")
+                        except BrokenPipeError:
+                            pass  # The first request may have closed the pipe.
+                    code=proc.wait(timeout=8)
+                if code!=0:
                     raise ValueError("Exit could not be verified. A recovery copy was kept.")
             except subprocess.TimeoutExpired:
                 raise ValueError("Checkpoint saved. Quit in game to finish switching.")
@@ -514,7 +534,8 @@ class Vibe(Gtk.Application):
             if end:
                 self.sessions.pop(key)
                 if proc and proc.returncode==0 and s.get("backup"):
-                    threading.Thread(target=self.auto_backup,args=(s["backup"],),daemon=True).start()
+                    self.views["hub"].send(backupGame=info["id"],backupOwner=info["owner"],backupPending=True)
+                    threading.Thread(target=self.auto_backup,args=(s["backup"],info["id"],info["owner"]),daemon=True).start()
                 if not self.sessions and (proc or watched):
                     self.show("hub")
         return True
