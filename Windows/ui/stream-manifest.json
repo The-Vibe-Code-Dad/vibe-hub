@@ -1,0 +1,12 @@
+{
+ "manifest_version": 3, "name": "VibeHub Media", "version": "2.14.6",
+ "description": "Optional streaming controls for the dedicated VibeHub profile.",
+ "host_permissions": ["https://sponsor.ajay.app/*"],
+ "background": {"service_worker": "worker.js"},
+ "permissions": ["declarativeNetRequest"],
+ "declarative_net_request": {"rule_resources": [{"id":"networks","enabled":true,"path":"rules.json"}]},
+ "content_scripts": [
+  {"matches":["https://*.youtube.com/*","https://*.twitch.tv/*","https://*.netflix.com/*","https://*.primevideo.com/*","https://*.amazon.com/*","https://*.disneyplus.com/*"],"js":["features.js"],"run_at":"document_idle"},
+  {"matches":["https://*.twitch.tv/*"],"js":["betterttv.js"],"run_at":"document_end","world":"MAIN"}
+ ]
+}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+  <DefineConstants>$(DefineConstants);SHIELD_TEST</DefineConstants>
+  <StartupObject>PairTest</StartupObject>
+  <ApplicationIcon>../ui/Hub.ico</ApplicationIcon>
+  <OutputType>Exe</OutputType>
+ </PropertyGroup>
+ <ItemGroup><Compile Include="../Hub/*.cs" /><Compile Include="../Pad/Power.cs" /><Compile Include="../Pad/BluetoothPower.cs" /></ItemGroup>
+ <ItemGroup><Compile Include="../Pad/DolphinWindows.cs" /></ItemGroup>
+ <ItemGroup><Compile Include="../Pad/PickerControls.cs" /></ItemGroup>
+</Project>

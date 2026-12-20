@@ -1,0 +1,140 @@
+.landing .track .quick-more .cover {
+  --c1: #565177;
+  --c2: #201633;
+  background: linear-gradient(130deg, #ffffff21, #ffffff08), #201933b8;
+  box-shadow: inset 0 0 0 1.5px #ffffff64;
+}
+.quick-more .cover svg {
+  width: 2.5rem;
+  height: 2.5rem;
+  stroke-width: 1.75;
+}
+.landing .section:has(+ .track .quick-source) {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.landing .track:has(.quick-source) {
+  background: #090714cf;
+  box-shadow: 0 0 0 100vmax #090714cf;
+  clip-path: inset(0.29rem -100vmax 0.12rem);
+}
+.landing .track:has(.quick-source) .tile:not(.quick-source) {
+  filter: brightness(0.74);
+}
+.landing .tile.quick-source .cover {
+  transform: scale(1.055);
+  outline: 0.15rem solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0.38rem 1rem #0504107a;
+}
+.landing .tile.quick-source b {
+  font-weight: 660;
+  color: white;
+}
+.classic .pick.quick-source {
+  box-shadow: inset 0 0 0 3px white;
+}
+
+/* Keep the row visible and stack the choices against its selected tile. */
+#overlay[data-view='launchMenu'] {
+  background: transparent;
+  backdrop-filter: none;
+  padding: 0;
+  overflow: hidden;
+}
+#overlay[data-view='launchMenu'] .dialog {
+  position: absolute;
+  top: var(--anchor-y);
+  left: var(--anchor-x);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: clamp(12.4rem, calc(var(--anchor-width) * 1.29), 16rem);
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+  isolation: isolate;
+  animation: quick-open 0.14s ease-out;
+  filter: drop-shadow(0 0.46rem 1.15rem #03001485);
+}
+@keyframes quick-open {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
+}
+#overlay[data-view='launchMenu'] .dialog > button,
+.quick-position {
+  min-height: clamp(40px, 6.3vh, 3.35rem);
+  background: #dfe3f9f7;
+  color: #20203a;
+  border: 0;
+  border-radius: 0.32rem;
+  padding: 0.35rem 0.5rem;
+  width: 87%;
+  justify-content: center;
+  font-size: 1.15rem;
+  font-weight: 510;
+  gap: 0.58rem;
+  transition:
+    width 0.13s ease-out,
+    background-color 0.13s ease-out;
+}
+#overlay[data-view='launchMenu'] .dialog > button:focus:enabled,
+body:not(.padmode) #overlay[data-view='launchMenu'] .dialog > button:hover:enabled {
+  background: #fff;
+  color: #101029;
+  width: 100%;
+  outline: 0;
+  box-shadow: 0 0.15rem 0.75rem #1607373b;
+  z-index: 1;
+  font-weight: 650;
+}
+body:not(.padmode)
+  #overlay[data-view='launchMenu']
+  .dialog:has(> button:hover:enabled)
+  > button:focus:not(:hover) {
+  width: 87%;
+  font-weight: 510;
+  background: #dfe3f9f7;
+}
+#overlay[data-view='launchMenu'] .dialog > button:active {
+  transform: scale(0.98);
+}
+.quick-position {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  width: 100%;
+  padding: 0.18rem;
+  background: #181628fa;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+.quick-position button {
+  border-radius: 0.25rem;
+  width: 2.85rem;
+  height: 2.85rem;
+  background: #ffffff20;
+}
+.quick-position button:hover:enabled {
+  background: #ffffff40;
+}
+.quick-position button:disabled {
+  opacity: 0.32;
+}
+@media (max-height: 480px) {
+  #overlay[data-view='launchMenu'] .dialog > button,
+  .quick-position {
+    min-height: 34px;
+    font-size: 1rem;
+  }
+}

@@ -1,0 +1,473 @@
+/* Keep the picker independent of the last player's wallpaper and display preset. */
+.picking {
+  --ac: #c9afff;
+  --size: clamp(7.4rem, min(13.2vw, 23vh), 12.4rem);
+  background:
+    radial-gradient(ellipse at 52% -20%, #3b3068a6, transparent 59%),
+    radial-gradient(ellipse at 96% 112%, #19315b8c, transparent 49%),
+    radial-gradient(ellipse at 12% 118%, #382359bb, transparent 49%), #0c0d1b;
+  isolation: isolate;
+}
+.picking:before,
+.picking:after {
+  content: '';
+  pointer-events: none;
+  position: fixed;
+  z-index: -1;
+  border-radius: 50%;
+  width: 145vw;
+  height: 72vw;
+  top: 77%;
+  left: -45vw;
+  border: 1px solid #aa8bff24;
+  transform: rotate(8deg);
+  box-shadow:
+    0 -6px 46px #ac8bff08,
+    inset 0 14px 72px #ac8bff0a;
+}
+.picking:after {
+  transform: rotate(-13deg);
+  left: -7vw;
+  top: 79%;
+  border-color: #8eb3fe24;
+  box-shadow:
+    0 -14px 56px #588aff0a,
+    inset 0 10px 52px #76a2ff0b;
+}
+.picking header {
+  height: auto;
+  padding-top: calc(5vh + 7px);
+}
+.picking header .brand {
+  display: flex;
+  font-size: 1.55rem;
+}
+.picking header .brand svg {
+  height: 2rem;
+}
+.picking header .brand span {
+  display: inline;
+  color: #d3c6fb;
+}
+.picking header .ghost {
+  color: #bbb9cf;
+  min-width: 48px;
+  min-height: 48px;
+}
+.picking footer {
+  background: none;
+  border: 0;
+  color: #bbb9cf;
+  height: auto;
+  padding-bottom: 5vh;
+  justify-content: space-between;
+}
+.picking footer > .row {
+  gap: 1.2rem;
+}
+.picking footer .legend {
+  color: #bbb9cf;
+}
+.picking main {
+  display: flex;
+  flex-direction: column;
+  padding: 1.3rem 4vw 2.8rem;
+}
+.picker-screen {
+  margin: auto 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  gap: clamp(1.9rem, 6.5vh, 4.7rem);
+  animation: show 0.3s ease-out;
+}
+.picker-screen h1 {
+  font-size: clamp(2.35rem, 4.35vw, 4.65rem);
+  line-height: 1.12;
+  font-weight: 630;
+  letter-spacing: -0.045em;
+}
+.player-list {
+  display: flex;
+  justify-content: center;
+  align-items: start;
+  gap: clamp(1.5rem, 2.9vw, 3rem);
+  flex-wrap: wrap;
+  width: 100%;
+}
+button.player-card {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  gap: 1.15rem;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  color: #c1c0d4;
+  background: none;
+  width: var(--size);
+  font-weight: 510;
+  font-size: clamp(1.12rem, 1.6vw, 1.75rem);
+}
+.player-name {
+  width: calc(100% + 1rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  line-height: 1.26;
+}
+.player-card:hover:not(:focus) .portrait {
+  filter: brightness(1.09);
+}
+.player-card,
+.manage-players {
+  scroll-margin-block: 1.35rem;
+}
+.lock-badge {
+  position: absolute;
+  left: -0.25rem;
+  top: calc(var(--size) - 2rem);
+  background: #1f1c34;
+  color: #f6f3ff;
+  border: 0.17rem solid var(--tint);
+  width: 2.48rem;
+  height: 2.48rem;
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+}
+.pin-setting {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+.pin-setting div {
+  flex: 1;
+}
+.pin-setting small {
+  display: block;
+  margin-top: 0.23rem;
+}
+.keypad {
+  max-width: 25rem;
+  margin: 0 auto;
+  text-align: center;
+  align-items: center;
+}
+.keypad p {
+  font-size: 0.96rem;
+}
+.pin-dots {
+  font-size: 1.65rem;
+  letter-spacing: 0.14em;
+  color: var(--ac);
+}
+.digits {
+  width: 88%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.7rem;
+}
+.digits button {
+  font-size: 1.24rem;
+  border-radius: 1rem;
+  padding: 0.7rem;
+}
+.digits button:focus {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+#pin-error {
+  color: #ffb9ae;
+}
+.swatch i {
+  display: grid;
+  place-items: center;
+  color: #151529;
+}
+.swatch i .icon {
+  visibility: hidden;
+}
+.swatch[aria-pressed='true'] i .icon {
+  visibility: visible;
+}
+.swatch[aria-pressed='true'] {
+  border: 2px solid var(--ac);
+}
+.dialog h2,
+.dialog .stack p,
+.dialog .inset,
+.dialog .completed {
+  overflow-wrap: anywhere;
+}
+.dialog progress {
+  width: 100%;
+  accent-color: var(--ac);
+}
+.dialog .escape-wait p {
+  margin-bottom: 1rem;
+}
+@media (min-width: 960px) and (min-height: 640px) {
+  .picking header,
+  .picking footer {
+    padding-inline: calc(5vw + 0.65rem);
+  }
+  .picking header {
+    padding-top: calc(5vh + 0.5rem);
+    height: calc(5vh + 4.8rem);
+  }
+  .picking footer {
+    padding-bottom: calc(5vh + 0.5rem);
+    height: calc(5vh + 3.7rem);
+  }
+  .picking main {
+    padding-inline: calc(5vw + 0.5rem);
+  }
+  .picking #overlay {
+    padding: 5vh 5vw;
+  }
+}
+@media (max-height: 620px) {
+  .keypad {
+    gap: 0.55rem;
+  }
+  .digits button {
+    padding: 0.39rem;
+  }
+  .pin-dots {
+    font-size: 1.3rem;
+  }
+  .profile-form,
+  .profile-form .stack {
+    gap: 0.62rem;
+  }
+  .pin-setting {
+    padding: 0.45rem 0;
+  }
+}
+.portrait,
+.face-grid button {
+  color: #fffaf4;
+  background:
+    radial-gradient(circle at 35% 15%, #ffffff63, transparent 50%),
+    linear-gradient(140deg, var(--tint) 0%, color-mix(in srgb, var(--tint), #302955 41%));
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 22%;
+  box-shadow:
+    inset 0 0 0 1px #fff3,
+    0 0.8rem 2rem #03020c40;
+  transition:
+    transform 0.18s,
+    box-shadow 0.18s,
+    outline-color 0.18s;
+}
+.mascot {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 4px 4px #25194726);
+}
+.helmet {
+  transform-origin: 50% 60%;
+  transition: transform 0.22s;
+}
+.picking button.player-card:is(:focus, :hover) {
+  outline: 0;
+  box-shadow: none;
+  color: white;
+}
+.player-card:focus .portrait {
+  outline: 0.21rem solid #fff;
+  outline-offset: 0.34rem;
+  box-shadow: 0 1.25rem 3.5rem color-mix(in srgb, var(--tint) 22%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .player-card:focus .portrait {
+    transform: translateY(-0.24rem) scale(1.025);
+  }
+  .player-card:focus .helmet {
+    transform: translateY(-2px) rotate(-5deg);
+  }
+}
+.player-add {
+  --tint: #c0afff;
+}
+.player-add .portrait {
+  border: 2px dashed #c7bdeb61;
+  box-shadow: none;
+  background: #a69adb0d;
+  color: #d6cee9;
+}
+.player-add:is(:hover, :focus) .portrait {
+  border-color: transparent;
+  background: #c9afff20;
+}
+.player-add .icon {
+  width: 33%;
+  height: 33%;
+  stroke-width: 1.55;
+}
+.edit-badge {
+  position: absolute;
+  top: calc(var(--size) - 2rem);
+  right: -0.25rem;
+  background: #f5f2ff;
+  color: #17152a;
+  border: 0.22rem solid #131322;
+  width: 2.7rem;
+  height: 2.7rem;
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+}
+button.manage-players {
+  padding: 0.77rem 1.45rem;
+  min-height: 48px;
+  background: #bbb3db08;
+  border: 1px solid #ccc5fa50;
+  color: #d8d5e9;
+  border-radius: 2rem;
+  font-weight: 540;
+  gap: 0.74rem;
+}
+button.manage-players:is(:hover, :focus) {
+  color: white;
+  background: #c6b4fe19;
+  border-color: #e5dffda8;
+}
+button.manage-players .icon {
+  width: 1.03rem;
+}
+.userpic {
+  display: block;
+  width: 2.55rem;
+  flex: none;
+}
+.userpic .portrait {
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #ffffff30;
+}
+.profile-form {
+  padding: 0.25rem 0.25rem 0.1rem;
+}
+.profile-form .face-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.86rem;
+}
+.face-grid button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.profile-form .face-grid button {
+  position: relative;
+}
+.face-grid [aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  font-weight: 800;
+  background: #16162e;
+  color: #fff;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+}
+.face-grid button:focus-visible,
+.padmode .face-grid button:focus {
+  outline: 3px solid #fff;
+  outline-offset: 0.25rem;
+}
+.picking .dialog {
+  background: linear-gradient(140deg, #25243b, #151522);
+  max-width: min(94vw, 43rem);
+}
+.picking .dialog input {
+  background: #100f1d;
+}
+.picking .dialog .swatch {
+  height: 48px;
+  width: 48px;
+}
+.picking .dialog :is(button, input) {
+  min-height: 48px;
+  min-width: 48px;
+}
+.profile-form > .row {
+  flex-wrap: wrap;
+}
+.waiting {
+  gap: 1.4rem;
+}
+.orbit {
+  height: 3rem;
+  width: 3rem;
+  border: 3px solid #ffffff22;
+  border-top-color: var(--ac);
+  border-radius: 50%;
+  animation: turn 0.9s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-height: 600px) {
+  .picking main {
+    padding-block: 1.3rem;
+  }
+  .picker-screen {
+    gap: 1.6rem;
+  }
+  button.player-card {
+    gap: 0.8rem;
+  }
+}
+@media (max-width: 630px) {
+  .picking {
+    --size: 6rem;
+  }
+  .profile-form .face-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.handoff-list {
+  display: grid;
+  gap: 0.4rem;
+}
+.handoff-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  background: #ffffff0d;
+}
+.handoff-list b {
+  overflow-wrap: anywhere;
+}
+.handoff-list small {
+  font-size: 0.93rem;
+  color: #b6f5dc;
+}
+.dialog .completed:empty {
+  display: none;
+}
+.dialog .stack > button {
+  min-height: 48px;
+}

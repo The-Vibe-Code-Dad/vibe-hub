@@ -1,0 +1,406 @@
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: #181927;
+  color: #f7f5ff;
+  --muted: #c7c5d7;
+  --ac: #ffb587;
+  font:
+    500 15px/1.32 'Segoe UI Variable Text',
+    'Segoe UI',
+    sans-serif;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 12px;
+  border: 1px solid #ffffff21;
+  border-radius: 16px;
+}
+header,
+h2,
+.flex,
+footer,
+.sound,
+.track {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+header {
+  margin-bottom: 9px;
+}
+header h1 {
+  font-size: 25px;
+  flex: 1;
+  letter-spacing: -0.05em;
+}
+#brand {
+  color: var(--ac);
+}
+h2 {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+  margin: 5px 0 10px;
+}
+h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 13px 0 7px;
+  font-size: 12px;
+  color: #cbc9dd;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+h3 span {
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 500;
+  font-size: 12px;
+}
+main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 5px;
+  margin: 0 -5px;
+  scrollbar-width: thin;
+}
+button {
+  min-height: 38px;
+  padding: 6px 9px;
+  gap: 6px;
+  background: #2b2c40;
+  border-radius: 12px;
+  font-size: 14px;
+  white-space: normal;
+  min-width: 0;
+  transition: background 0.1s;
+  overflow-wrap: anywhere;
+}
+button svg {
+  flex: none;
+}
+button:hover {
+  background: #3b3c52;
+}
+button:focus,
+input:focus {
+  outline: 2px solid #ddccff;
+  outline-offset: 2px;
+}
+button[aria-pressed='true'] {
+  background: #514568;
+}
+button[aria-pressed='true']:after {
+  content: '✓';
+  font-weight: 700;
+}
+button:disabled,
+input:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+button.cta,
+.corners button[aria-pressed='true'] {
+  background: var(--ac);
+  color: #321700;
+}
+button.cta {
+  min-height: 44px;
+  border-radius: 30px;
+  font-size: 16px;
+}
+button.cta:hover {
+  background: #ffcaab;
+}
+button.big {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 11px 13px;
+  gap: 11px;
+  text-align: left;
+  min-height: 46px;
+}
+button.big + button.big,
+.block + .block {
+  margin-top: 8px;
+}
+.big div,
+.track div,
+.name {
+  min-width: 0;
+  flex: 1;
+}
+.big small {
+  display: block;
+  font-weight: 450;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.big.cta small {
+  color: #52301c;
+}
+button.round,
+#dismiss {
+  border-radius: 50%;
+  width: 38px;
+  padding: 0;
+  flex: none;
+}
+.grid,
+.corners,
+.trio,
+#exit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.trio {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.trio button {
+  font-size: 13px;
+  padding-inline: 5px;
+}
+.flex > button:not(.round) {
+  flex: 1;
+}
+.flex > button.cta:not(.round) {
+  flex: 1.85;
+}
+.flex > button[data-action='size'] {
+  flex: 1.05;
+}
+.flex > button[data-action='hide'] {
+  flex: 0.8;
+}
+.flex > button[data-action='size'],
+.flex > button[data-action='hide'] {
+  font-size: 13px;
+  padding-inline: 4px;
+  gap: 4px;
+}
+.flex > button.cta .cut,
+#exit .cut {
+  white-space: normal;
+}
+.big .cut {
+  white-space: normal;
+  text-align: left;
+}
+button.big.route {
+  min-height: 43px;
+  padding: 8px 10px;
+}
+button.route[aria-pressed='true'] {
+  background: #513f39;
+  color: #ffd7bc;
+  box-shadow: inset 0 0 0 1px #ffb587;
+}
+button.route[aria-pressed='true']:after {
+  margin-left: auto;
+}
+button[data-action='outputs'] {
+  flex: 1.6 !important;
+}
+@media (max-height: 760px) {
+  h3 {
+    margin-top: 8px;
+  }
+  .sound {
+    min-height: 35px;
+  }
+  .sub {
+    margin-block: 4px;
+    font-size: 12px;
+  }
+  header {
+    margin-bottom: 4px;
+  }
+}
+.corners button {
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 6px 10px;
+}
+.corners button:after {
+  margin-left: auto;
+}
+.corners i {
+  position: relative;
+  width: 24px;
+  height: 17px;
+  border-radius: 4px;
+  border: 1.5px solid;
+  flex: none;
+}
+.corners i:before {
+  position: absolute;
+  content: '';
+  width: 9px;
+  height: 6px;
+  top: 2px;
+  left: 2px;
+  background: currentColor;
+  border-radius: 1px;
+}
+.corners button:nth-child(even) i:before {
+  left: auto;
+  right: 2px;
+}
+.corners button:nth-child(n + 3) i:before {
+  top: auto;
+  bottom: 2px;
+}
+.sound {
+  min-height: 40px;
+  gap: 7px;
+  margin-top: 4px;
+}
+.sound button {
+  min-height: 34px;
+  width: 34px;
+}
+.sound button[aria-pressed='true']:after {
+  display: none;
+}
+.sound .name {
+  font-weight: 600;
+  max-width: 86px;
+}
+.sound input {
+  flex: 1;
+  min-width: 32px;
+  width: 0;
+}
+.sound b,
+.dim {
+  font-size: 13px;
+  font-weight: 550;
+  text-align: right;
+  color: #d5d4e1;
+  font-variant-numeric: tabular-nums;
+}
+.sound b {
+  min-width: 47px;
+}
+.dim {
+  flex: 1;
+}
+.sub {
+  color: #c6c5d7;
+  font-size: 13px;
+  line-height: 1.42;
+  margin: 6px 0 10px;
+}
+.name,
+.cut {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+}
+#exit {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff20;
+}
+#exit:empty {
+  display: none;
+}
+#exit > button:only-child {
+  grid-column: 1/-1;
+}
+#exit button,
+.danger {
+  color: #ffc7c5;
+  background: #3b2b39;
+  min-height: 38px;
+}
+#exit button:hover,
+.danger:hover {
+  background: #513344;
+}
+footer {
+  font-size: 12px;
+  justify-content: space-between;
+  color: #c6c5d7;
+  padding: 10px 0 0;
+}
+footer .legend {
+  font-size: 12px;
+}
+footer .legend kbd {
+  font-size: 12px;
+  min-width: 20px;
+  height: 20px;
+}
+.track {
+  background: #2c2c40;
+  border-radius: 14px;
+  padding: 10px 13px;
+  margin-bottom: 9px;
+}
+.track img {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.note {
+  background: #3e3041;
+  color: #ffdbb4;
+  border-radius: 14px;
+  padding: 11px;
+  font-size: 14px;
+  margin: 5px 0 12px;
+}
+#toast {
+  width: 91%;
+  text-align: center;
+  bottom: 3rem;
+  font-size: 14px;
+}
+@media (max-height: 686px) {
+  body {
+    padding: 12px 15px 9px;
+  }
+  header {
+    margin-bottom: 3px;
+  }
+  h3 {
+    margin-top: 9px;
+  }
+  button {
+    min-height: 34px;
+  }
+  .sound {
+    min-height: 34px;
+  }
+  footer {
+    padding-top: 7px;
+  }
+}
+@media (max-width: 360px) {
+  body {
+    padding-inline: 10px;
+  }
+  .trio button,
+  .corners button {
+    font-size: 12px;
+  }
+  .sound .name {
+    max-width: 72px;
+  }
+  button {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,162 @@
+# VibeHub
+
+Players share one library on a Windows or Linux account. Each player keeps their own favorites, layout and history.
+
+## Language
+
+**Missing cover**  
+An available game with no cover chosen by this player and no usable local box art. A launcher icon alone does not count as a cover.
+
+**Artwork match**  
+A title in an artwork catalogue corresponding to a game in the shared library. Players can choose different artwork for the same game.
+
+**Connected service**  
+An optional provider set up for one local player on one computer. A saved connection can still require renewed credentials.
+
+**Rich Presence**  
+An optional Discord status showing the current game and platform to people allowed to see the player's activity.
+
+**Launch setup**  
+The choice of a trusted installed emulator and, when needed, a core for the selected game. A player can save a platform default or repair a game-specific override.
+
+**Full-screen launch**  
+A request to start RetroArch across the display. The Hub window has its own full-screen preference.
+
+**Shared library**  
+The games, installed launchers and linked locations available to every **Local player** on this device. Each **Local player** can organize and hide titles independently.
+
+**Game folder**  
+A folder or drive the player chooses as a source of games for the shared library.
+
+**Emulator folder**  
+A trusted location where a player keeps programs for running games. A **Game folder** and an **Emulator folder** have separate purposes.
+
+**Folder map**  
+A portable list of **Game folders** and their platform and subfolder choices. Each location is matched to a folder on the destination PC.
+
+**Relink**  
+A change of location for the same **Game folder** after a move. Games with the same relative names keep their identities.
+
+**Recommendation**  
+A suggested emulator or **Core** for a platform in the library. A player must choose it before it becomes the default for that player and platform.
+
+**Core**  
+A plug-in that lets RetroArch run games for a particular platform.
+
+### Controllers and navigation
+
+**Active controller**  
+The connected gamepad currently directing Vibe Pad or VibeHub. Changing the **Active controller** leaves the **Active player** and **Session owner** unchanged.
+
+**Controller labels**  
+The button names and symbols shown for a controller layout. A label change keeps each action in the same physical position.
+
+**Desktop controls**  
+The actions Vibe Pad sends to desktop apps, such as moving the pointer and typing. VibeHub can still accept navigation when **Desktop controls** are paused.
+
+**Focused control**  
+The button, tile or field that will receive the next Select press. A highlighted tab shows the current page even when focus has moved into its content.
+
+**Quick launch**  
+The Home row for opening games, applications and launchers. A launcher may start a separate program with its own save and exit behavior.
+
+### Playing and returning
+
+**Local player**  
+A person’s VibeHub profile on a shared device. Favorites, collections, layout and play history belong to that profile.
+_Avoid_ using “account” alone when a store or operating system account could also be meant.
+
+**Player picker**  
+The screen where someone chooses a **Local player** by name and avatar. Choosing a profile identifies whose Home to open. On Windows, a locked profile requires its PIN to open or edit it.
+
+**Active player**  
+The **Local player** whose Home, activity and settings are open. The **Player picker** has no **Active player**.
+
+**Session owner**  
+The **Local player** who launched a **Live session**. Their progress belongs to them even when VibeHub restarts.
+
+**Live session**  
+A game that is still running for a **Local player**. Returning to Home can leave the game running even while play continues in the background.
+
+**In-game save**  
+Progress recorded by a game through its own saving system.
+
+**Checkpoint**  
+An emulator save state for a specific moment of play. Loading it requires a compatible emulator and, where applicable, a compatible **Core**.
+_Avoid_ using “snapshot” alone when it could mean a **Preview**.
+
+**Linked save**  
+An **In-game save** or **Checkpoint** a **Local player** has identified for a game. Linking a file leaves the game’s own save destination unchanged.
+
+**Preview**  
+The picture on a recent game’s card. It may show a moment from play, an image from a save or game artwork.
+
+**Offline title**  
+A game still linked to the **Shared library** whose file is currently unavailable. Removing the link takes the title out of the library.
+
+**Player backup**  
+An export of the active VibeHub profile and its referenced media. **In-game saves** and **Checkpoints** are separate.
+
+**Switch player**  
+Leaving the **Active player** and returning to the **Player picker**. Returning to Home alone keeps the same **Active player**.
+
+**Save & switch**  
+A **Switch player** action that creates a **Checkpoint** for each supported **Live session** and waits for the games to close. A **Preview** alone cannot restore play.
+
+**Save archive**  
+A separate backup of supported **Checkpoints** and selected **In-game saves**.
+
+**Display preset**  
+A **Local player**’s saved layout for a particular viewing distance or screen size.
+
+## Media
+
+**Service**  
+A streaming website shortcut belonging to a **Local player**. Its stable identifier stays the same when its name, artwork or address changes.
+
+**Quick launch pin**  
+A **Local player**’s reference to a game or **Service** on Home. Removing the pin leaves the original item available.
+
+**Preferred browser**  
+The **Local player**’s default choice for opening a **Service**. A service-specific choice wins.
+
+**Streaming session**  
+A dedicated browser window and the **Local player**’s browser data. Cookies are separated by player and browser. Game checkpoints and **Player backups** exclude streaming sessions.
+
+**Enhancement**  
+An optional streaming feature. A **Service** can inherit the player’s settings or keep a separate set.
+
+**Media controls**  
+The Vibe Pad button assignments used when a streaming window has focus. The on-screen keyboard takes priority during typing.
+
+
+### Playing and watching together
+
+**Guide button**  
+The controller's central system button. Its label can be Xbox, PS, Home or a manufacturer's symbol.
+
+**Vibe Guide**  
+The temporary panel for managing sound, picture and chat during play. The **Guide button** is one way to open it.
+_Avoid_ using “Home” for this panel because Home is the player's library screen.
+
+**Main view**  
+The large picture on the display. Either a game or a video can fill it.
+
+**Inset**  
+The smaller view over the **Main view**. It can show a game, a video, a call or a **Mini player**.
+_Avoid_ using “pin” alone because a **Quick launch pin** is a shortcut on Home.
+
+**Mini player**  
+A compact view of a selected music source with its available playback controls.
+
+**Control target**  
+The game, panel or app the player intends to control. A game in the **Inset** can still be the **Control target**.
+
+**Audio mix**  
+The player's chosen levels and mute states for game, media and chat. The **Main view** and **Control target** can change independently of the mix.
+
+**Preferred corner**  
+The inset location a player selects on a particular Windows display.
+
+**Audio output**  
+The playback device assigned to an application in Windows. Choosing None temporarily mutes a source.

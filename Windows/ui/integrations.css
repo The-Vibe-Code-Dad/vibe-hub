@@ -1,0 +1,163 @@
+.links-panel {
+  gap: 1rem;
+}
+.links-panel h3,
+.links-panel p,
+.links-panel figure {
+  margin: 0;
+}
+.links-panel .setting {
+  gap: 1rem;
+  padding: 0.75rem 0;
+}
+.links-panel input,
+.links-panel button:not(.switch),
+.cover-meter button {
+  min-height: 48px;
+}
+.links-panel .switch {
+  position: relative;
+}
+.links-panel .switch:before {
+  content: '';
+  position: absolute;
+  inset: -12px -2px;
+}
+.links-panel .grow {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.links-panel small,
+.cover-meter small {
+  display: block;
+  font-size: 0.91rem;
+  line-height: 1.45;
+  margin-top: 0.28rem;
+}
+.links-panel .inset {
+  background: linear-gradient(120deg, var(--faint), #ffffff05);
+  border: 1px solid var(--line);
+  padding: 1.2rem;
+  border-radius: 1.35rem;
+}
+.cover-meter {
+  display: grid;
+  gap: 0.6rem;
+}
+.cover-meter [hidden] {
+  display: none !important;
+}
+.cover-meter progress {
+  accent-color: var(--ac);
+  width: 100%;
+  height: 0.65rem;
+  border-radius: 1rem;
+}
+.service-list {
+  display: grid;
+  gap: 3px;
+}
+.service-list button.opt {
+  width: 100%;
+  gap: 1rem;
+  text-align: left;
+  border-radius: 0.36rem;
+  padding: 1rem 1.25rem;
+}
+.service-list button:first-child {
+  border-radius: 1.35rem 1.35rem 0.36rem 0.36rem;
+}
+.service-list button:last-child {
+  border-radius: 0.36rem 0.36rem 1.35rem 1.35rem;
+}
+.service-list .account-state {
+  background: #ffffff10;
+  padding: 0.35rem 0.78rem;
+  border-radius: 2rem;
+  font-size: 0.89rem;
+}
+.service-list .saved {
+  color: var(--ac);
+  background: var(--faint);
+}
+.links-panel .icon {
+  flex: none;
+}
+.links-panel button:focus-visible,
+.links-panel input:focus-visible,
+.cover-meter button:focus-visible {
+  outline: 3px solid var(--ac);
+  outline-offset: 3px;
+  z-index: 1;
+}
+.game-banner {
+  display: flex;
+  align-items: center;
+  height: clamp(7rem, 21vh, 15rem);
+  border-radius: 1.3rem;
+  margin: 0.75rem 0 1.1rem;
+  background-size: cover;
+  background-position: center;
+  padding: 1rem;
+}
+.game-banner img {
+  max-width: 55%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 7px #0009);
+}
+.art-compare {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+}
+.art-compare figure {
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+}
+.art-compare img {
+  width: 100%;
+  height: min(42vh, 25rem);
+  object-fit: contain;
+  background: #0b101a;
+  border-radius: 1rem;
+}
+.art-sample {
+  width: 8rem;
+  height: 4rem;
+  object-fit: contain;
+}
+[data-connect-error] {
+  color: #ffc7b6;
+}
+.links-panel [data-candidates] .opt {
+  overflow-wrap: anywhere;
+}
+.links-panel [data-a='connect-source'].active {
+  background: var(--faint);
+  color: var(--ac);
+  border: 1px solid var(--ac);
+}
+#overlay[data-view='catalogue']:not([hidden]) ~ #toast {
+  bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .service-list button.opt {
+    padding: 0.8rem;
+    gap: 0.55rem;
+  }
+  .service-list .icon:last-child {
+    display: none;
+  }
+  .links-panel .inset {
+    padding: 0.85rem;
+  }
+  .links-panel .row.wrap button {
+    white-space: normal;
+  }
+  .links-panel small {
+    font-size: 0.86rem;
+  }
+}

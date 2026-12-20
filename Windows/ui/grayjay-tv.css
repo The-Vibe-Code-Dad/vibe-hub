@@ -1,0 +1,782 @@
+/* Grayjay TV. Keep the desktop menus outside the TV playback layout. */
+.vt-loading:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #080a0e;
+  color: #dbe8f2;
+  font:
+    500 clamp(17px, 1.4vw, 32px) Roboto,
+    'Segoe UI',
+    sans-serif;
+  z-index: 2147483643;
+}
+#vibe-tv,
+.vt-back {
+  font:
+    500 1.27vw/1.25 Inter,
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: 0;
+  color: #f4f7fe;
+}
+#vibe-tv {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #101216;
+  --ice: #aae3ff;
+  --muted: #b5bfcc;
+  --edge: 2.1vw;
+  --rail: 5.65vw;
+  --base: #191c22;
+  --pill: #282c34;
+  --ink: #102434;
+}
+#vibe-tv *,
+#vibe-tv {
+  box-sizing: border-box;
+}
+#vibe-tv [hidden],
+#vibe-tv[hidden],
+.vt-back[hidden] {
+  display: none !important;
+}
+#vibe-tv h1,
+#vibe-tv p {
+  font: inherit;
+  letter-spacing: normal;
+  padding: 0;
+  margin: 0;
+  outline: none;
+  color: inherit;
+}
+#vibe-tv button,
+.vt-back {
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  margin: 0;
+  outline: none;
+  padding: 0;
+}
+#vibe-tv svg {
+  height: 1.7vw;
+  width: 1.7vw;
+  flex: none;
+}
+#vibe-tv .vt-main {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  margin-left: var(--rail);
+}
+#vibe-tv .vt-bar {
+  padding: 1.62vw var(--edge) 0.9vw;
+  display: flex;
+  align-items: center;
+  gap: 1.5vw;
+  flex: none;
+}
+#vibe-tv h1 {
+  font-size: 2.3vw;
+  font-weight: 680;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#vibe-tv .vt-filters {
+  display: flex;
+  gap: 0.55vw;
+  align-items: center;
+}
+#vibe-tv .vt-filter,
+#vibe-tv .vt-more,
+.vt-back {
+  background: #272c34;
+  border-radius: 2vw;
+  padding: 0.62vw 1.22vw;
+  color: #e6ebf1;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+#vibe-tv .vt-filter {
+  font-size: 1.13vw;
+  font-weight: 600;
+}
+#vibe-tv .vt-filter[aria-pressed='true'] {
+  background: #dfeaf3;
+  color: var(--ink);
+}
+#vibe-tv .vt-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.04vw;
+  height: 3.04vw;
+  margin-left: auto;
+  border-radius: 50%;
+}
+#vibe-tv .vt-clock {
+  display: grid;
+  gap: 0.17vw;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#vibe-tv .vt-time {
+  font-weight: 640;
+  font-size: 1.64vw;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+#vibe-tv .vt-date {
+  font-size: 1vw;
+  color: var(--muted);
+}
+#vibe-tv nav {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--rail);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2vh;
+  background: var(--base);
+  padding: 0.96vw 0.93vw 1.12vw;
+  z-index: 5;
+  overflow: hidden;
+}
+#vibe-tv nav:is(:focus-within, .vt-open) {
+  width: 20.4vw;
+  box-shadow: 1vw 0 2vw #0003;
+}
+#vibe-tv nav:is(:focus-within, .vt-open) + .vt-main {
+  margin-left: 20.4vw;
+  opacity: 0.76;
+}
+#vibe-tv nav:is(:focus-within, .vt-open) + .vt-main .vt-meta {
+  font-size: 0.96vw;
+}
+#vibe-tv .vt-brand {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  flex: none;
+  font-size: 1.88vw;
+  font-weight: 720;
+  letter-spacing: -0.06em;
+  height: 5vw;
+  padding-left: 0.36vw;
+}
+#vibe-tv .vt-brand img {
+  width: 3vw;
+  height: 3vw;
+  object-fit: contain;
+}
+#vibe-tv nav .vt-label {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+#vibe-tv nav:is(:focus-within, .vt-open) .vt-label {
+  opacity: 1;
+}
+#vibe-tv .vt-links {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  flex: 1;
+  border-block: 1px solid #ffffff1f;
+  margin: 0.55vw 0;
+  padding: 0.45vw 0;
+  scroll-padding: 0.45vw;
+}
+#vibe-tv .vt-tab {
+  width: 100%;
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-left: 0.99vw;
+  gap: 1.16vw;
+  text-align: left;
+  white-space: nowrap;
+  border-radius: 1vw;
+  height: min(3.78vw, 6.75vh);
+  min-height: 2.85vw;
+  color: #ccd2dc;
+  font-weight: 570;
+  transition: background 0.1s;
+}
+#vibe-tv .vt-tab svg {
+  width: 1.78vw;
+  height: 1.78vw;
+}
+#vibe-tv .vt-tab[aria-pressed='true'] {
+  color: var(--ice);
+  background: #244457;
+}
+#vibe-tv .vt-tab[aria-pressed='false'][data-tab='Live'] svg {
+  color: #ff667b;
+}
+#vibe-tv .vt-tab[aria-pressed='false'][data-tab='YouTube'] svg {
+  color: #ff525e;
+}
+#vibe-tv .vt-tab[aria-pressed='false'][data-tab='Twitch'] svg {
+  color: #bd9bff;
+}
+#vibe-tv .vt-tab[aria-pressed='false'][data-tab='Kick'] svg {
+  color: #74f562;
+}
+#vibe-tv .vt-scroll {
+  overflow: auto;
+  scrollbar-width: none;
+  scroll-padding: 1.15vw;
+  flex: auto;
+  padding: 1.15vw var(--edge) 3vw;
+}
+#vibe-tv .vt-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 1.27vw;
+  row-gap: 1.5vw;
+}
+#vibe-tv.vt-large .vt-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#vibe-tv.vt-large .vt-title {
+  font-size: 1.6vw;
+}
+#vibe-tv.vt-large .vt-meta {
+  font-size: 1.22vw;
+}
+/* The editor keeps all sections visible, including those removed from the menu. */
+#vibe-tv .vt-editor {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: 5vh 12vw;
+  background: #101216;
+}
+#vibe-tv .vt-editor-head {
+  padding: 0 1vw 1.55vw;
+}
+#vibe-tv .vt-editor h1 {
+  font-size: 2.55vw;
+}
+#vibe-tv .vt-editor p {
+  color: var(--muted);
+  margin-top: 0.5vw;
+  font-size: 1.32vw;
+}
+#vibe-tv .vt-rows {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #596779 transparent;
+  overscroll-behavior: contain;
+  scroll-padding: 0.45vw;
+  padding: 0.45vw 0.6vw 0.45vw 0;
+  border-block: 1px solid #ffffff24;
+}
+#vibe-tv .vt-row,
+#vibe-tv .vt-editor-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.92vw;
+}
+#vibe-tv .vt-row {
+  border-radius: 0.92vw;
+  padding: 0.64vw 1vw;
+  min-height: 4.65vw;
+}
+#vibe-tv .vt-row:focus-within {
+  background: #212932;
+}
+#vibe-tv .vt-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 1.4vw;
+  font-size: 1.5vw;
+  font-weight: 590;
+  min-width: 0;
+}
+#vibe-tv .vt-name span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#vibe-tv .vt-off .vt-name {
+  color: #929ca9;
+}
+#vibe-tv .vt-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.62vw;
+  min-height: 3.03vw;
+  font-size: 1.18vw;
+  font-weight: 590;
+  border-radius: 0.75vw;
+  background: var(--pill);
+  padding: 0.6vw 1.3vw;
+  white-space: nowrap;
+}
+#vibe-tv .vt-action svg {
+  width: 1.37vw;
+  height: 1.37vw;
+}
+#vibe-tv .vt-row .vt-action:nth-child(2) {
+  width: 10.3vw;
+}
+#vibe-tv .vt-row .vt-action:nth-child(3) {
+  width: 12vw;
+}
+#vibe-tv .vt-row .vt-action:nth-child(n + 4) {
+  width: 3.7vw;
+  padding: 0;
+}
+#vibe-tv .vt-action[aria-pressed='true'] {
+  color: var(--ice);
+  background: #203d50;
+}
+#vibe-tv .vt-action:nth-child(3)[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+#vibe-tv .vt-action[aria-disabled='true']:not(:focus) {
+  color: #8b96a5;
+  background: #1c2026;
+  cursor: default;
+}
+#vibe-tv .vt-editor-foot {
+  padding: 1.45vw 1vw 0;
+}
+#vibe-tv .vt-status {
+  margin-right: auto;
+  color: var(--muted);
+}
+#vibe-tv .vt-save {
+  background: #d3edff;
+  color: var(--ink);
+  min-width: 9.4vw;
+}
+#vibe-tv
+  :is(.vt-action, .vt-filter, .vt-icon, .vt-tab, .vt-more):hover:not(
+    :focus,
+    :disabled,
+    [aria-disabled='true']
+  ) {
+  background: #395268;
+  color: white;
+}
+#vibe-tv :is(.vt-action, .vt-filter, .vt-icon, .vt-tab, .vt-more):focus,
+.vt-back:is(:hover, :focus) {
+  background: var(--ice, #aae3ff);
+  color: var(--ink, #102434);
+  box-shadow: 0 0 0 0.12vw #fff;
+}
+#vibe-tv .vt-tab:focus svg {
+  color: inherit !important;
+}
+#vibe-tv .vt-hint {
+  display: none;
+  font-size: 1.02vw;
+  color: var(--muted);
+  padding: 0.6vw 1vw;
+  white-space: nowrap;
+}
+@media (max-aspect-ratio: 16/9) {
+  #vibe-tv nav:is(:focus-within, .vt-open) .vt-hint {
+    display: block;
+  }
+}
+#vibe-tv .vt-filter:focus,
+#vibe-tv .vt-action:focus {
+  outline: 0.16vw solid var(--ice);
+  outline-offset: 0.2vw;
+}
+/* Reuse the same video element in all layouts. Only a TV card can enable
+   these controls. PiP and Grayjay's own settings page stay independent. */
+html[data-vt-watch] {
+  --vt-rail: clamp(270px, 28vw, 38vh);
+  --vt-chat-size: clamp(15px, 1.12vw, 2.2vh);
+}
+html[data-vt-watch] #root video[data-vibe-frame] {
+  z-index: 2147483644 !important;
+}
+html[data-vt-watch][data-vt-chat='side'] #root video[data-vibe-frame] {
+  width: calc(100vw - var(--vt-rail)) !important;
+  right: var(--vt-rail) !important;
+}
+html[data-vibe-pip] #root justcef-view[aria-label='Live chat'] {
+  display: none !important;
+}
+html:not([data-vt-watch]) #vt-chat,
+#vt-chat [hidden] {
+  display: none !important;
+}
+html[data-vt-watch] #vt-chat,
+html[data-vt-watch] #vt-chat *,
+html[data-vt-watch] body .vt-back.vt-play:not([hidden]),
+html[data-vt-watch] body div.vt-segment,
+html[data-vt-watch] body div.vt-segment button {
+  visibility: visible !important;
+  pointer-events: auto !important;
+  cursor: auto !important;
+  box-sizing: border-box;
+}
+html[data-vt-watch] body .vt-back.vt-play:not([hidden]) {
+  z-index: 2147483646 !important;
+}
+html[data-vt-watch] body div.vt-segment {
+  right: 3vw !important;
+}
+html[data-vt-watch][data-vt-chat] body div.vt-segment {
+  right: calc(var(--vt-rail) + 2vw) !important;
+}
+#vt-chat {
+  position: fixed;
+  right: 0;
+  top: 0;
+  z-index: 2147483646;
+  color: #f7faff;
+  font:
+    500 var(--vt-chat-size) / 1.42 Roboto,
+    'Segoe UI',
+    sans-serif;
+}
+#vt-chat button {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 0.68em;
+  background: #ffffff1c;
+  color: #f7faff;
+  padding: 0.57em 0.85em;
+  font:
+    600 0.88em/1.2 Roboto,
+    'Segoe UI',
+    sans-serif;
+}
+html[data-vt-watch] #vt-chat button {
+  cursor: pointer !important;
+}
+#vt-chat button:is(:hover, :focus-visible) {
+  background: #a5e4ff;
+  color: #0f202c;
+  outline: 2px solid #a5e4ff;
+  outline-offset: 2px;
+}
+#vt-chat .vt-open-chat {
+  position: fixed;
+  right: 3vw;
+  bottom: 5vh;
+  background: #080d14df;
+  border: 1px solid #ffffff45;
+  border-radius: 2em;
+  font-size: 1em;
+  padding: 0.62em 1em;
+}
+#vt-chat .vt-open-chat:hover {
+  color: #a5e4ff;
+}
+#vt-chat .vt-view-key {
+  border: 0.08em solid currentColor;
+  font-size: 0.76em;
+  padding: 0.13em 0.4em;
+  border-radius: 0.32em;
+}
+#vt-chat .vt-chat-panel {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--vt-rail);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0e1118;
+  border-left: 1px solid #ffffff26;
+}
+html[data-vt-chat='overlay'] #vt-chat .vt-chat-panel {
+  background: #0009;
+  text-shadow: 0 1px 3px #000;
+  border: 0;
+}
+#vt-chat header {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 1em 0.85em;
+  border-bottom: 1px solid #ffffff24;
+  flex: none;
+}
+#vt-chat header strong {
+  flex: 1;
+  font-size: 1.05em;
+}
+#vt-chat .vt-chat-close {
+  font-size: 1.35em;
+  line-height: 1;
+  width: 1.55em;
+  height: 1.55em;
+  padding: 0;
+  background: transparent;
+}
+#vt-chat .vt-chat-close:is(:hover, :focus-visible) {
+  color: #a5e4ff;
+}
+#vt-chat .vt-chat-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 1em 1em;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff4d transparent;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+#vt-chat p {
+  padding: 0;
+  margin: 0.74em 0 0;
+  color: inherit;
+  font: inherit;
+}
+#vt-chat p b {
+  color: #a5e4ff;
+  font-weight: 700;
+  margin-right: 0.2em;
+}
+#vt-chat p img {
+  height: 1.34em;
+  max-width: 3.5em;
+  vertical-align: middle;
+  margin: 0 0.09em;
+  object-fit: contain;
+}
+#vt-chat p [data-emote] {
+  font-size: 0.85em;
+  color: #d3dce4;
+}
+#vt-chat .vt-donation {
+  border-left: 3px solid #a5e4ff;
+  padding-left: 0.6em;
+}
+#vt-chat .vt-empty {
+  position: absolute;
+  top: 45%;
+  left: 10%;
+  right: 10%;
+  text-align: center;
+  color: #e1e8f0;
+}
+#vt-chat .vt-latest {
+  position: absolute;
+  bottom: 1.5em;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #0a2330;
+  background: #a5e4ff;
+  border-radius: 2em;
+}
+@media (max-width: 760px) {
+  html[data-vt-watch] {
+    --vt-rail: min(46vw, 290px);
+    --vt-chat-size: 13px;
+  }
+  #vt-chat header {
+    padding: 0.55em;
+    gap: 0.3em;
+  }
+  #vt-chat button {
+    padding: 0.4em;
+  }
+}
+#vibe-tv .vt-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-items: stretch;
+  text-align: left;
+  border-radius: 1.03vw;
+  position: relative;
+  transition:
+    transform 0.14s,
+    box-shadow 0.14s;
+  overflow: hidden;
+  padding-bottom: 1vw;
+}
+#vibe-tv .vt-card:is(:focus, #vibe-tv:not(:focus-within) [aria-current='true']) {
+  background: var(--ice);
+  color: #102632;
+  box-shadow:
+    0 0 0 0.09vw var(--ice),
+    0 0.75vw 1.3vw #0005;
+  transform: scale(1.052);
+  z-index: 2;
+}
+#vibe-tv .vt-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  border-radius: 0.9vw;
+  background: linear-gradient(130deg, #253546, #1e2229);
+}
+#vibe-tv .vt-card:is(:focus, #vibe-tv:not(:focus-within) [aria-current='true']) .vt-art {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+#vibe-tv .vt-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#vibe-tv .vt-source,
+#vibe-tv .vt-duration {
+  background: #080b10e8;
+  color: white;
+  font-size: 0.95vw;
+  padding: 0.14vw 0.37vw;
+  font-weight: 650;
+  position: absolute;
+  bottom: 0.51vw;
+  right: 0.53vw;
+  border-radius: 0.28vw;
+  font-variant-numeric: tabular-nums;
+}
+#vibe-tv .vt-live {
+  background: #d91030;
+  letter-spacing: 0.03em;
+}
+#vibe-tv.vt-single .vt-source {
+  display: none;
+}
+#vibe-tv .vt-source {
+  left: 0.52vw;
+  right: auto;
+  font-size: 0.89vw;
+  line-height: 1.3;
+}
+#vibe-tv .vt-source[data-platform='Kick'] {
+  color: #75ff62;
+}
+#vibe-tv .vt-source[data-platform='Twitch'] {
+  color: #d6afff;
+}
+#vibe-tv .vt-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background: #6adeff;
+  height: 0.25vw;
+}
+#vibe-tv .vt-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 0.72vw 0.6vw 0.52vw;
+  font-size: 1.3vw;
+  line-height: 1.2;
+  height: 2.4em;
+  letter-spacing: -0.017em;
+  font-weight: 630;
+}
+#vibe-tv .vt-meta {
+  margin: 0 0.66vw;
+  display: flex;
+  align-items: center;
+  gap: 0.7vw;
+  color: var(--muted);
+  font-size: 1.025vw;
+  min-height: 1.28em;
+  white-space: nowrap;
+}
+#vibe-tv .vt-card:is(:focus, #vibe-tv:not(:focus-within) [aria-current='true']) .vt-meta {
+  color: #24475c;
+}
+#vibe-tv .vt-meta b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 570;
+}
+#vibe-tv .vt-meta span {
+  flex: none;
+  max-width: 72%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#vibe-tv .vt-note {
+  text-align: center;
+  padding: 5vw 2vw;
+  color: var(--muted);
+  font-size: 1.5vw;
+}
+#vibe-tv .vt-more {
+  display: block;
+  margin: 1.6vw auto;
+}
+#vibe-tv input {
+  border: 0.14vw solid var(--ice);
+  border-radius: 0.8vw;
+  padding: 0.85vw 1.15vw;
+  font-size: 1.4vw;
+  color: #fff;
+  background: #1a212a;
+  margin: 0 var(--edge) 0.8vw;
+  outline: none;
+}
+.vt-back {
+  position: fixed;
+  right: 2.5vw;
+  bottom: 2vw;
+  z-index: 24;
+  box-shadow: 0 0 0 2px #a5e4ff;
+  color: #fff;
+}
+.vt-back.vt-play {
+  bottom: 14vh;
+  right: 50%;
+  transform: translateX(50%);
+  color: #11212b;
+  background: #a5e4ff;
+  font-weight: 700;
+  padding: 0.9vw 1.6vw;
+}
+body:has(#root [role='dialog'], #root [class*='dialogContainer'], #root [class*='overlayDialog'])
+  :is(#vibe-tv, .vt-back) {
+  visibility: hidden;
+}
+@media (max-aspect-ratio: 5/4) {
+  #vibe-tv .vt-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #vibe-tv .vt-title {
+    font-size: 1.68vw;
+  }
+  #vibe-tv .vt-meta {
+    font-size: 1.3vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #vibe-tv * {
+    transition: none !important;
+  }
+}

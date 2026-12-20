@@ -1,0 +1,25 @@
+<Project>
+ <PropertyGroup>
+  <TargetFramework>net8.0-windows</TargetFramework>
+  <OutputType>WinExe</OutputType>
+  <UseWindowsForms>true</UseWindowsForms>
+  <UseWPF>true</UseWPF>
+  <Nullable>enable</Nullable>
+  <PlatformTarget>x64</PlatformTarget>
+  <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  <ImplicitUsings>enable</ImplicitUsings>
+  <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</Version>
+  <AssemblyName>Vibe$(MSBuildProjectName)</AssemblyName>
+  <ApplicationIcon>../ui/$(MSBuildProjectName).ico</ApplicationIcon>
+  <NuGetAudit>false</NuGetAudit>
+ </PropertyGroup>
+ <ItemGroup>
+  <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58" />
+  <Compile Include="../MediaKeys.cs" Link="MediaKeys.cs" />
+  <Compile Include="../Common.cs" Link="Common.cs" />
+  <Compile Include="../Controllers.cs" Link="Controllers.cs" />
+  <Content Include="../native/SDL2.dll;../native/README-SDL.txt" Condition="Exists('$(MSBuildThisFileDirectory)native/SDL2.dll')" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  <Content Include="../ui/**/*" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+ </ItemGroup>
+</Project>

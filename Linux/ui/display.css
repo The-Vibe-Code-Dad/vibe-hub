@@ -1,0 +1,752 @@
+/* Per-player screen presets. The standard appearance comes from hub.css. */
+/* Keep the room full bleed. Inset controls and their focus rings on all four edges. */
+:root[data-screen='TV'] {
+  font-size: clamp(16px, 1.35vw, 44px);
+  --pad: calc(5vw + max(12px, 0.8rem));
+  --safe-y: calc(5vh + max(8px, 0.5rem));
+}
+:root[data-screen='TV'] header {
+  height: auto;
+  padding-block: var(--safe-y) 0.55rem;
+  gap: 0.65rem;
+}
+:root[data-screen='TV'] header .brand {
+  margin-right: 0;
+}
+:root[data-screen='TV'] header nav button {
+  padding-inline: 0.64rem;
+}
+:root[data-screen='TV'] footer {
+  height: auto;
+  padding-block: 0.55rem var(--safe-y);
+}
+:root[data-screen='TV'] footer > .row {
+  gap: 1rem;
+}
+:root[data-screen='TV'] #overlay {
+  padding: 5vh 5vw;
+}
+:root[data-screen='TV'] .su-wizard {
+  max-height: 89vh;
+}
+:root[data-screen='TV'] .landing .track {
+  grid-auto-columns: calc((100% - 5.1rem) / 6);
+}
+:root[data-screen='TV'] .systems {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+:root[data-screen='TV'] .landing .section button {
+  font-size: 0.98rem;
+}
+:root[data-screen='TV'] .landing .resume-action,
+:root[data-screen='TV'] .landing .resume-time {
+  font-size: 0.91rem;
+}
+:root[data-screen='TV'] .landing .resume-copy {
+  gap: 0.15rem;
+  width: 63%;
+}
+:root[data-screen='TV'] .landing .resume-copy b {
+  font-size: 1.08rem;
+}
+:root[data-screen='TV'] .landing .platform small,
+:root[data-screen='TV'] .landing .badge {
+  font-size: 0.88rem;
+}
+:root[data-screen='TV'] .padmode button:focus,
+:root[data-screen='TV'] .padmode .tile:focus .cover,
+:root[data-screen='TV'] .padmode .platform:focus .face {
+  outline-width: 0.2rem;
+}
+:root[data-screen='TV'] .at-home.lounge .landing {
+  gap: 1.25vh;
+  padding-top: max(0.4rem, calc(17vh - 3.8rem));
+}
+:root[data-screen='TV'] .at-home .landing .resume-card {
+  height: auto;
+  min-height: 6.1rem;
+}
+:root[data-screen='TV'] .at-home.lounge .landing .face {
+  height: clamp(94px, 13.6vh, 320px);
+}
+:root[data-screen='TV'] .at-home.lounge .landing .section {
+  margin-bottom: 0.33rem;
+}
+:root[data-screen='Handheld'] {
+  font-size: clamp(15px, 1.24vw, 20px);
+  --pad: 3vw;
+}
+:root[data-screen='Handheld'] header {
+  height: 4.25rem;
+  gap: 0.68rem;
+}
+:root[data-screen='Handheld'] header .brand {
+  margin-right: 0;
+}
+:root[data-screen='Handheld'] nav button {
+  padding: 0.72rem 0.8rem;
+}
+:root[data-screen='Handheld'] footer {
+  height: auto;
+  padding-block: 0.4rem;
+}
+:root[data-screen='Handheld'] footer > .row {
+  gap: 0.75rem;
+}
+:root[data-screen='Handheld'] .landing .track {
+  grid-auto-columns: calc((100% - 5.1rem) / 6);
+}
+:root[data-screen='Handheld'] .landing .section button {
+  padding-block: 0.4rem;
+}
+:root[data-screen='Handheld'] .landing .resume-copy {
+  width: 62%;
+}
+:root[data-screen='Handheld'] .landing .resume-copy b {
+  font-size: 1.08rem;
+}
+:root[data-screen='Handheld'] .landing .resume-action,
+:root[data-screen='Handheld'] .landing .resume-time,
+:root[data-screen='Handheld'] .landing .platform small,
+:root[data-screen='Handheld'] .landing .badge {
+  font-size: 0.93rem;
+}
+:root[data-screen='Handheld'] .at-home .landing .resume-card {
+  height: auto;
+  min-height: 6.35rem;
+}
+:root[data-screen='Handheld'] .at-home.lounge .landing {
+  padding-top: max(0.55rem, calc(21vh - 4.25rem));
+}
+:root[data-screen='Handheld'] .systems {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+:root[data-screen='Handheld'] .filters {
+  margin-bottom: 1rem;
+}
+:root[data-screen='Handheld'] .title {
+  margin: 0.45rem 0 1rem;
+}
+:root[data-screen='Handheld'] .title h1 {
+  font-size: 1.85rem;
+}
+:root[data-screen='Handheld'] .landing .section h2 {
+  font-size: 1.33rem;
+}
+@media (max-width: 1200px) {
+  :root[data-screen='TV'] .systems,
+  :root[data-screen='Handheld'] .systems {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  :root[data-screen='TV'] .landing .track {
+    grid-auto-columns: calc((100% - 4.08rem) / 5);
+  }
+  :root[data-screen='TV'] header .brand span,
+  :root[data-screen='TV'] header nav button svg {
+    display: none;
+  }
+  :root[data-screen='TV'] footer > .row {
+    gap: 0.72rem;
+  }
+}
+@media (max-width: 950px) {
+  :root[data-screen='TV'] .brand {
+    display: none;
+  }
+  :root[data-screen='TV'] header .brand {
+    font-size: 0;
+  }
+  :root[data-screen='TV'] header nav button {
+    padding: 0.6rem 0.5rem;
+  }
+  :root[data-screen='Handheld'] .landing .track {
+    grid-auto-columns: calc((100% - 4.08rem) / 5);
+  }
+  :root[data-screen='Handheld'] header {
+    gap: 0.26rem;
+  }
+  :root[data-screen='Handheld'] nav button {
+    padding: 0.7rem 0.55rem;
+  }
+  :root[data-screen='TV'] .landing .resume-copy,
+  :root[data-screen='Handheld'] .landing .resume-copy {
+    width: 71%;
+    padding-right: 0.38rem;
+    gap: 0.22rem;
+  }
+  :root[data-screen='TV'] .landing .resume-visual,
+  :root[data-screen='Handheld'] .landing .resume-visual {
+    right: 53%;
+  }
+  :root[data-screen='TV'] .landing .resume-action svg,
+  :root[data-screen='Handheld'] .landing .resume-action svg {
+    display: none;
+  }
+  :root[data-screen='TV'] .systems,
+  :root[data-screen='Handheld'] .systems {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  :root[data-screen] header .brand,
+  :root[data-screen] header .tools .profile > .icon {
+    display: none;
+  }
+  :root[data-screen] header,
+  .landing .section {
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  :root[data-screen] header .grow {
+    display: none;
+  }
+  :root[data-screen] .landing .section .row {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 760px) {
+  :root[data-screen='TV'] .brand,
+  :root[data-screen='Handheld'] .brand {
+    display: none;
+  }
+  :root[data-screen='TV'] header .tools,
+  :root[data-screen='Handheld'] header .tools {
+    gap: 0.12rem;
+  }
+  :root[data-screen='TV'] nav button,
+  :root[data-screen='Handheld'] nav button {
+    font-size: 0.84rem;
+    padding: 0.63rem 0.4rem;
+  }
+  :root[data-screen='TV'] .landing .section .row,
+  :root[data-screen='Handheld'] .landing .section .row {
+    gap: 0;
+  }
+  :root[data-screen='TV'] footer .legend:nth-child(n + 3),
+  :root[data-screen='Handheld'] footer .legend:nth-child(n + 3) {
+    display: none;
+  }
+}
+.system .ell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dt-presets {
+  gap: 0.32rem;
+  background: #0a0f19;
+  border-radius: 1rem;
+  padding: 0.3rem;
+  border: 1px solid var(--line);
+}
+.dt-presets button {
+  background: none;
+  color: var(--muted);
+  font-size: 0.89rem;
+  padding: 0.6rem 0.78rem;
+  gap: 0.35rem;
+}
+.dt-presets button:hover {
+  color: white;
+}
+.dt-presets button[aria-pressed='true'] {
+  background: var(--faint);
+  color: var(--ac);
+}
+.dt-quick .opt {
+  flex: 1 0 11rem;
+}
+.dt-count {
+  pointer-events: none;
+  position: absolute;
+  top: 0.45rem;
+  left: 0.45rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.22rem 0.38rem;
+  background: #07101de6;
+  border-radius: 0.42rem;
+  color: #fff;
+  font-size: 0.78rem;
+  line-height: 1.18;
+  font-weight: 630;
+  box-shadow: 0 0.18rem 0.45rem #0002;
+}
+.dt-count svg {
+  width: 1.04em;
+  height: 1.04em;
+}
+.dt-count.launch-as {
+  max-width: calc(100% - 0.9rem);
+  background: #120e20f5;
+  color: white;
+  z-index: 1;
+  font-size: max(14px, 0.84rem);
+}
+.dt-count.launch-as svg {
+  flex-shrink: 0;
+}
+.dt-discs .opt {
+  flex: 1;
+  min-width: 0;
+}
+.dt-discs small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dialog:has(.dt-discs) > div:first-child h2 {
+  overflow-wrap: anywhere;
+}
+.landing .section .square[data-a='display-order'] {
+  width: 2.15rem;
+  min-width: 2.15rem;
+  height: 2.15rem;
+  padding: 0;
+}
+
+/* 48 CSS pixels is the desktop touch target. Preserve the switch's visual track. */
+:root[data-screen='Handheld']
+  body
+  :is(button, select, input:not([type='checkbox']), label:has(input[type='checkbox'])) {
+  min-width: 48px;
+  min-height: 48px;
+}
+:root[data-screen='Handheld'] body button.switch {
+  padding-block: 11px;
+  background-clip: content-box;
+}
+:root[data-screen='Handheld'] body button.square,
+:root[data-screen='Handheld'] .landing .section .square[data-a='display-order'] {
+  width: max(48px, 2.65rem);
+  min-width: 48px;
+  height: max(48px, 2.65rem);
+}
+:root[data-screen='Handheld'] .dialog .row:has(> .swatch) {
+  flex-wrap: wrap;
+}
+:root[data-screen='Handheld'] button.profile {
+  padding-left: 0;
+}
+
+/* Keep gamepad hints fixed while the list scrolls, including on a small screen. */
+.dialog:has(.dt-editor) {
+  width: 100%;
+  max-width: min(97%, 71rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dialog:has(.dt-editor) > .row:first-child {
+  margin-bottom: 0.65rem;
+  flex: none;
+}
+.dt-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.dt-help {
+  padding: 0.65rem 0.05rem 1rem;
+  gap: 0.95rem;
+  color: #eef3fb;
+  flex: none;
+}
+.dt-help .grow {
+  font-weight: 560;
+  min-width: 9rem;
+}
+.dt-keys {
+  gap: 1.15rem;
+}
+.dt-keys kbd {
+  background: var(--faint);
+  color: var(--ac);
+  border-color: var(--glow);
+}
+.dt-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 1.2rem;
+  overflow: auto;
+  scroll-padding: 1rem;
+  padding: 0.85rem;
+  min-height: 0;
+}
+.dt-grid .dt-item {
+  position: relative;
+  display: block;
+  padding: 0;
+  min-width: 0;
+  text-align: left;
+  background: none;
+  cursor: grab;
+}
+.dt-item .cover {
+  aspect-ratio: 1.48;
+}
+.dt-item > .ell {
+  margin: 0.5rem 0.05rem 0.15rem;
+  font-size: 0.94rem;
+}
+.dt-item:focus,
+.padmode .dt-grid .dt-item:focus {
+  outline: none;
+  box-shadow: none;
+}
+.dt-item:focus .cover,
+.dt-item:hover .cover {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.dt-item.held {
+  cursor: grabbing;
+  color: var(--ac);
+}
+.dt-item.held .cover {
+  outline: 3px solid var(--ac);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 0.58rem var(--glow);
+  transform: translateY(-0.24rem);
+}
+.dt-item.held .cover:after {
+  content: '↔';
+  position: absolute;
+  inset: auto 0.42rem 0.42rem auto;
+  display: grid;
+  place-items: center;
+  background: var(--ac);
+  color: #10151e;
+  border-radius: 0.55rem;
+  width: 1.9rem;
+  height: 1.9rem;
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .dt-presets button {
+    font-size: 0.84rem;
+    padding: 0.57rem 0.52rem;
+  }
+  .dt-grid {
+    gap: 0.9rem;
+  }
+  .dt-keys {
+    gap: 0.68rem;
+  }
+  .dt-help .grow {
+    min-width: 7rem;
+  }
+}
+@media (max-width: 680px) {
+  .setting:has(.dt-presets) {
+    flex-wrap: wrap;
+  }
+  .setting:has(.dt-presets) > .grow {
+    flex-basis: 100%;
+  }
+  .dt-help .grow {
+    flex-basis: 100%;
+  }
+  .dt-keys .legend {
+    font-size: 0.82rem;
+  }
+}
+
+/* An edge-to-edge title page, with the controls inset for TVs. */
+:root #overlay[data-view='details'] {
+  padding: 0;
+  background: #101320;
+}
+#overlay[data-view='details'] .dialog {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  max-width: 100%;
+  border: none;
+  border-radius: 0;
+  padding: 4vh max(5vw, calc(50vw - 39rem)) 6vh;
+  background:
+    radial-gradient(ellipse at 17% 4%, var(--faint), transparent 60%),
+    linear-gradient(155deg, #202638, #111720 68%);
+  scroll-padding: 5vh 0;
+  overflow-x: hidden;
+}
+:root[data-screen='TV'] #overlay[data-view='details'] .dialog {
+  padding-block: 5.5vh;
+}
+#overlay[data-view='details'] .detail {
+  grid-template-columns: min(26vw, 31vh, 19rem) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.1rem, 3vw, 2.6rem);
+}
+#overlay[data-view='details'] .detail .stack {
+  min-width: 0;
+}
+#overlay[data-view='details'] .detail .cover {
+  width: 100%;
+  border-radius: 1.1rem;
+  overflow: hidden;
+}
+#overlay[data-view='details'] .detail h2 {
+  font-size: clamp(1.45rem, 2.55vw, 2.35rem);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+#overlay[data-view='details'] .detail small {
+  color: #d9ddea;
+  font-weight: 600;
+}
+#overlay[data-view='details'] .detail button {
+  min-height: 3rem;
+  border-radius: 1.7rem;
+}
+#overlay[data-view='details'] .options {
+  grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
+}
+#overlay[data-view='details'] .stack > p:empty {
+  display: none;
+}
+#overlay[data-view='details'] .stack + .options {
+  margin-top: 0.7rem;
+}
+#overlay[data-view='details'] .opt {
+  min-height: 3.25rem;
+}
+#overlay[data-view='details'] .filters {
+  row-gap: 0.55rem;
+}
+#overlay .launch-setup {
+  overflow-wrap: anywhere;
+}
+#overlay .launch-setup [role='alert'] {
+  padding: 0.8rem 1rem;
+  border-radius: 1rem;
+  background: #4c2335;
+  color: #ffe3e8;
+}
+#overlay .launch-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+#overlay .launch-choice > div {
+  flex: 1 1 17rem;
+  min-width: 0;
+}
+#overlay .launch-choice small {
+  display: block;
+  margin-top: 0.4rem;
+  line-height: 1.4;
+  color: #d0d6e1;
+}
+#overlay .launch-choice .primary {
+  border-radius: 2rem;
+  min-height: 3rem;
+}
+#overlay .launch-setup[aria-busy='true'] .launch-choice {
+  opacity: 0.68;
+  pointer-events: none;
+}
+#overlay:is([data-view='launchSetup'], [data-view='details']) button:focus-visible,
+body.padmode #overlay:is([data-view='launchSetup'], [data-view='details']) button:focus {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+@media (max-height: 650px), (max-width: 850px) {
+  #overlay[data-view='details'] .detail {
+    grid-template-columns: min(21vw, 23vh) minmax(0, 1fr);
+    gap: 1.1rem;
+  }
+  #overlay[data-view='details'] .detail .stack {
+    gap: 0.68rem;
+  }
+  #overlay[data-view='details'] .detail button {
+    padding-inline: 0.78rem;
+  }
+}
+@media (max-width: 600px) {
+  #overlay[data-view='details'] .detail {
+    display: block;
+  }
+  #overlay[data-view='details'] .detail .cover {
+    display: none;
+  }
+}
+
+/* Layer the cases behind the cover. The front stays inside the tile's focus ring. */
+:is(.tile, .dt-item, .dt-summary, .classic .pick) .cover.dt-stack {
+  --edge: clamp(3px, 0.31vw, 8px);
+  --paper: color-mix(in srgb, var(--c1) 38%, white);
+  --binding: color-mix(in srgb, var(--c2) 70%, #050912);
+  box-shadow:
+    inset 0 0 0 1px #ffffff35,
+    1px 1px 0 0 var(--binding),
+    var(--edge) var(--edge) 0 0 var(--paper),
+    calc(var(--edge) + 1px) calc(var(--edge) + 1px) 0 0 var(--binding),
+    calc(2 * var(--edge)) calc(2 * var(--edge)) 0 0 color-mix(in srgb, var(--c1) 62%, #919db0),
+    0.3rem 0.55rem 1rem #03050a65;
+}
+.cover.dt-stack:before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, #0002, transparent 2%, #fff1 4.5%, #0002 5%, transparent 6%);
+}
+.grid:has(.dt-stack) .tile > b,
+.landing .track:has(.dt-stack) .tile > b {
+  margin-top: calc(0.45rem + clamp(6px, 0.62vw, 16px));
+}
+.dt-grid:has(.dt-stack) .dt-item > .ell {
+  margin-top: 1rem;
+}
+.launch-board .tile .cover.dt-stack {
+  --edge: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+}
+.launch-board .tile .dt-count {
+  top: 0.23rem;
+  left: 0.23rem;
+  font-size: clamp(10px, 6.4cqw, 1rem);
+  padding: 0.13rem 0.28rem;
+}
+.launch-board .tile .cover.dt-stack .monogram {
+  margin-top: 8cqw;
+  -webkit-line-clamp: 2;
+}
+.dt-count:not(.launch-as) {
+  left: 0.55rem;
+  z-index: 2;
+  letter-spacing: 0.01em;
+  box-shadow: 0 1px 4px #0003;
+  border: 1px solid #ffffff26;
+}
+.dt-discs {
+  gap: 0.72rem;
+}
+#overlay[data-view='discs'] .dialog {
+  max-width: min(96%, 45rem);
+  scroll-padding: 1.2rem;
+}
+#overlay[data-view='discs'] .dialog > .row:first-child {
+  margin-bottom: 0.9rem;
+}
+.dt-summary {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin: 0 0 0.38rem;
+}
+.dt-summary .cover {
+  width: 5.6rem;
+  flex: none;
+  aspect-ratio: 1.55;
+  border-radius: 0.6rem;
+  --edge: 3px;
+}
+.dt-summary .cover .monogram {
+  font-size: 1.3rem;
+}
+.dt-summary .cover .badge {
+  display: none;
+}
+.dt-summary p {
+  font-size: 0.97rem;
+  margin-top: 0.15rem;
+  color: #d0d6e1;
+}
+.dt-play .opt {
+  padding: 0.9rem 1rem;
+  gap: 0.85rem;
+}
+.dt-play .opt small {
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: #bac3d1;
+  margin-top: 0.23rem;
+}
+.dt-first .opt {
+  border-color: var(--glow);
+  background: var(--faint);
+}
+.dt-first .opt:hover {
+  background: var(--glow);
+}
+.dt-first .opt:has(.icon) > .icon {
+  color: var(--ac);
+}
+.dt-play .square {
+  border-radius: 50%;
+}
+.dt-discs .dt-note {
+  margin: 0.2rem 0;
+  font-size: 0.9rem;
+}
+.dt-discs h3 {
+  font-size: 0.99rem;
+  font-weight: 650;
+  letter-spacing: 0;
+  color: #f4f6ff;
+  margin: 0.25rem 0 0.46rem;
+}
+.dt-discs h3 small {
+  padding: 0.02em 0.55em;
+  border-radius: 1em;
+  background: #ffffff10;
+  margin-left: 0.28rem;
+  font-weight: 550;
+}
+.dt-file {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.65rem;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  padding: 0.72rem 0.8rem;
+  margin: 0.36rem 0;
+  font-size: 0.93rem;
+  font-weight: 460;
+}
+.dt-file > .icon:first-child {
+  color: var(--ac);
+}
+.dt-file > .icon:last-child {
+  color: #b7c5da;
+}
+.dt-file[aria-expanded='true'] > .icon:last-child {
+  transform: rotate(180deg);
+}
+.dt-file > small {
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.dt-file .grow small,
+.dt-path {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: text;
+  line-height: 1.5;
+  margin-top: 0.35rem;
+}
+.dt-file .grow small {
+  color: #becbdc;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--line);
+}
+@media (max-height: 720px) {
+  .dt-summary .cover {
+    width: 4.2rem;
+  }
+  .dt-play .opt {
+    padding: 0.65rem 0.8rem;
+  }
+  .dt-discs {
+    gap: 0.52rem;
+  }
+}

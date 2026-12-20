@@ -1,0 +1,319 @@
+$('#logo').innerHTML = brand('Pad');
+$('#hub').innerHTML = icon('layout-grid', 18) + 'VibeHub';
+$('#kbd').innerHTML = icon('keyboard');
+$('#kbd').onclick = () => {
+  $('input').focus();
+  api('board');
+};
+
+$('#pause').onclick = () => api('pause');
+$('#dash').onclick = () => tab(false);
+$('#prefs').onclick = () => tab(true);
+function tab(v) {
+  $('main').hidden = v;
+  $('section').hidden = !v;
+  $('#prefs').classList.toggle('active', v);
+  $('#dash').classList.toggle('active', !v);
+  $('#prefs').setAttribute('aria-pressed', v);
+  $('#dash').setAttribute('aria-pressed', !v);
+}
+let keyGuide = false,
+  wasTyping = false,
+  knownFamily = '';
+function guide(showKeys = keyGuide) {
+  keyGuide = showKeys;
+  $('#desktopGuide').setAttribute('aria-pressed', String(!keyGuide));
+  $('#keysGuide').setAttribute('aria-pressed', String(keyGuide === true));
+  $('#mediaGuide').setAttribute('aria-pressed', String(keyGuide === 'media'));
+  const fmt = padGuide.label;
+  const shortcuts = [
+    ['D-pad', 'Move between keys', 15],
+    ['A', 'Type selected key', 4096],
+    ['X', 'Backspace · hold to repeat', 16384],
+    ['Y', 'Space', 32768],
+    ['LB', 'Shift once', 256],
+    ['LT', 'Toggle Caps', 65536],
+    ['RB / Menu', 'Enter', 528],
+    ['B', 'Hide keyboard', 8192],
+  ];
+  const desktop = [
+    ['Left stick', 'Move pointer · ' + fmt('LT') + ' slows down', 64],
+    ['Right stick', 'Scroll', 128],
+    ['A / RT', 'Click or drag', 135168],
+    ['B', 'Right-click', 8192],
+    ['X / Y', 'Keyboard / Start menu', 49152],
+    ['D-pad', 'Arrow keys', 15],
+    ['LB / RB', 'Previous / next field', 768],
+    ['View / Menu', 'Switch app / Enter', 48],
+    ['View + Menu', 'Hold to pause or resume', 48],
+    ['L3 + R3', 'Open VibeHub', 192],
+  ];
+  const media = [
+    ['Left stick', 'Move pointer', 64],
+    ['Right stick', 'Scroll', 128],
+    ['A', 'Click or drag', 4096],
+    ['B', 'Go back', 8192],
+    ['X', 'Keyboard', 16384],
+    ['Y', 'Play / pause', 32768],
+    ['LB / RB', 'Rewind / forward', 768],
+    ['LT / RT', 'Volume down / up', 196608],
+    ['D-pad / View', 'Arrows / Enter', 47],
+    ['Menu', 'Media controls', 16],
+    ['L3 + R3', 'Close and return', 192],
+  ];
+  $('#mapping').innerHTML =
+    (keyGuide === 'media' ? media : keyGuide ? shortcuts : desktop)
+      .map(
+        ([k, txt, bits]) =>
+          `<div class="row between"><kbd data-k="${bits}">${esc(fmt(k))}</kbd>${esc(txt)}</div>`
+      )
+      .join('') +
+    (keyGuide === true ? '<small>Caps affects letters on this keyboard until you close it.</small>' : '');
+  $('#tryHint').textContent = fmt('Select with A or RT, or press X.');
+}
+$('#mediaGuide').onclick = () => guide('media');
+$('#desktopGuide').onclick = () => guide(false);
+$('#keysGuide').onclick = () => guide(true);
+function layout(family) {
+  padGuide.set(family);
+  knownFamily = padGuide.family();
+  const ps = knownFamily === 'ps',
+    swap = ps ? 'translate(-55 -55)' : 'translate(0 0)';
+  $('#ls').setAttribute('x', ps ? 165 : 110);
+  $('#ls').setAttribute('y', ps ? 156 : 101);
+  $('#dpadBase').setAttribute('transform', swap);
+  $('#dpadArrows').setAttribute('transform', swap);
+  $('#pad').setAttribute('aria-label', padGuide.title() + ' controller');
+  $$('#faces text').forEach((el, i) => {
+    el.textContent = padGuide.label(['Y', 'A', 'X', 'B'][i]);
+    el.setAttribute(
+      'fill',
+      ps
+        ? ['#78efc6', '#84c5ff', '#ff9de0', '#ff909d'][i]
+        : knownFamily === 'switch'
+          ? '#f0f6fb'
+          : ['#ffd472', '#77e9a0', '#75baff', '#ff8080'][i]
+    );
+  });
+  guide();
+}
+layout('generic');
+const tell = (id, value) => {
+  const el = $(id);
+  if (el.textContent !== value) el.textContent = value;
+};
+$('#portal').onclick = async () => {
+  const button = $('#portal');
+  button.disabled = true;
+  try {
+    await api('portal');
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    button.disabled = false;
+  }
+};
+function connectionState(d) {
+  const { connected, paused, game, portalPending, portalError } = d;
+  const permit = d.portal && d.desktopReady === false;
+  const button = $('#portal');
+  button.hidden = !permit;
+  button.disabled = !!portalPending;
+  tell('#portal', portalPending ? 'Waiting for permission…' : 'Connect desktop');
+  const model = padGuide.title(),
+    pair = padGuide.label('View + Menu');
+  const [state, heading, hint] = paused
+    ? [
+        'paused',
+        'Controls paused',
+        connected
+          ? 'Hold ' + pair + ' to resume desktop controls.'
+          : 'Resume controls and turn on a paired controller.',
+      ]
+    : permit
+      ? [
+          'permission',
+          portalPending ? 'Waiting for permission' : 'Desktop access needed',
+          portalPending
+            ? 'Approve pointer and keyboard access in your desktop prompt.'
+            : portalError
+              ? 'Access unavailable. Retry or use an X11 session. Hub navigation still works.'
+              : 'Allow pointer and keyboard access for desktop control. Hub navigation works independently.',
+        ]
+      : !connected
+        ? [
+            'waiting',
+            'Waiting for controller',
+            'Turn on a paired controller. Pad listens even with Hub closed.',
+          ]
+        : d.media
+          ? [
+              'media',
+              'Media controls',
+              'Use the Media guide for playback shortcuts. Press both sticks to return to Hub.',
+            ]
+          : game
+            ? [
+                'game',
+                'Game mode',
+                'Desktop mappings are paused while you play. Press both sticks to return to Hub.',
+              ]
+            : [
+                'connected',
+                model + ' connected',
+                'Move the left stick to control your cursor. Release held buttons when switching controllers.',
+              ];
+  document.body.dataset.mode = state;
+  tell('#mode', heading);
+  tell('#hint', hint);
+  const pause = $('#pause');
+  if (pause.getAttribute('aria-pressed') !== String(!!paused)) {
+    pause.setAttribute('aria-pressed', !!paused);
+    pause.innerHTML = icon(paused ? 'play' : 'pause', 18) + (paused ? 'Resume' : 'Pause');
+  }
+  $('#kbd').disabled = !!paused;
+  tell(
+    '#tryHint',
+    paused ? 'Resume controls to use the keyboard.' : padGuide.label('Select with A or RT, or press X.')
+  );
+}
+window.receive = (d) => {
+  if (d.guideTest) {
+    toast(d.guideTest);
+    return;
+  }
+  if (!d.status) return;
+  const { paused, connected, game, buttons } = d;
+  if (d.family && d.family !== knownFamily) layout(d.family);
+  if (!!d.typing !== wasTyping) {
+    wasTyping = !!d.typing;
+    guide(wasTyping);
+  }
+  connectionState(d);
+  tell('#state', connected ? (d.device || padGuide.title()) + ' · ' + Number(d.slot || 1) : 'No device');
+  $('#state').title = d.device || '';
+  if ($('#detected'))
+    $('#detected').textContent = connected
+      ? 'Detected · ' + (d.device || padGuide.title())
+      : 'Waiting for a controller';
+  tell('#battery', d.battery ? 'Power · ' + d.battery : '');
+  tell(
+    '#live',
+    connected
+      ? buttons
+        ? 'Button pressed'
+        : Math.max(Math.abs(d.x), Math.abs(d.y), Math.abs(d.rx), Math.abs(d.ry)) > 0.21
+          ? 'Stick moving'
+          : 'No input'
+      : '—'
+  );
+  $$('[data-k]').forEach((b) => b.classList.toggle('lit', !!(+b.dataset.k & buttons)));
+  $('#ls').setAttribute('transform', `translate(${d.x * 10} ${-d.y * 10})`);
+  $('#rs').setAttribute('transform', `translate(${d.rx * 10} ${-d.ry * 10})`);
+};
+api('init').then(({ settings, startup, version, guideKey }) => {
+  $('footer span').textContent = 'v' + version + '  ·  ' + $('footer span').textContent;
+  const defaults = {
+    guideLogo: true,
+    guideCombo: 'rb',
+    family: 'auto',
+    speed: 1150,
+    dead: 21,
+    size: 100,
+    scroll: 14,
+    auto: true,
+    guard: true,
+    fullscreen: true,
+  };
+  let s = { ...defaults, ...settings };
+  const options = [
+    [
+      'auto',
+      'Automatic QWERTY',
+      'Open on a controller click in a text field. Mouse clicks stay separate.',
+    ],
+    ['guard', 'Game mode', 'Pause mappings for emulators and games launched in Vibe.'],
+    ['fullscreen', 'Protect full-screen apps', 'Extend game mode to borderless full-screen windows.'],
+    ['speed', 'Pointer speed', 'Pixels per second at full tilt.', 300, 2800, 50],
+    ['dead', 'Stick dead zone', 'Increase if the pointer drifts.', 8, 45, 1],
+    ['scroll', 'Scroll speed', 'Wheel steps per second.', 3, 35, 1],
+    ['size', 'Keyboard size', 'Percentage of the standard width.', 80, 125, 5],
+    ['startup', 'Start with Windows', 'Detect controllers in the background, even with Hub closed.'],
+  ];
+  function draw() {
+    $('.settings').innerHTML =
+      `<div class="row"><div class="grow"><h3>Controller labels</h3><small id="detected">Detecting your controller…</small><small>Choose a layout if an adapter hides the model. Button positions stay the same.</small></div><select id="family" aria-label="Controller labels"><option value="auto">Automatic</option><option value="xbox">Xbox</option><option value="ps">PlayStation</option><option value="switch">Nintendo Switch</option></select></div>` +
+      options
+        .map(
+          ([id, title, sub, min, max, step]) =>
+            `<div class="row"><div class="grow"><h3>${title}</h3><small>${sub}</small></div>${min ? `<input type="range" aria-label="${title}" min="${min}" max="${max}" step="${step}" value="${s[id]}" id="${id}"><b>${s[id]}</b>` : `<button class="switch ${(id == 'startup' ? startup : s[id]) ? 'on' : ''}" aria-label="${title}" id="${id}"></button>`}</div>`
+        )
+        .join('') +
+      '<button style="margin-top:1rem" id="reset">Restore control defaults</button>';
+    if (typeof guideKey === 'boolean') {
+      $('#openGuide').hidden = false;
+      $('.settings').insertAdjacentHTML(
+        'afterbegin',
+        `<div class="row wrap"><div class="grow"><h3>Vibe Guide</h3><small>${guideKey ? 'Ctrl + Alt + G' : 'Keyboard shortcut unavailable'} · Hold the fallback for 0.6 seconds. Test for conflicts in your game.</small></div>
+    <button id="testLogo">Test button</button><button id="logoToggle" aria-label="Open with controller logo" class="switch ${s.guideLogo ? 'on' : ''}"></button></div>
+    <div class="row"><div class="grow"><h3>Fallback shortcut</h3><small>Use this if Windows or Steam opens first.</small></div><select id="guideCombo" aria-label="Fallback shortcut">${[
+      ['rb', 'View + RB'],
+      ['lb', 'View + LB'],
+      ['y', 'View + Y'],
+      ['off', 'Off'],
+    ]
+      .map(([k, t]) => ' <option value="' + k + '">' + esc(padGuide.label(t)) + '</option>')
+      .join('')}</select></div>`
+      );
+      $('#testLogo').onclick = () => {
+        api('testGuide');
+        toast('Press the controller logo or hold the fallback within 10 seconds.');
+      };
+      $('#logoToggle').onclick = () => {
+        s.guideLogo = !s.guideLogo;
+        $('#logoToggle').classList.toggle('on', s.guideLogo);
+        api('save', { v: s });
+      };
+      $('#guideCombo').value = s.guideCombo;
+      $('#guideCombo').onchange = (e) => {
+        s.guideCombo = e.target.value;
+        api('save', { v: s });
+      };
+    }
+    $('#family').value = s.family;
+    $('#family').onchange = async () => {
+      s.family = $('#family').value;
+      await api('save', { v: s });
+      if (s.family !== 'auto') layout(s.family);
+    };
+    for (let [id, , , min] of options) {
+      let el = $('#' + id);
+      if (min) {
+        el.oninput = () => {
+          s[id] = +el.value;
+          el.nextSibling.textContent = el.value;
+        };
+        el.onchange = () => api('save', { v: s });
+      } else {
+        el.setAttribute('role', 'switch');
+        el.setAttribute('aria-checked', el.classList.contains('on'));
+        el.onclick = async () => {
+          if (id == 'startup') {
+            await api('startup', { v: !startup });
+            startup = !startup;
+          } else {
+            s[id] = !s[id];
+            await api('save', { v: s });
+          }
+          el.setAttribute('aria-checked', el.classList.toggle('on'));
+        };
+      }
+    }
+    $('#reset').onclick = () => {
+      s = { ...defaults };
+      api('save', { v: s });
+      draw();
+    };
+  }
+  draw();
+});
