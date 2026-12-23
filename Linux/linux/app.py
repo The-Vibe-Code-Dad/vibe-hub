@@ -204,6 +204,7 @@ class Vibe(Gtk.Application):
         Gtk.Application.do_startup(self)
         self.hold()
         self.service = Service(self.pick, self.confirm)
+        self.service.running = self.sessions
         self.web_ready = False
         self.pad = Controller()
         try:
@@ -223,6 +224,59 @@ class Vibe(Gtk.Application):
             self.listener = None
         GLib.timeout_add(16, self.tick)
         GLib.timeout_add(650, self.monitor)
+        self.review_update = False
+        self.pending_notice = ""
+        self.notice_busy = False
+        self.notice_due = time.time() + 10
+        self.notice_state = read("update-notice", {})
+        if not isinstance(self.notice_state, dict):
+            self.notice_state = {}
+        GLib.timeout_add(650, self.review_updates)
+
+    def review_updates(self):
+        self.poll_updates()
+        return True
+
+    def poll_updates(self):
+        hub = self.views.get("hub")
+        if self.review_update and hub and hub.ready and self.service.owner and not self.busy:
+            self.review_update = False
+            if hub.window.get_visible():
+                hub.send(openUpdates=True)
+        if self.notice_busy or self.busy or self.sessions or self.streaming.opened:
+            return
+        if not self.pending_notice and time.time() < self.notice_due:
+            return
+        view = next((v for v in self.views.values() if v.ready and v.window.is_active()), None)
+        if not view:
+            return
+        if self.pending_notice:
+            view.send(updateAvailable=self.pending_notice)
+            self.notice_state["shown"] = self.pending_notice
+            self.pending_notice = ""
+            self.save_notice()
+            return
+
+        def finish(due, version):
+            self.notice_busy = False
+            self.notice_due, self.pending_notice = due, version
+            if not version:
+                self.save_notice()
+            return False
+
+        def poll():
+            result = updates.notice(self.notice_state, int(time.time()), VERSION, ROOT == updates.SYSTEM)
+            GLib.idle_add(finish, *result)
+
+        self.notice_busy = True
+        threading.Thread(target=poll, daemon=True).start()
+
+    def save_notice(self):
+        self.notice_state["next"] = self.notice_due
+        try:
+            write("update-notice", self.notice_state)
+        except OSError:
+            pass
 
     def do_command_line(self, cmd):
         args = cmd.get_arguments()
@@ -490,6 +544,10 @@ class Vibe(Gtk.Application):
             self.board.hide()
             return True
         if role == "pad":
+            if op == "openUpdates":
+                self.show("hub")
+                self.review_update = True
+                return True
             if op == "init":
                 return dict(settings=self.settings, startup=startup("pad"), version=VERSION)
             if op == "save":

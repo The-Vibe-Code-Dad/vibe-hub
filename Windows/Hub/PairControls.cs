@@ -1,13 +1,12 @@
 // Window activation can change as the Guide hides, especially for a pinned
 // WebView. Only a confirmed Control player action gives it the controller.
-sealed class PairControls(string game, string video, nint playerWindow) : IDisposable
+sealed class PairControls(string game, string video, nint playerWindow, int gamePid, long gameStart) : IDisposable
 {
-    readonly EventWaitHandle gameOwnsPad = new(true, EventResetMode.ManualReset,
-     Env.Name(MediaKeys.Marker(playerWindow, "GameOwnsPad")));
+    readonly GameInputMarker gameOwnsPad = new(MediaKeys.Marker(playerWindow, "GameOwnsPad"), gamePid, gameStart);
     public bool PlayerSelected { get; private set; }
     public bool Matches(string? gameKey, string? videoKey) => gameKey == game && videoKey == video;
-    public void SelectGame() { gameOwnsPad.Set(); PlayerSelected = false; }
-    public void SelectPlayer() { gameOwnsPad.Reset(); PlayerSelected = true; }
+    public void SelectGame() { gameOwnsPad.Select(true); PlayerSelected = false; }
+    public void SelectPlayer() { gameOwnsPad.Select(false); PlayerSelected = true; }
     public void Dispose() => gameOwnsPad.Dispose();
     public static bool UsePair(string layout) => layout is "video" or "game" or "hidden";
     public static bool RestoreGame(nint front, nint game, nint player, nint hub, long now, long until) =>
@@ -45,7 +44,7 @@ partial class Hub
         if (fg != 0 && fg != game.H && fg != video.H && fg != Handle) { returnGameUntil = 0; return; }
         if (now < nextReturnGame || !PairControls.RestoreGame(fg, game.H, video.H, Handle, now, returnGameUntil)) return;
         nextReturnGame = now + 180;
-        if (!game.Valid || !video.Valid || Native.IsIconic(game.H) || IsHungAppWindow(game.H)) return;
+        if (!game.Valid || !video.Valid || Native.IsIconic(game.H) || IsHungAppWindow(game.H) || offlinePause != null) return;
         if (Native.GetForegroundWindow() == fg) Native.SetForegroundWindow(game.H);
     }
 }

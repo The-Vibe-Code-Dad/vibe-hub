@@ -1,0 +1,7 @@
+# VibeHub and Vibe Pad update notices
+
+Local review · December 20, 2026 · Publishing **HOLD**
+
+1. **Who checks for updates?** The shared [GTK app](../linux/app.py) runs a worker while a Hub or Pad window is active. [GLib.idle_add](https://docs.gtk.org/glib/func.idle_add.html) returns the result to the UI thread. A game, stream or busy operation defers the notice. A daily check and a one-hour failure retry use the existing [portable and Debian package checks](../linux/updates.py). The notice remembers the next check time and last announced version outside the player profile.
+2. **What can a notice change?** The four-second status message is pointer-transparent and preserves focus. Pad’s **Update** opens Hub and waits for player selection. Only an explicit manual check supplies an offer for the existing installer. **Later** and Back dismiss the offer. See the [Windows review and Google guidance](../../Windows/docs/controller-recovery-and-updates.md) for the shared decisions. Windows process handles and minimized-window recovery apply only on Windows.
+3. **What passed?** All 22 Pad and update tests passed with the GTK host mocked. Headless browser tests covered the Linux interface, keyboard and controller commands, a delayed response, an offline check, focus restoration and timed removal. Native Linux GTK, WebKitGTK, Wayland, X11 and package installation remain unverified on this Windows machine.

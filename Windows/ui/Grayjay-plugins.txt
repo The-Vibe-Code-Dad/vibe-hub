@@ -1,0 +1,14 @@
+Grayjay source plugins
+
+The official Grayjay configurations credit FUTO as the author of these 23 source plugins.
+
+Video and live streams
+YouTube, Twitch, Kick, Rumble, Odysee, PeerTube, BiliBili, BitChute, Dailymotion, Red Bull TV, Crunchyroll, Niconico
+
+Talks, learning and archives
+TED Talks, FOSDEM, NASA+, Curiosity Stream, Nebula, Internet Archive
+
+Audio and creator feeds
+Apple Podcasts, Radio Browser, SoundCloud, Mixcloud, Patreon
+
+Each plugin connects a service to Grayjay. Your installed selection may differ. Open the source details in Grayjay and check that version’s author, repository, license and notices. The linked service has its own terms. A directory listing does not grant permission to redistribute a plugin.

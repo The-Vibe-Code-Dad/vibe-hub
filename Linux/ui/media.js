@@ -71,7 +71,7 @@ const media = (() => {
   }
   function cover(s) {
     const art = img(s.art),
-      symbol = Object.hasOwn(glyphs, s.symbol) ? s.symbol : 'globe';
+      symbol = iconNames.has(s.symbol) ? s.symbol : 'globe';
     return `<div class="cover stream-art" style="--tone:${color(s)}">${
       art
         ? `<img class="art" src="${art}" alt="">`
@@ -88,7 +88,7 @@ const media = (() => {
         name === s.name && tone === s.color && urlOf('https://' + site).host === urlOf(s.url).host
     );
     const symbol = preset?.[3];
-    if (!symbol || !Object.hasOwn(glyphs, symbol)) return cover(s);
+    if (!symbol || !iconNames.has(symbol)) return cover(s);
     return `<div class="cover stream-art app-${symbol}"><span class="app-name">${icon(symbol, 32)}${q(s.name)}</span></div>`;
   }
   function tile(s, compact = false) {
@@ -459,5 +459,6 @@ const media = (() => {
     }
     if (s) await launch(s, false);
   }
-  return { init, find, cover, page, tile, handle, event, fromGuide };
+  const homeAction = () => btn('media-add', '', 'plus', 'Add app', 'ghost');
+  return { init, find, cover, page, tile, handle, event, fromGuide, homeAction };
 })();

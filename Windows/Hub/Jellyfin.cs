@@ -61,6 +61,7 @@ partial class Hub
         mediaLoading = true;
         try
         {
+            if (pair) PrepareMediaPause();
             Env.Signal("HideBoard");
             if (!Env.Test) Env.Companion("Pad", true);
             var start = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(exe)! };
@@ -94,6 +95,7 @@ partial class Hub
         finally
         {
             mediaLoading = false;
+            if (!HasMedia && mediaTransfer != null) ReleaseOfflinePause();
         }
     }
 }

@@ -1,3 +1,5 @@
+using System.IO.MemoryMappedFiles;
+
 // Both processes agree on a single recording of the active browser window.
 // No browser URL, account data or arbitrary keystrokes cross this boundary.
 static class MediaKeys
@@ -37,4 +39,49 @@ static class MediaKeys
     public static bool PreferExternal(string host) => new[]{"netflix.com","disneyplus.com","primevideo.com","amazon.com","amazon.co.uk",
   "spotify.com","hbomax.com","max.com","hulu.com","apple.com","paramountplus.com","bbc.co.uk","crunchyroll.com","youtube.com","twitch.tv"}
      .Any(h => host.Equals(h, StringComparison.OrdinalIgnoreCase) || host.EndsWith("." + h, StringComparison.OrdinalIgnoreCase));
+}
+
+// Pad owns this short-lived report. Keep the input route from just before the
+// Guide opened, so focusing the Guide doesn't erase the reason for opening it.
+enum PadRoute
+{
+    Disconnected, Paused, NoWindow, Game, Reserved, Fullscreen, Popup,
+    Neutral, Keyboard, Picker, Mouse, Hub, Media, Desktop, MoveFailed
+}
+
+sealed class PadReport : IDisposable
+{
+    public const string MouseEvent = "GuideMouse";
+    static string Channel => Env.Name("PadRoute");
+    MemoryMappedFile? file;
+    MemoryMappedViewAccessor? view;
+    long refresh;
+    PadRoute? last;
+    public void Publish(PadRoute route)
+    {
+        long now = Environment.TickCount64;
+        if (now < refresh && last == route) return;
+        last = route; refresh = now + 250;
+        try
+        {
+            file ??= MemoryMappedFile.CreateOrOpen(Channel, 16);
+            view ??= file.CreateViewAccessor();
+            view.Write(0, (int)route);
+            view.Write(8, now);
+        }
+        catch { Dispose(); }
+    }
+    public static PadRoute? Read()
+    {
+        try
+        {
+            using var f = MemoryMappedFile.OpenExisting(Channel, MemoryMappedFileRights.Read);
+            using var v = f.CreateViewAccessor(0, 16, MemoryMappedFileAccess.Read);
+            if (Environment.TickCount64 - v.ReadInt64(8) is < 0 or > 2000) return null;
+            var route = (PadRoute)v.ReadInt32(0);
+            return Enum.IsDefined(route) ? route : null;
+        }
+        catch { return null; }
+    }
+    public void Dispose() { view?.Dispose(); file?.Dispose(); view = null; file = null; }
 }

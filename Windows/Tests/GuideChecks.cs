@@ -13,7 +13,8 @@ static class GuideChecks
         Check(GuideButtonSetting.PauseGames, "pause defaults on");
         nint window = Environment.ProcessId + 200000;
         using (var marker = new EventWaitHandle(true, EventResetMode.ManualReset, Env.Name(MediaKeys.Marker(window, "Standard"))))
-        using (var route = new PairControls("g.1", "p.1", window))
+        using (var self = Process.GetCurrentProcess())
+        using (var route = new PairControls("g.1", "p.1", window, self.Id, self.StartTime.Ticks))
         {
             Check(route.Matches("g.1", "p.1") && !route.Matches("g.2", "p.1") && !route.Matches("g.1", "p.2"), "exact game and player identities");
             Check(MediaKeys.Scheme(window) == "Standard" && MediaKeys.GameOwnsPad(window), "new pair reserves controller even with foreground player");
@@ -33,6 +34,41 @@ static class GuideChecks
              !PairControls.RestoreGame(0, 123, window, 456, 30, 200), "focus retry stays inside the pair and expires");
         }
         Check(!MediaKeys.GameOwnsPad(window) && MediaKeys.CanRouteMedia(window, window), "normal playback controls restored at end of pair");
+        GameExitChecks.Run(window, Check);
+        UpdateNoticeChecks.Run(Check);
+        var media = new PlayerPause("A", "game", "video", 300);
+        var transfer = new MediaTransfer("A", "game", 15000);
+        Check(transfer.Keep("A", "game", 200, 200, 1200) && !transfer.Keep("A", "game", 200, 200, 15000) &&
+          !transfer.Keep("A", "game", 100, 200, 500) && !transfer.Keep("B", "game", 200, 200, 500) &&
+          !transfer.Keep("A", "other", 200, 200, 500), "Guide launch hold is limited to the original game, owner, Hub and time window");
+        Check(PlayerPause.FullPlayer("none", false, false, "A", "A", 300, 300, true) &&
+          PlayerPause.FullPlayer("video", true, false, "A", "A", 300, 300, true), "registered full-screen video and player after a parked layout");
+        Check(!PlayerPause.FullPlayer("video", false, false, "A", "A", 300, 300, true) &&
+          !PlayerPause.FullPlayer("game", false, false, "A", "A", 300, 300, true) &&
+          !PlayerPause.FullPlayer("hidden", false, false, "A", "A", 300, 300, true),
+          "incidental PiP focus cannot override Control game");
+        Check(!PlayerPause.FullPlayer("none", false, false, "A", "B", 300, 300, true) &&
+          !PlayerPause.FullPlayer("none", false, true, "A", "A", 300, 300, true) &&
+          !PlayerPause.FullPlayer("none", false, false, "A", "A", 300, 200, true) &&
+          !PlayerPause.FullPlayer("none", false, false, "A", "A", 300, 300, false) &&
+          !PlayerPause.FullPlayer("none", false, false, "A", "A", 0, 0, true), "reject closed, wrong or unregistered player");
+        Check(PlayerPause.MediaFocus(200, 200, 300, true) == 300 && PlayerPause.MediaFocus(200, 200, 300, false) == 200 &&
+          PlayerPause.MediaFocus(100, 200, 300, true) == 100, "only the active player menu shares media focus");
+        foreach (var layout in new[] { "game", "video" })
+        {
+            Check(PlayerPause.Paired(layout, false, false, "A", "A") && media.Keep("A", "game", "video", 300, true, true), "keep game paused while controlling player · corner " + layout);
+            Check(!PlayerPause.Paired(layout, true, false, "A", "A") && !PlayerPause.Paired(layout, false, true, "A", "A") &&
+             !PlayerPause.Paired(layout, false, false, "A", "B"), "release when parked or switching players · " + layout);
+        }
+        Check(!PlayerPause.Paired("none", false, false, "A", "A") && !PlayerPause.Paired("hidden", false, false, "A", "A") &&
+          !PlayerPause.Paired("chat", false, false, "A", "A"), "release without a paired player");
+        Check(!media.Keep("A", "game", "video", 100, true, true) && !media.Keep("A", "game", "video", 0, true, true) &&
+          !media.Keep("A", "game", "video", 200, true, true), "release on game, desktop or unrelated focus");
+        Check(!media.Keep("A", null, "video", 300, true, true) && !media.Keep("A", "game", null, 300, true, true) &&
+          !media.Keep("A", "newGame", "video", 300, true, true) && !media.Keep("A", "game", "newVideo", 300, true, true) &&
+          !media.Keep("B", "game", "video", 300, true, true), "release stale windows and profile changes");
+        Check(!media.Keep("A", "game", "video", 300, false, true) && !media.Keep("A", "game", "video", 300, true, false),
+          "disabled setting and expired watchdog cannot retain the pause");
         var tv = new Rectangle(0, 0, 1920, 1080);
         foreach (int corner in Enumerable.Range(0, 4)) foreach (int size in Enumerable.Range(0, 3))
             {
@@ -59,6 +95,29 @@ static class GuideChecks
             Check(Args("retroarch").Contains("--appendconfig") &&
              File.ReadAllText(Path.Combine(store.Slot("sample", game), "vibe.cfg")).Contains("pause_nonactive = \"" + on.ToString().ToLowerInvariant() + "\""), "RetroArch " + on);
         }
+        var catalog = JsonSerializer.Deserialize<Catalog>(File.ReadAllText(Path.Combine(Env.Root, "ui", "emulators.json")))!;
+        foreach (var (system, recommendation) in catalog.recommended)
+        {
+            var rule = catalog.apps.FirstOrDefault(a => a.name == recommendation);
+            if (rule == null && catalog.cores.TryGetValue(system, out var cores) && cores.Contains(recommendation)) rule = catalog.apps.Single(a => a.name == "RetroArch");
+            Check(rule != null && rule.files.Length > 0 && rule.files.All(Library.GuideEmulator), "Guide recognition for " + system + " / " + recommendation);
+        }
+        Check(!Library.GuideEmulator("chrome.exe") && !Library.GuideEmulator("random.exe") &&
+         !Library.GuideEmulator("VibeHub.exe") && !Library.GuideEmulator("retroarch-copy.exe"), "unrelated processes excluded");
+        var retro = Env.PathOf("retroarch.exe");
+        var conf = Env.PathOf("retroarch.cfg");
+        const string original = "input_joypad_driver = \"xinput\"\ninput_menu_toggle = \"f1\"\n";
+        File.WriteAllText(conf, original);
+        Args("retroarch");
+        string LaunchCfg() => File.ReadAllText(Path.Combine(store.Slot("sample", game), "vibe.cfg"));
+        Check(LaunchCfg().Contains("input_menu_toggle_btn = \"31\"") && !LaunchCfg().Contains("input_menu_toggle =") &&
+         File.ReadAllText(conf) == original, "Xbox logo reserved only for this launch with keyboard Quick Menu preserved");
+        GuideButtonSetting.SetLogo(false);
+        Args("retroarch");
+        Check(!LaunchCfg().Contains("input_menu_toggle") && File.ReadAllText(conf) == original, "logo opt-out restores native button");
+        GuideButtonSetting.SetLogo(true);
+        File.WriteAllText(conf, original.Replace("xinput", "sdl2"));
+        Check(ResumeStore.RetroGuideBindings(retro, true).Length == 0, "custom non-XInput drivers keep their bindings");
         Check(GuideButtonSetting.Change("off") == "off" && GuideButtonSetting.Change("default") == "default", "lab Game Bar setting");
         using (var changed = new EventWaitHandle(false, EventResetMode.AutoReset, Env.Name("GuideLogoChanged")))
         {

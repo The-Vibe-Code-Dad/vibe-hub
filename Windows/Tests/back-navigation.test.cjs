@@ -53,7 +53,7 @@ const {installBridge,guideState,library,owner}=require('./bridge.cjs');
   await pad('rb');assert.equal(await page.evaluate(()=>tab),'Library');await back();
   assert.equal(await page.evaluate(()=>tab),'Home');assert.equal(await count(),1);
   await pad('menu');assert.equal(await view(),'quick');
-  await page.locator('.dialog').screenshot({path:'quick-'+os+'.png'});
+  if (process.env.VIBE_CAPTURE) await page.locator('.dialog').screenshot({path:path.join(process.env.VIBE_CAPTURE,'quick-'+os+'.png')});
   await pad('right');assert.equal(await action(),'min');await pad('b');assert.equal(await view(),'');
   assert.equal(await count(),1);
   await pad('menu');await pad('right');await pad('a');assert.equal(await count(),2);assert.equal(await view(),'');

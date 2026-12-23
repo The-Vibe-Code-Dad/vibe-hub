@@ -13,6 +13,7 @@ import sysconfig
 import threading
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from console_scan import console_folder, inspect_console, modern, SERIES, PS5, PS4
 
 HERE = Path(__file__).resolve().parent
@@ -42,8 +43,31 @@ def program_rule(p):
 
 
 FORMATS = CAT["formats"]
-SYSTEMS = sorted(set(CAT["aliases"].values()) | {"PC", "Other"})
-ALIASES = {**CAT["aliases"], **{s.lower(): s for s in SYSTEMS}}
+ROM_FOLDERS = json.loads((UI / "rom-folders.json").read_bytes())
+FOLDER_KEYS = {
+    name.casefold(): system for system, rule in ROM_FOLDERS.items()
+    for name in [system, rule["name"], *rule["folders"]]
+}
+ALIASES = {**CAT["aliases"], **{s.lower(): s for s in CAT["aliases"].values()}, "pc": "PC", "other": "Other"}
+SYSTEMS = sorted(set(ALIASES.values()) | {k for k, rule in ROM_FOLDERS.items() if rule["formats"]})
+
+
+def layout_at(folder, path):
+    def key(name):
+        return FOLDER_KEYS.get(name.casefold()) or ALIASES.get(name.casefold())
+    parts = path.relative_to(folder).parts
+    return key(Path(folder).name) or (key(parts[0]) if len(parts) > 1 else None)
+
+
+def rom_extension(path):
+    return "p8.png" if path.name.lower().endswith(".p8.png") else path.suffix.lower()[1:]
+
+
+def has_prefix(path, prefix, minimum):
+    with path.open("rb") as stream:
+        return os.fstat(stream.fileno()).st_size >= minimum and stream.read(len(prefix)) == prefix
+
+
 IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
 AUDIO = (".mp3", ".wav", ".ogg", ".m4a")
 DEFAULTS = dict(
@@ -260,70 +284,182 @@ def dolphin_data(path, platform, offline=False):
     # GC and Wii are also names of Dolphin system directories.
     if path.suffix.lower() != ".bin" or platform not in ("Wii", "GameCube"):
         return False
+    if path.name.lower() in {
+        "fst.bin", "misc.bin", "nwc24dl.bin", "nwc24fl.bin", "nwc24fls.bin",
+        "dsp_coef.bin", "dsp_rom.bin", "font_japanese.bin", "font_western.bin",
+    }:
+        return True
     if offline or not path.is_file():
-        return path.name.lower() in {
-            "fst.bin",
-            "misc.bin",
-            "nwc24dl.bin",
-            "nwc24fl.bin",
-            "nwc24fls.bin",
-            "dsp_coef.bin",
-            "dsp_rom.bin",
-            "font_japanese.bin",
-            "font_western.bin",
-        }
+        return False
     try:
         with path.open("rb") as f:
             header = f.read(32)
-            return os.fstat(f.fileno()).st_size < 65536 or (
-                header[28:32] != bytes.fromhex("c2339f3d") and header[24:28] != bytes.fromhex("5d1c9ea3")
-            )
+            if os.fstat(f.fileno()).st_size < 65536:
+                return True
+            if header[28:32] == bytes.fromhex("c2339f3d"):
+                return platform != "GameCube"
+            return platform != "Wii" or header[24:28] != bytes.fromhex("5d1c9ea3")
     except OSError:
         return True
 
 
-def classify(path, preset):
+ARCHIVES = {"zip", "7z", "7zip", "rar"}
+DISC_SYSTEMS = {
+    "PlayStation", "PlayStation 2", "PSP", "GameCube", "Wii", "Sega CD",
+    "Saturn", "Dreamcast", "Xbox", "Xbox 360", "Arcade",
+}
+
+
+def archive_system(path, hint, stop=None):
+    """Require a game inside the ZIP, even when a folder suggests a system."""
+    rule = ROM_FOLDERS.get(hint)
+    extensions = rule["formats"] if rule else []
+    vita = hint == "PS Vita" and path.suffix.lower() in (".zip", ".vpk")
+    if path.suffix.lower() != ".zip" and not vita:
+        if "7z" not in extensions and hint not in CAT["cores"]:
+            return None
+        if path.suffix.lower() == ".rar":
+            return hint if has_prefix(path, b"Rar!\x1a\x07", 8) else None
+        return hint if has_prefix(path, b"7z\xbc\xaf\x27\x1c", 32) else None
+    try:
+        with zipfile.ZipFile(path) as z:
+            if len(z.infolist()) > 20000:
+                return None
+            hits = set()
+            vita_roots, metadata = set(), set()
+            chips = disc = False
+            for member in z.infolist():
+                if stop and stop.is_set():
+                    raise InterruptedError("Scan cancelled.")
+                entry = Path(member.filename.replace("\\", "/"))
+                if not member.file_size or "__MACOSX" in member.filename or entry.name.startswith("._"):
+                    continue
+                ext = rom_extension(entry)
+                if ext in ("exe", "msi", "dll", "bat", "cmd", "lnk"):
+                    return None
+                if vita:
+                    name = member.filename.replace("\\", "/").casefold()
+                    if ("/" + name).endswith("/eboot.bin"):
+                        vita_roots.add(name.removesuffix("eboot.bin"))
+                    if ("/" + name).endswith("/sce_sys/param.sfo"):
+                        metadata.add(name.removesuffix("sce_sys/param.sfo"))
+                    continue
+                if (hint in ("Arcade", "Neo Geo") or extensions and set(extensions) <= {"7z", "zip"}) and (
+                    ext in ("bin", "rom") or re.fullmatch(r"[a-z]?\d+[a-z]?", ext)
+                ):
+                    chips = True
+                if rule and ext not in extensions:
+                    continue
+                if ext in ("md", "bin"):
+                    if ext == "bin" and rule:
+                        hits.add(hint)
+                    elif member.file_size >= 260:
+                        with z.open(member) as game:
+                            if game.read(260)[256:] == b"SEGA":
+                                hits.add(hint or "Genesis")
+                    continue
+                if entry.name.lower() == "exefs.nsp":
+                    continue
+                if rule and ext not in ARCHIVES:
+                    hits.add(hint)
+                    continue
+                if ext in ("iso", "img", "cue", "chd", "ccd", "cso", "ciso"):
+                    disc = True
+                    continue
+                if ext in ARCHIVES or ext in (
+                    "pkg", "m3u", "int", "tap", "bs", "col", "sg", "adf", "hdf", "toc", "dmg",
+                ):
+                    continue
+                if FORMATS.get(ext) not in (None, "Other"):
+                    hits.add(FORMATS[ext])
+            if vita:
+                return hint if vita_roots & metadata else None
+            if chips or (disc and not hits and hint in DISC_SYSTEMS):
+                return hint
+            if len(hits) == 1:
+                return hint or hits.pop()
+    except InterruptedError:
+        raise
+    except (zipfile.BadZipFile, RuntimeError, OSError, ValueError, EOFError, zlib.error):
+        pass
+    return None
+
+
+def single_ps2_track(path):
+    """PS2 launches a BIN only when this sheet describes one data track."""
+    cue = path.with_suffix(".cue")
+    try:
+        if cue.is_symlink() or not cue.is_file() or cue.stat().st_size > 65536:
+            return False
+        size = path.stat().st_size
+        if not size or size % 2352:
+            return False
+        lines = cue.read_text(encoding="utf-8-sig").splitlines()
+        return [line.strip().casefold() for line in lines if line.strip()] == [
+            f'file "{path.name.casefold()}" binary', "track 01 mode2/2352", "index 01 00:00:00"
+        ]
+    except (OSError, UnicodeError):
+        return False
+
+
+def classify(path, preset, *, manual=False, label="", stop=None, layout=None):
+    preset = label or preset or layout
     if modern(path):
         return inspect_console(path, folder_system(path), preset, "")[0]
     name = path.name.lower()
-    ext = path.suffix.lower()[1:]
-    if ext not in FORMATS and name != "microsoftgame.config":
+    ext = rom_extension(path)
+    platform = preset or folder_system(path)
+    rule = ROM_FOLDERS.get(platform)
+    # A loose disc can be checked by header. Keep the archive member rules unchanged.
+    disc_bin = ext == "bin" and platform in ("Wii", "GameCube")
+    if not manual and not label and layout and rule and ext not in rule["formats"] and not disc_bin:
+        return None
+    if ext not in FORMATS and not (rule and ext in rule["formats"]) and name != "microsoftgame.config":
         return None
     if (
         ext == "bin"
         and name != "eboot.bin"
         and (
-            path.with_suffix(".cue").exists()
+            (path.with_suffix(".cue").exists() and not (platform == "PlayStation 2" and single_ps2_track(path)))
             or path.with_suffix(".gdi").exists()
             or re.match(r"^(bios|firmware|scph|dc_boot|dc_flash)", name)
         )
     ):
         return None
-    if ext == "md" and path.stat().st_size < 32768:
+    if not label and ext == "nup" and path.is_file() and not has_prefix(path, b"NUP\x01", 128):
         return None
-    platform = preset or folder_system(path)
+    if not label and ((ext == "gen" and not platform) or ext == "md") and path.is_file():
+        # A Genesis cartridge can share its suffix with ordinary Markdown.
+        if path.stat().st_size >= 32768:
+            with path.open("rb") as f:
+                if f.read(260)[256:] == b"SEGA":
+                    return platform or "Genesis"
+        if ext == "md" and not manual:
+            return None
     if dolphin_data(path, platform):
         return None
     if ext == "bin" and platform in (SERIES, PS4, PS5, "Xbox One"):
         return None
     if not preset and platform in (SERIES, PS5) and ext not in ("iso", "zip", "7z", "7zip", "rar"):
         platform = None
+    if ext in ARCHIVES or (ext == "vpk" and platform == "PS Vita"):
+        if label or (platform and not path.exists()):
+            return platform
+        return archive_system(path, platform, stop) or ("" if manual else None)
+    if not (manual or label):
+        if ext == "cue" and platform == "PlayStation 2":
+            return None
+        if name == "exefs.nsp":
+            return None
+        if ext == "cso" and path.is_file():
+            with path.open("rb") as f:
+                if f.read(4) not in (b"CISO", b"ZISO"):
+                    return None
     if platform:
         return platform
-    if ext == "zip":
-        try:
-            with zipfile.ZipFile(path) as z:
-                hits = {
-                    FORMATS[x]
-                    for x in (Path(n).suffix.lower()[1:] for n in z.namelist())
-                    if x in FORMATS
-                    and x not in ("md", "zip", "iso", "bin", "chd", "cue", "img", "7z", "int")
-                }
-                return hits.pop() if len(hits) == 1 else ""
-        except zipfile.BadZipFile:
-            return ""
+    rom_dir = any(re.fullmatch(r".*\broms?|isos?|retro games|emulation", s, re.I) for s in path.parts[:-1])
     if ext in ("bin", "iso", "img", "ciso"):
-        if ext == "bin" and path.stat().st_size < 1048576:
+        if ext == "bin" and not (manual or rom_dir) and path.stat().st_size < 1048576:
             return None
         with path.open("rb") as f:
             h = f.read(65536)
@@ -339,8 +475,10 @@ def classify(path, preset):
         ]:
             if signature in h:
                 return sys
-        return ""
-    if ext in ("md", "int", "tap", "gen", "chd", "cue", "7z", "7zip", "rar", "m3u", "toc"):
+        return "" if ext != "bin" or manual or rom_dir else None
+    if ext in ("md", "int", "tap", "gen", "m3u", "toc"):
+        return "" if manual or rom_dir else None
+    if ext in ("chd", "cue"):
         return ""
     return FORMATS.get(ext)
 
@@ -426,7 +564,7 @@ def retro_dirs(exe):
     )
 
 
-def scale_arguments(player):
+def scale_arguments(player, height=0, platform=""):
     name = (program_rule(Path(player["exe"])) or {}).get("name")
     args = shlex.split(player["args"])
     extra = []
@@ -436,7 +574,8 @@ def scale_arguments(player):
             extra.extend(["-C", name + "=" + value])
 
     if name == "Dolphin":
-        option("Graphics.Settings.InternalResolution", "0")
+        # Dolphin's 2x, 3x, 4x and 6x presets. Zero follows the display.
+        option("Graphics.Settings.InternalResolution", str(height // 360))
         option("Dolphin.Display.Fullscreen", "True")
         option("Dolphin.Display.FullscreenDisplayRes", "Auto")
     elif name == "mGBA":
@@ -446,6 +585,13 @@ def scale_arguments(player):
             extra.append("-f")
         option("lockAspectRatio", "1")
         option("lockIntegerScaling", "0")
+        if height and platform == "Game Boy Advance" and not any(
+            "videoScale=" in a or "hwaccelVideo=0" in a for a in args
+        ):
+            option("hwaccelVideo", "1")
+            option("videoScale", str((height + 159) // 160))
+    elif name == "PPSSPP" and height and not any(a.startswith("--resolution-scale") for a in args):
+        extra.append(f"--resolution-scale={(height + 136) // 272}")
     return extra
 
 
@@ -488,7 +634,7 @@ def scale_mupen(settings, config, slot, display, home):
     return f'global_core_options = "true"\ncore_options_path = "{dest}"\n'
 
 
-def scale_retro(player, slot, display, stream):
+def scale_retro(player, slot, display, stream, height=0):
     stream.write(
         'video_fullscreen_x = "0"\nvideo_fullscreen_y = "0"\nvideo_force_aspect = "true"\n'
         'aspect_ratio_index = "22"\nvideo_scale_integer = "false"\nvideo_smooth = "false"\n'
@@ -509,7 +655,8 @@ def scale_retro(player, slot, display, stream):
     try:
         if Path(core).name == "mupen64plus_next_libretro.so":
             config = location("rgui_config_directory", retro_config(exe) / "config")
-            stream.write(scale_mupen(settings, config, slot, display, retro_config(exe)))
+            target = (height * 16 // 9, height) if height else display
+            stream.write(scale_mupen(settings, config, slot, target, retro_config(exe)))
             return []
         if (
             any(a.startswith("--set-shader") for a in args)
@@ -518,19 +665,77 @@ def scale_retro(player, slot, display, stream):
             return []
         fmt = {"gl": "glsl", "glcore": "slang", "vulkan": "slang"}.get(settings.get("video_driver"))
         if fmt:
+            shaders = location("video_shader_dir", retro_config(exe) / "shaders") / ("shaders_" + fmt)
+            stock = shaders / ("stock." + fmt)
+            first, chosen = stock, None
             for category in ("pixel-art-scaling", "interpolation"):
-                folder = (
-                    location("video_shader_dir", retro_config(exe) / "shaders")
-                    / ("shaders_" + fmt)
-                    / category
-                )
+                folder = shaders / category
                 preset = folder / ("sharp-bilinear." + fmt + "p")
                 if preset.is_file() and (folder / "shaders" / ("sharp-bilinear." + fmt)).is_file():
-                    stream.write('video_shader_enable = "true"\n')
-                    return ["--set-shader", str(preset)]
+                    first, chosen = folder / "shaders" / ("sharp-bilinear." + fmt), preset
+                    break
+            # Scale off-screen first. The final pass follows the core's viewport.
+            if height and stock.is_file() and not any(c in str(shaders) for c in '"\n\r'):
+                from tempfile import NamedTemporaryFile
+
+                path = slot / ("upscale." + fmt + "p")
+                with NamedTemporaryFile(mode="w", dir=slot, delete=False) as tmp:
+                    tmp.write(
+                        f'shaders = 2\nshader0 = "{first}"\nfilter_linear0 = {str(first != stock).lower()}\n'
+                        f'scale_type0 = absolute\nscale_x0 = {height * 16 // 9}\nscale_y0 = {height}\n'
+                        f'shader1 = "{stock}"\nfilter_linear1 = true\nscale_type1 = viewport\n'
+                    )
+                Path(tmp.name).replace(path)
+                chosen = path
+            if chosen:
+                stream.write('video_shader_enable = "true"\n')
+                return ["--set-shader", str(chosen)]
     except (OSError, ValueError, RuntimeError):
         pass  # Optional enhancements must not prevent a normal launch.
     return []
+
+
+def covers(row, path):
+    root = Path(row["path"])
+    return path.is_relative_to(root) and (row.get("deep", True) or path.parent == root)
+
+
+def listed(cfg, path, es_path):
+    return (
+        any(covers(row, path) for row in cfg["sources"])
+        or str(path) in cfg["manual"]
+        or (cfg["esde"] and es_path and path.is_relative_to(es_path))
+    )
+
+
+def fingerprint(game):
+    """Use the full filename and bounded content samples, never the display title alone."""
+    if not game["online"]:
+        return game.get("fingerprint", "")
+    path = Path(game["path"])
+    name = path.name
+    if name.lower() in ("eboot.bin", "microsoftgame.config") or path.suffix.lower() in (
+        ".cue", ".m3u", ".gdi", ".ccd"
+    ):
+        name = game["name"] + "\0" + name
+    try:
+        block = 16384
+        with path.open("rb") as stream:
+            size = os.fstat(stream.fileno()).st_size
+            if size <= 0:
+                return ""
+            digest = hashlib.sha256(f"{game['platform']}\0{name}\0{size}\0".encode())
+            for i in range(3):
+                stream.seek(i * max(0, size - block) // 2)
+                sample = stream.read(block)
+                if len(sample) != min(size, block):
+                    return ""
+                digest.update(sample)
+                if size <= block:
+                    break
+            return digest.hexdigest()
+    except (OSError, UnicodeError):
+        return ""
 
 
 class Library:
@@ -539,6 +744,10 @@ class Library:
         self.stop = cancel or threading.Event()
         self.games, self.review, self.counts, self.suggestions = {}, {}, {}, {}
         self.apps, self.warnings, self.media = [], [], {}
+        self.missing_games = {}
+        self.shared_games = None
+        self.drive_aliases = {}
+        self.drive_owner = ""
         self.offline_manual = set()
         self.program_index = {}
         self.offers = {}
@@ -558,7 +767,7 @@ class Library:
             (self.asset(path.with_suffix(s)) for s in IMAGES if path.with_suffix(s).is_file()), ""
         )
 
-    def add(self, p, system, kind="rom", name="", art="", summary="", steam=""):
+    def add(self, p, system, kind="rom", name="", art="", summary="", steam="", manual=False, layout=None):
         key = "steam" + steam if steam else game_id(p, self.roots) if kind == "rom" else identity(p)
         if key in self.games:
             if str(p) != self.games[key]["path"]:
@@ -567,11 +776,11 @@ class Library:
         if kind == "rom":
             label = self.cfg["labels"].get(key, "")
             if modern(p):
-                system, display_name, cover = inspect_console(p, folder_system(p), system, label)
+                system, display_name, cover = inspect_console(p, layout or folder_system(p), system, label)
                 name = name or display_name
                 art = art or self.art(p) or (self.asset(cover) if cover else "")
             else:
-                system = classify(p, label or system)
+                system = classify(p, system, label=label, manual=manual, stop=self.stop, layout=layout)
             if system is None:
                 return False
             if not system:
@@ -611,7 +820,9 @@ class Library:
             count = 0
             for p in self.index_folder(path, row["deep"]):
                 try:
-                    count += self.add(p, row["platform"])
+                    count += self.add(p, row["platform"], layout=row["platform"] or layout_at(path, p))
+                except InterruptedError:
+                    raise
                 except OSError as e:
                     self.warnings.append(str(e))
             self.counts[path] = count
@@ -627,7 +838,7 @@ class Library:
                 elif p.suffix == ".desktop" or runnable(p) and p.suffix.lower()[1:] not in FORMATS:
                     self.add(p, "PC", "pc")
                 else:
-                    self.add(p, "")
+                    self.add(p, "", manual=True)
             except InterruptedError:
                 raise
             except OSError as exc:
@@ -644,17 +855,28 @@ class Library:
     def catalog(self):
         # Keep disconnected sources, never reintroduce explicitly removed folders.
         old = read("catalog", {})
-        offline = {Path(s["path"]) for s in self.cfg["sources"] if not Path(s["path"]).is_dir()}
+        offline = [s for s in self.cfg["sources"] if not Path(s["path"]).is_dir()]
         for key, g in old.items():
             if key in self.games or g.get("kind") not in {"rom", "pc"}:
                 continue
             path = Path(g["path"])
             missing = path in self.offline_manual or (
-                g["kind"] == "rom" and any(path.is_relative_to(f) for f in offline)
+                g["kind"] == "rom" and any(covers(source, path) for source in offline)
             )
             if missing and not dolphin_data(path, g.get("platform"), offline=True):
                 self.games[key] = dict(g, online=False, art="", shots=[])
         import time
+
+        # A file can move before the old drive is unlinked. Keep its identity
+        # across empty scans, without showing it or merging while still listed.
+        for records in (self.cfg.get("missingGames", {}), old):
+            for key, game in records.items():
+                if key in self.games or not game.get("fingerprint"):
+                    continue
+                if any(covers(s, Path(game["path"])) for s in self.cfg["sources"]):
+                    self.missing_games[key] = {
+                        k: game[k] for k in ("id", "path", "added", "fingerprint")
+                    }
 
         now = int(time.time() * 1000)
         thumb = self.cfg.get("thumbnails")
@@ -676,6 +898,10 @@ class Library:
                                 )
         for key, g in self.games.items():
             g["added"] = old.get(key, {}).get("added", now)
+            if self.stop.is_set():
+                raise InterruptedError()
+            if g["kind"] == "rom" and any(covers(s, Path(g["path"])) for s in self.cfg["sources"]):
+                g["fingerprint"] = fingerprint(g)
             if g["kind"] != "rom" or g["art"] or not g["online"]:
                 continue
             for name in [Path(g["path"]).stem, g["name"]]:
@@ -703,9 +929,12 @@ class Library:
             self.warnings.append("ES-DE offline · " + str(base))
         for listing in (self.es / "gamelists").glob("*/gamelist.xml"):
             sys = listing.parent.name
-            if sys.lower() not in ALIASES:
+            system = FOLDER_KEYS.get(sys.casefold()) or ALIASES.get(sys.lower())
+            if not system:
                 continue
             folder = base / sys
+            if folder.is_symlink() or (folder / ".vibehubignore").exists():
+                continue
             for item in ET.parse(listing).iter("game"):
                 if self.stop.is_set():
                     raise InterruptedError()
@@ -722,14 +951,15 @@ class Library:
                 )
                 self.add(
                     folder / rel,
-                    ALIASES[sys.lower()],
+                    system,
+                    layout=system,
                     name=item.findtext("name"),
                     art=art,
                     summary=item.findtext("desc") or "",
                 )
         if base.is_dir():
             for p in entries(base, True, self.stop):
-                self.add(p, "")
+                self.add(p, "", layout=layout_at(base, p))
 
     def steam_games(self):
         root = self.steam / "steamapps"
@@ -779,6 +1009,8 @@ class Library:
 
         for dolphin in (False, True):
             check(emus.app(EMULATORS, dolphin))
+        for name, pkg in CAT["packages"]["portable"].items():
+            check(emus.program(EMULATORS, name, pkg))
         for p in c["launchers"] + [
             p["exe"] for p in [*c["players"].values(), *c.get("overrides", {}).values()]
         ]:
@@ -869,7 +1101,9 @@ class Library:
                         exe,
                         dict(exe=exe, args=rule["args"]),
                         preferred == rule["name"],
-                        preferred == rule["name"] and exact(Path(exe), builds["dolphin"]["exe"]),
+                        preferred == rule["name"] and exact(
+                            Path(exe), builds["portable"].get(preferred, builds["dolphin"])["exe"]
+                        ),
                     )
                 if not found:
                     add(rule["name"], "Not detected · Check your PATH or add its folder.")
@@ -903,6 +1137,7 @@ class Library:
                             core == preferred,
                             core == preferred
                             and exact(Path(exe), builds["retroarch"]["exe"])
+                            and core in builds["cores"]
                             and exact(so, builds["cores"][core]["sha256"]),
                         )
                     else:
@@ -912,12 +1147,12 @@ class Library:
                             + exe,
                         )
             if preferred and not any(o["recommended"] and o["installed"] for o in options):
-                plan = emus.offer(EMULATORS, preferred, ras, self.cfg, sys, builds)
+                plan = emus.offer(EMULATORS, preferred, ras, self.cfg, sys, builds, APPS)
                 if plan:
                     key = "install-" + identity((sys, plan))
                     self.offers[sys] = (key, plan)
                     title = (
-                        "Dolphin" if plan.dolphin else "RetroArch · " + builds["cores"][preferred]["name"]
+                        preferred if plan.dolphin or plan.release else "RetroArch · " + builds["cores"][preferred]["name"]
                     )
                     options = [o for o in options if not o["recommended"] and o["title"] != title]
                     options.append(
@@ -933,26 +1168,100 @@ class Library:
                             status="Linux x64 · Launch untested",
                         )
                     )
+            example = ROM_FOLDERS.get(sys, {}).get("example")
+            if not options and example:
+                add(example, "Manual setup · Check the file format and any firmware requirements before choosing a program.")
             if selected and not any(x["current"] for x in options):
                 add(Path(selected["exe"]).name, selected["exe"], selected)
             if not options:
                 add("Custom launcher", "Library entry only. Choose a compatible Linux launcher.")
             self.suggestions[sys] = sorted(
-                options, key=lambda o: (not o["current"], not o["recommended"], not o["installed"])
+                options, key=lambda o: (not o["installed"], not o["current"], not o["recommended"])
             )
 
+    def unlink(self, cfg, index, owner):
+        source = cfg["sources"].pop(index)
+        links = {(x["owner"], x["id"]): x for x in cfg.get("driveLinks", [])}
+        bound = {
+            (x["target"], x["fingerprint"]): x
+            for x in links.values() if x["owner"] == owner and "target" in x
+        }
+        for game in (*cfg.get("missingGames", {}).values(), *self.games.values()):
+            path = Path(game["path"])
+            if game.get("kind", "rom") != "rom" or not covers(source, path) or listed(cfg, path, self.esPath):
+                continue
+            prior = bound.get((game["id"], game.get("fingerprint")), game)
+            key = owner, prior["id"]
+            links.pop(key, None)
+            if owner and game.get("fingerprint"):
+                links[key] = dict(
+                    owner=owner, source=source["path"], id=prior["id"], path=str(path),
+                    fingerprint=game["fingerprint"], added=prior["added"],
+                )
+        cfg["driveLinks"] = list(links.values())
+
+    def match_drives(self, owner):
+        # Keep physical IDs for the shared catalog and expose aliases only to their owner.
+        self.drive_owner = owner
+        old = self.cfg.get("driveLinks", [])
+        if not owner:
+            return False
+        changed = self.cfg.get("missingGames", {}) != self.missing_games
+        if changed:
+            self.cfg["missingGames"] = self.missing_games
+        if not old:
+            return changed
+        roots = {s["path"] for s in self.cfg["sources"]}
+        links = [
+            x for x in old
+            if x["source"] not in roots and not listed(self.cfg, Path(x["path"]), self.esPath)
+        ]
+        self.cfg["driveLinks"] = links
+        changed = changed or len(links) != len(old)
+        removed, candidates = {}, {}
+        for link in links:
+            if link["owner"] == owner and link["id"] not in self.games:
+                removed.setdefault(link["fingerprint"], []).append(link)
+        for game in self.games.values():
+            key = game.get("fingerprint")
+            if key in removed and any(covers(s, Path(game["path"])) for s in self.cfg["sources"]):
+                candidates.setdefault(key, {})[game["id"]] = game
+        for key, copies in candidates.items():
+            for link in removed[key]:
+                if "target" not in link:
+                    if len(copies) != 1 or len(removed[key]) != 1:
+                        continue
+                    game = next(iter(copies.values()))
+                    if not game["online"]:
+                        continue
+                    link["target"] = game["id"]
+                    changed = True
+                target, original = link["target"], link["id"]
+                if target not in copies or target not in self.games or original in self.games:
+                    continue
+                if self.shared_games is None:
+                    self.shared_games = self.games
+                    self.games = self.games.copy()
+                game = self.games.pop(target)
+                self.games[original] = dict(game, id=original, added=link["added"])
+                self.drive_aliases[target] = original
+        return changed
+
     def state(self):
-        write("catalog", self.games)
+        write("catalog", self.shared_games if self.shared_games is not None else self.games)
         checks = {
             k: available(v) for k, v in {**self.cfg["players"], **self.cfg.get("overrides", {})}.items()
         }
         return dict(
-            cfg=self.cfg,
+            cfg={k: v for k, v in self.cfg.items() if k not in {"driveLinks", "missingGames"}},
+            driveAliases=self.drive_aliases,
+            driveOwner=self.drive_owner,
             games=list(self.games.values()),
             apps=self.apps,
             checks=checks,
             suggestions=self.suggestions,
             systems=SYSTEMS,
+            romFolders=ROM_FOLDERS,
             review=self.review,
             counts=self.counts,
             warnings=self.warnings,
@@ -972,7 +1281,7 @@ class Library:
             row["online"] += int(game["online"])
             row["rom"] |= game["kind"] == "rom"
         return dict(
-            cfg=self.cfg,
+            cfg={k: v for k, v in self.cfg.items() if k not in {"driveLinks", "missingGames"}},
             pending=pending,
             apps=self.apps,
             previous=False,

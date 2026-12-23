@@ -25,14 +25,14 @@ partial class Hub : Shell
     {
         public string owner = player, key = Guid.NewGuid().ToString("N"); public Title game = title; public Process? proc = process;
         public long begin = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), played, updated = Environment.TickCount64, sent;
-        public EventWaitHandle? active;
+        public IDisposable? active;
         public long last;
         public bool capture = true, focused, busy, needsCheck, opening, cancelling;
         public string? slot, backup;
         // Dolphin shares one user directory per player, even without checkpoints.
         public bool dolphin;
         public NativeHandoff? native;
-        public GuideWindow? runtime;
+        public GuideWindow? runtime { get; set; }
         public string? tool;
         public nint capturedWindow;
         public GamePreview? preview;
@@ -53,6 +53,16 @@ partial class Hub : Shell
         }
         poll.Tick += (_, _) => ReadController(); poll.Start();
         SetupGuide();
+        FormClosing += (_, e) =>
+        {
+            if (organisingRoms && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                Send(new { notice = "Finish the ROM organiser before closing VibeHub." });
+            }
+        };
+        FormClosed += (_, _) => CancelStartupScan();
+        SetupUpdates();
         bool minimized = false;
         Resize += (_, _) =>
         {
@@ -76,7 +86,7 @@ partial class Hub : Shell
             }
         };
         FormClosed += (_, _) => { ClearConnections(); DisposeMedia(); poll.Dispose(); controller.Dispose(); foreach (var s in sessions) { FinishPreview(s); s.active?.Dispose(); s.proc?.Dispose(); } };
-        FormClosing += (_, e) => { if (e.CloseReason == CloseReason.UserClosing && HasMedia) { e.Cancel = true; ShowMediaMenu(); return; } if (e.CloseReason == CloseReason.UserClosing && (switching || pendingBackups > 0 || sessions.Any(s => s.busy))) { e.Cancel = true; if (pendingBackups > 0) Send(new { notice = "A backup is still running. Minimize Hub while it finishes." }); return; } Env.Signal("HideBoard"); };
+        SetupGuideTray();
         Shown += (_, _) =>
         {
             if ((!signIn || Env.Startup("Pad")) && !Env.Active("PadAlive")) Env.Companion("Pad", true);
@@ -111,6 +121,7 @@ partial class Hub : Shell
         poll.Interval = visible ? 18 : 140; long now = Environment.TickCount64;
         bool connected = controller.Read(out var p);
         int edge = controller.Edges(connected ? p.Nav : 0);
+        if (SuppressAppInput(connected, p)) { EndTilePress(); return; }
         if (waitForPickerRelease)
         {
             waitForPickerRelease = connected && p.Nav != 0;
@@ -142,7 +153,7 @@ partial class Hub : Shell
     void Guard(GameSession s)
     {
         if (s.proc == null || s.game.kind == "app" || s.opening || s.active != null) return;
-        s.active = new(true, EventResetMode.ManualReset, Env.Name("Playing" + s.proc.Id));
+        s.active = GameInputMarker.ForSession(s.proc);
     }
     void MonitorGames()
     {
@@ -226,7 +237,7 @@ partial class Hub : Shell
                 ReviewSteam(s);
                 if (code == 0 && !s.opening) AfterExit(s);
                 sessions.Remove(s); KeepRunning(); s.active?.Dispose(); s.proc?.Dispose();
-                if (!HasMedia && s.proc != null && s.game.kind != "app" && Owns(s) && !sessions.Any(x => Owns(x) && x.game.kind != "app") && guideGame == null && !switching && drawer?.Visible != true)
+                if (!TrayHidden && !HasMedia && s.proc != null && s.game.kind != "app" && Owns(s) && !sessions.Any(x => Owns(x) && x.game.kind != "app") && guideGame == null && !switching && drawer?.Visible != true)
                 {
                     if (s.opening) base.Open(); else ReturnHome();
                 }
@@ -275,14 +286,19 @@ partial class Hub : Shell
         }
         catch (Exception ex) { Env.Log(ex); }
     }
-    async Task<object> Scan()
+    async Task<object> Scan(Setup? edit = null)
     {
         if (working) throw new Exception("A scan is already running.");
+        CancelStartupScan();
         working = true;
         try
         {
-            var fresh = new Library(); var options = JsonSerializer.Deserialize<Setup>(JsonSerializer.Serialize(cfg))!;
-            await Task.Run(() => { fresh.Scan(options); fresh.Catalogue(options); fresh.Recommend(options); }); lib = fresh;
+            var owner = currentPlayer;
+            var options = edit ?? ScanOptions();
+            var fresh = await Task.Run(() => ScanLibrary(options, CancellationToken.None));
+            if (owner != currentPlayer) throw new IOException("The player changed during the scan.");
+            ApplyDriveLinks(fresh, options, edit != null);
+            lib = fresh;
             Reconnect();
             return CurrentLibrary();
         }
@@ -362,7 +378,8 @@ partial class Hub : Shell
     }
     protected override async Task<object?> Request(string op, JsonNode d)
     {
-        bool mayPick = op is "setup" or "backup" or "restore" or "add" or "addFolder" or "player" or "addLauncher" or "linkSave" or "extras" or "art" or "music" or "shots" or "exportFolders" or "chooseJellyfin";
+        bool mayPick = op is "setup" or "backup" or "restore" or "add" or "addFolder" or "player" or "addLauncher" or "linkSave" or "extras" or "art" or "music" or "shots" or "exportFolders" or "chooseJellyfin"
+         || op == "romOrganiser" && d.S("cmd") is "source" or "target";
         // Leave the WebView2 callback before a modal loop, then validate this request.
         if (mayPick) await Task.Yield();
         if (emulatorJob != null)
@@ -372,6 +389,8 @@ partial class Hub : Shell
         }
         if (installing && op is not ("save" or "dismiss")) throw new IOException("Wait for the update to finish.");
         if (switching && op is not ("save" or "dismiss")) throw new IOException("Wait for the player change to finish.");
+        if (organisingRoms && op is not ("dismiss" or "save" or "resumeMeta" or "backupStatus" or "full" or "romOrganiser"))
+            throw new IOException("Wait for the ROM organiser to finish.");
         if (HasMedia && op is "parkProfile" or "leaveProfile" or "installUpdate" or "restore" or "handoff")
         {
             ShowMediaMenu(); throw new IOException("Close the active media service first.");
@@ -436,6 +455,7 @@ partial class Hub : Shell
                     return true;
                 }
             case "setup": return await SetupCommand(d);
+            case "emulatorCare": return await EmulatorCare(d);
             case "exportFolders": return ExportFolders();
             case "previewSetting":
                 {
@@ -506,6 +526,20 @@ partial class Hub : Shell
                     if (!Library.Platforms.Contains(sys) || !lib.review.ContainsKey(id)) throw new Exception("Choose the game's platform.");
                     cfg.labels[id] = sys; break;
                 }
+            case "romOrganiser": return await OrganiseRoms(d);
+            case "firmware":
+                {
+                    string cmd = d.S("cmd"), folder = d.S("folder");
+                    var roots = cfg.sources.Select(s => s.path).ToArray();
+                    var programs = lib.detected.ToArray();
+                    if (cmd == "copy")
+                    {
+                        if (sessions.Any(x => x.game.kind == "rom")) throw new IOException("Close your emulator games before copying system files.");
+                        string choice = d.S("choice");
+                        return await Task.Run(() => FirmwareLibrary.CopyToEmulator(roots, programs, choice));
+                    }
+                    return await Task.Run(() => FirmwareLibrary.Request(cmd, folder, roots, programs));
+                }
             case "scan": return await Scan();
             case "save":
                 {
@@ -525,6 +559,14 @@ partial class Hub : Shell
                 if (!Env.Signal("ShowBoard")) throw new Exception("Open Vibe Pad to type with the controller.");
                 break;
             case "dismiss": mediaControlsOpen = false; Env.Signal("HideBoard"); break;
+            case "credits": return Credits.Catalog;
+            case "creditNotices": return await Credits.Notices(d.S("project"));
+            case "creditLink":
+                {
+                    string url = Credits.Destination(d.S("project"), d.S("action"));
+                    if (!Env.Test) Env.Start(url);
+                    return true;
+                }
             case "link":
                 {
                     string url = d.S("key") switch
@@ -581,10 +623,22 @@ partial class Hub : Shell
                 {
                     var paths = BrowseLocations("Select game folders or drives", d.S("path"));
                     if (paths.Length == 0) return null;
-                    Locations.AddFolders(cfg, paths, sys, d.B("deep", true)); Send(new { scanning = true }); break;
+                    var edit = ScanOptions();
+                    Locations.AddFolders(edit, paths, sys, d.B("deep", true));
+                    Send(new { scanning = true });
+                    return await Scan(edit);
                 }
             case "source": if (sys == "steam") cfg.steam = d.B("v"); else cfg.esde = d.B("v"); break;
-            case "unlink": cfg.sources.RemoveAll(p => p.path == d.S("path")); cfg.manual.Remove(d.S("path")); cfg.launchers.Remove(d.S("path")); break;
+            case "unlink":
+            {
+                string path = d.S("path");
+                var edit = ScanOptions();
+                int index = edit.sources.FindIndex(s => Locations.Same.Equals(s.path, path));
+                if (index >= 0) lib.Unlink(edit, index, currentPlayer);
+                edit.manual.RemoveAll(p => Locations.Same.Equals(p, path));
+                edit.launchers.RemoveAll(p => Locations.Same.Equals(p, path));
+                return await Scan(edit);
+            }
             case "player":
                 {
                     if (!Library.Platforms.Contains(sys)) throw new Exception("Select a platform.");
@@ -599,7 +653,7 @@ partial class Hub : Shell
             case "play":
                 {
                     var beforeMedia = mediaHwnd; var playing = HasMedia && await PlaybackAllowsPair();
-                    if (switching || installing || mediaHwnd != beforeMedia) throw new IOException("The player changed. Please launch the game again.");
+                    if (switching || installing || organisingRoms || emulatorJob != null || mediaHwnd != beforeMedia) throw new IOException("The player changed. Please launch the game again.");
                     if (!Current(d)) throw new IOException("Switch to the current player first.");
                     if (sessions.Any(x => x.busy)) throw new IOException("Wait for Save & switch to finish.");
                     MonitorGames();
@@ -626,6 +680,12 @@ partial class Hub : Shell
                         if (g.kind != "app") throw new Exception("Waiting for the game window.");
                         Library.Launch(g, cfg); return true;
                     }
+                    if (lib.fromCatalog)
+                    {
+                        if (g.kind != "steam" && !File.Exists(g.path)) throw new IOException("File is offline. Reconnect its drive and rescan.");
+                        if (g.kind == "rom" && (cfg.For(g) is not { } chosen || !Library.Available(chosen)))
+                            throw new IOException("Check the emulator and core for " + g.platform + " in Settings.");
+                    }
                     Library.CheckGameFile(g);
                     var owner = Profiles.Get(Profiles.Read(), currentPlayer);
                     bool hardcore = d.B("hardcore") || owner.B("hardcore");
@@ -635,7 +695,8 @@ partial class Hub : Shell
                     if (dolphin && DolphinInUse(sessions, currentPlayer))
                         throw new IOException("Save and close the current Dolphin game before starting another in the same player folder.");
                     string extra = g.kind == "rom" ? store.Arguments(currentPlayer, g, cfg, d.B("resume") && !hardcore, checkpoints, d.B("capture", true),
-                     d["approved"]?.GetValue<long>() ?? 0, video != null, d.B("emulatorUpscaling", owner.B("emulatorUpscaling", true)), Screen.FromControl(this).Bounds.Size) : "";
+                     d["approved"]?.GetValue<long>() ?? 0, video != null, d.B("emulatorUpscaling", owner.B("emulatorUpscaling", true)),
+                     Screen.FromControl(this).Bounds.Size, d.S("upscaleTarget")) : "";
                     var native = checkpoints && emulator != null ? store.NativeSession(currentPlayer, g, emulator.exe) : null;
                     string? automatic = d.B("automatic") && cfg.ludusavi != "" && g.kind != "app" ? BackupName(d, g) : null;
                     var p = Library.Launch(g, cfg, extra, video != null || d.B("retroFullscreen", true));
@@ -667,7 +728,7 @@ partial class Hub : Shell
                     if (session.proc?.CloseMainWindow() != true) throw new Exception("Return to the game and close it there."); return true;
                 }
         }
-        if (op is "add" or "addLauncher" or "addFolder" or "player" or "source" or "unlink" or "usePlayer" or "classify") { SaveSources(cfg); return await Scan(); }
+        if (op is "add" or "addLauncher" or "player" or "source" or "usePlayer" or "classify") { SaveSources(cfg); return await Scan(); }
         return null;
     }
 }

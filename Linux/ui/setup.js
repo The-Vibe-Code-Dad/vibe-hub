@@ -1,4 +1,56 @@
 // One shared library per Windows account. The host keeps the unsaved draft.
+// Rank only native suggestions. No assignment or download happens during discovery.
+const emulatorPicks = (() => {
+  const types = (games) => [...new Set(games.filter(g => g.online).map(g => g.path.split('.').pop().toUpperCase()))];
+  function caution(option, extensions) {
+    const note = option.note || '';
+    if (option.title === 'xemu' && extensions.some(ext => ['XBE', 'ISO'].includes(ext))) return 'Check XISO';
+    if (option.title === 'Vita3K' && extensions.some(ext => ['ZIP', 'VPK', 'PKG', 'VCI'].includes(ext)))
+      return 'Install in Vita3K first';
+    if (['RPCS3', 'shadPS4'].includes(option.title) && extensions.includes('PKG')) return 'Check package setup';
+    const supported = note.match(/Supported formats · ([^\r\n]+)/)?.[1].toUpperCase().split('|');
+    if (supported && extensions.some(ext => !['ZIP', '7Z', 'M3U'].includes(ext) && !supported.includes(ext)))
+      return 'Check format';
+    if (extensions.some(ext => ['NSZ', 'XCZ', 'NCZ', 'NUP'].includes(ext))) return 'Check format';
+    return /Check required firmware|Check the regional BIOS/.test(note) ? 'Check firmware' : '';
+  }
+  function ordered(system, games) {
+    const extensions = types(games);
+    function rank(o) {
+      if (!o.installed || !o.player) return o.install ? 4 : 5;
+      if (o.current) return 0;
+      if (caution(o, extensions)) return 3;
+      return o.recommended ? 1 : 2;
+    }
+    return [...(lib.suggestions[system] || [])].sort((a, b) => rank(a) - rank(b));
+  }
+  function summary(system, games) {
+    const choice = ordered(system, games).find(o => !['catalog', 'custom'].includes(o.key) || o.installed);
+    if (!choice || choice.title === 'Custom launcher')
+      return { label: 'No verified emulator · Choose a program', icon: 'settings-2' };
+    if (choice.key === 'example' && ['PlayStation 5', 'Xbox One'].includes(system))
+      return { label: 'Catalog only · ' + choice.title, icon: 'info', catalog: true };
+    const active = choice.current && choice.installed;
+    const warning = choice.install ? '' : caution(choice, types(games));
+    const status = active ? 'Selected' : choice.installed ? 'Installed' : choice.install ? 'Install available'
+      : choice.key === 'example' || choice.note?.startsWith('Manual setup') ? 'Manual setup' : 'Not detected';
+    return {
+      label: [choice.title, status, warning].filter(Boolean).join(' · '),
+      icon: active && !warning ? 'circle-check' : 'cpu',
+      active,
+    };
+  }
+  function gameButton(g) {
+    if (g.kind !== 'rom' || !g.online) return '';
+    const custom = lib.cfg.overrides?.[g.id];
+    if (custom) return option('extra-health', g.id, 'cpu', 'Game override', custom.exe.split(/[\\/]/).pop() + ' · ' + extraTools.health(g));
+    const pick = summary(g.platform, [g]);
+    const title = pick.catalog ? 'Compatibility' : pick.active ? 'System emulator' : pick.icon === 'settings-2' ? 'Emulator setup' : 'Suggested emulator';
+    return option('playerConfig', g.platform, pick.icon, title, pick.label);
+  }
+  return { ordered, summary, gameButton };
+})();
+
 const setupFlow = (() => {
   let page = 0,
     model,
@@ -221,7 +273,7 @@ const setupFlow = (() => {
          list = (m.choices || []).filter((o) => o.key !== 'custom' || p),
          found = list.find((o) => selected(o, p));
        const suggestion =
-         found || list.find((o) => o.recommended) || list.find((o) => o.installed) || list[0];
+         found || list.find(o => o.installed) || list.find(o => o.recommended) || list[0];
        let note = !m.rom
          ? 'Uses the existing launcher'
          : found
@@ -232,8 +284,9 @@ const setupFlow = (() => {
                ? (suggestion.installed ? 'Detected · ' : 'Suggested · ') + suggestion.title
                : 'Choose a compatible launcher';
        if (!m.online) note = 'Offline · Reconnect or relink';
-       else if (['PlayStation 4', 'PlayStation 5', 'Xbox Series X|S'].includes(m.system))
-         note = 'Catalog only · Test compatibility in Details';
+       else if (['PlayStation 5', 'Xbox One', 'Xbox Series X|S'].includes(m.system))
+         note = 'Catalog only · ' + (suggestion && suggestion.key !== 'catalog' ? suggestion.title : 'Check compatibility');
+       else if (m.rom && m.system === 'Switch 2' && !found && (!suggestion || suggestion.title === 'Custom launcher')) note = 'No verified emulator · Choose a program';
        else if (m.rom && !found) note = 'Needs setup · ' + note;
        else if (m.rom) note = 'Ready to test · ' + found.title;
        return sub(

@@ -19,10 +19,10 @@ const linux=fs.existsSync(path.join(root,'linux','app.py'));
 const origin = 'https://vibe-test.invalid';
 const files = new Map();
 for (const name of fs.readdirSync(path.join(root,'ui'))) {
-  if (/^[\w.-]+\.(?:js|css|woff2)$|^(?:guide|hub)\.html$/.test(name))
+  if (/^[\w.-]+\.(?:js|css|svg|woff2)$|^(?:guide|hub)\.html$/.test(name))
     files.set('/'+name, fs.readFileSync(path.join(root,'ui',name)));
 }
-const types = {html:'text/html', js:'text/javascript', css:'text/css', woff2:'font/woff2'};
+const types = {html:'text/html', js:'text/javascript', css:'text/css', woff2:'font/woff2', svg:'image/svg+xml'};
 const owner = 'test-profile', id = 'fixture-01', platform = 'Game Boy';
 const candidate = {
   key:'gambatte-test',title:'RetroArch · Gambatte',installed:true,
@@ -70,6 +70,25 @@ function installBridge({init,entry,checkpoint}) {
       log.push(structuredClone(msg));
       let response=null,error;
       switch(msg.op) {
+        case 'emulatorCare':{
+          const lib=entry.library,sys=msg.system||'Game Boy',current=lib.cfg.players[sys],choice=lib.suggestions[sys][0];
+          if(msg.profile!==entry.players.current){error='Wrong player';break}
+          if(msg.cmd==='review'){
+            response={key:'reviewed',plan:{system:msg.system,items:[{title:'RetroArch · Gambatte',component:'gambatte',source:'buildbot.libretro.com',system:sys,version:'1.22.2'}],
+              manual:['Other'],bytes:438000000,available:!!current,current,defaults:current,sameProgram:true,supported:true,automatic:!!window.testPreset}};
+            break
+          }
+          if(msg.key!=='reviewed'){error='Stale plan';break}
+          if(window.failCare){error='Network interrupted';break}
+          if(window.waitCare){window.waitId=msg.id;send({emulatorProgress:'Checking core · 25%'});return}
+          if(msg.cmd==='controls')window.testPreset=!window.testPreset;
+          response=msg.wizard?structuredClone(lib):lib;
+          if(msg.cmd==='setup'){
+            response.cfg.players[sys]={exe:'Z:\\Tests\\retroarch.exe',args:'"{rom}"'};
+            response.suggestions[sys]=[{...choice,installed:true,install:false,player:response.cfg.players[sys],current:true}]
+          }
+          break;
+        }
         case 'installPlayer':{
           const lib=entry.library,sys=msg.system;
           if(msg.key!=='install-key'||msg.profile!==entry.players.current)error='Invalid install';
@@ -92,7 +111,9 @@ function installBridge({init,entry,checkpoint}) {
             choice.install=false;choice.installed=true;choice.player={exe:'Demo',args:'Demo'};
             cfg.players['Game Boy']=choice.player;
           }
-          response={cfg,pending:[],apps:[],review:0,matches:[{system:'Game Boy',online:1,rom:true,count:1,choices:[choice]}]};
+          const deck='F:\\Emulation\\roms';
+          if(msg.cmd==='deck'&&msg.expected===deck)cfg.sources.push({path:deck,deep:true});
+          response={deck,cfg,pending:[],apps:[],review:0,matches:[{system:'Game Boy',online:1,rom:true,count:1,choices:[choice]}]};
           break;
         }
         case 'init':response=init;break;
@@ -204,6 +225,77 @@ async function checkBlocked(page,mode) {
 const cases=[];
 const test=(name,mode,run)=>cases.push({name,mode,run});
 if(!baseline){
+  test('EmuDeck · keyboard link is staged and Back returns to Game folders','install',async page=>{
+    await page.evaluate(()=>setupFlow.run('start'));
+    const link=page.locator('[data-a=setup-deck]');
+    await link.focus();await page.keyboard.press('Enter');
+    await page.locator('[data-a=setup-relink]').waitFor();
+    assert.equal(await page.evaluate(()=>lib.cfg.sources.length),0);
+    assert.ok((await calls(page)).some(m=>m.op==='setup'&&m.cmd==='deck'&&m.expected.endsWith('roms')));
+    await key(page,'b');
+    assert.ok((await calls(page)).some(m=>m.op==='setup'&&m.cmd==='cancel'));
+  });
+  test('Setup · review, cancel a batch, retry and finish later','install',async page=>{
+    await page.evaluate(()=>setupFlow.run('start'));
+    for(const a of ['apps','review','careDraft'])await page.locator('[data-a=setup-'+a+']').first().click();
+    const apply=page.locator('[data-a=setup-careAction][data-v=setup]');
+    await apply.waitFor();
+    assert.match((await describeDialog(page)).text,/438 MB/);
+    assert.equal((await calls(page)).filter(m=>m.op==='emulatorCare'&&m.cmd!=='review').length,0);
+    assert.ok(await apply.evaluate(b=>b===document.activeElement));
+    await key(page,'down');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.a),'setup-careGroup');
+    await key(page,'a');assert.equal(await apply.count(),0);
+    await key(page,'a');await key(page,'up');
+    assert.ok(await apply.evaluate(b=>b===document.activeElement));
+    await page.evaluate(()=>window.waitCare=true);
+    await key(page,'a');await page.locator('[data-emu-progress]').waitFor();
+    assert.match((await describeDialog(page)).text,/25%/);
+    await key(page,'b');await apply.waitFor();
+    assert.ok(await apply.evaluate(b=>b===document.activeElement));
+    await page.evaluate(()=>{window.waitCare=false;window.failCare=true});
+    await key(page,'a');await page.locator('[role=alert]').waitFor();
+    await page.evaluate(()=>window.failCare=false);
+    await page.locator('[data-a=setup-careApply]').click();await apply.click();
+    await page.locator('[data-a=setup-finish]').waitFor();
+    assert.match((await describeDialog(page)).text,/Ready to test/);
+    assert.equal(await page.evaluate(()=>Object.keys(lib.cfg.players).length),0);
+    assert.ok((await calls(page)).every(m=>m.op!=='emulatorCare'||m.wizard===true));
+  });
+  test('Maintenance · Select, D-pad, safe cancel, toggle and focus restoration','ready',async page=>{
+    await page.evaluate(()=>config('Game Boy'));
+    await page.locator('[data-a=setup-careSystem]').focus();
+    await key(page,'a');
+    const control=page.locator('[data-a=setup-careAction][data-v=controls]');
+    await control.waitFor();
+    assert.ok(await control.evaluate(b=>b===document.activeElement));
+    await key(page,'a');await page.locator('button[data-v=controls]:has-text("On")').waitFor();
+    await key(page,'down');
+    assert.ok(['update','repair'].includes(await page.evaluate(()=>document.activeElement.dataset.v)));
+    const action=await page.evaluate(()=>document.activeElement.dataset.v);
+    await key(page,'a');
+    assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'Cancel');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.v),action);
+    assert.equal((await calls(page)).filter(m=>m.op==='emulatorCare'&&['update','repair'].includes(m.cmd)).length,0);
+    await page.locator('[data-v=reset][data-a=setup-careAction]').click();
+    await page.locator('[data-a=setup-careApply]').click();
+    await control.waitFor();
+    await key(page,'b');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.a),'setup-careSystem');
+    assert.ok((await calls(page)).some(m=>m.cmd==='reset'&&m.profile===owner));
+  });
+  test('Quick setup · keyboard review and return to Settings','install',async page=>{
+    await page.evaluate(()=>settings('Emulators'));
+    await page.locator('[data-a=setup-careAll]').focus();await page.keyboard.press('Enter');
+    await page.locator('[data-a=setup-careAction]').waitFor();await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.a),'setup-careAll');
+    await page.keyboard.press('Enter');await page.locator('[data-a=setup-careAction]').waitFor();
+    await page.keyboard.press('Enter');
+    await page.locator('[data-a=setup-careAll]').waitFor();
+    assert.ok(await page.evaluate(()=>lib.cfg.players['Game Boy']?.exe.endsWith('retroarch.exe')));
+    assert.equal(plays(await calls(page)).length,0);
+  });
   test('Recommended · game setup needs an explicit click and never auto-launches','install',async page=>{
     await pressPrimary(page);
     assert.match((await describeDialog(page)).text,/Recommended/);

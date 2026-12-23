@@ -20,7 +20,7 @@ partial class PadWindow
     }
     bool GuideStep(bool connected, PadState p, int rising, long now)
     {
-        if (now >= guideCheck)
+        if (now >= guideCheck || !guideActive && Env.Active("GuideVisible"))
         {
             if (logoChanged.WaitOne(0)) settings["guideLogo"] = GuideButtonSetting.Logo;
             guideCheck = now + (guideActive || now < waitGuide ? 16 : 55);

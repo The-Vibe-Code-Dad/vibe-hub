@@ -34,7 +34,7 @@ sealed class BatteryAlerts
 sealed class PowerToast : Form
 {
     readonly Timer dismiss = new() { Interval = 4000 };
-    bool critical;
+    bool critical, update;
     string detail = "";
     public PowerToast()
     {
@@ -61,10 +61,21 @@ sealed class PowerToast : Form
     }
     public void Warn(Rectangle area, string level, string family)
     {
-        dismiss.Stop(); critical = BatteryAlerts.Band(level) == "Empty";
+        update = false; critical = BatteryAlerts.Band(level) == "Empty";
         var model = family switch { "xbox" => "Xbox", "ps" => "PlayStation", "switch" => "Switch", _ => "" };
         var source = GuidePower.Percent(level) != null ? level : model;
         detail = (source == "" ? "" : source + "  ·  ") + (critical ? "Connect power now" : "Connect power soon");
+        Present(area);
+    }
+    public void NotifyUpdate(Rectangle area, string version)
+    {
+        update = true; critical = false;
+        detail = $"VibeHub & Pad  ·  v{version}";
+        Present(area);
+    }
+    void Present(Rectangle area)
+    {
+        dismiss.Stop();
         float scale = Math.Clamp(area.Height / 960f, 1f, 2.8f);
         int w = (int)(320 * scale), h = (int)(72 * scale);
         Bounds = new Rectangle(area.Left + (area.Width - w) / 2, area.Bottom - h - area.Height / 16, w, h);
@@ -81,10 +92,20 @@ sealed class PowerToast : Form
         using var label = new Font("Segoe UI", 14, FontStyle.Regular, GraphicsUnit.Pixel);
         using var muted = new SolidBrush(Color.FromArgb(207, 205, 225));
         g.FillRectangle(accent, 0, 0, 4, 72);
-        g.DrawRectangle(outline, 21, 27, 29, 17);
-        g.FillRectangle(accent, 53, 32, 3, 7);
-        g.FillRectangle(accent, 24, 30, critical ? 3 : 7, 11);
-        g.DrawString(critical ? "Controller battery critical" : "Controller battery low", heading, Brushes.White, 68, 11);
+        if (update)
+        {
+            g.DrawLine(outline, 36, 21, 36, 39);
+            g.DrawLines(outline, new Point[] { new(28, 32), new(36, 40), new(44, 32) });
+            g.DrawLines(outline, new Point[] { new(23, 40), new(23, 47), new(49, 47), new(49, 40) });
+        }
+        else
+        {
+            g.DrawRectangle(outline, 21, 27, 29, 17);
+            g.FillRectangle(accent, 53, 32, 3, 7);
+            g.FillRectangle(accent, 24, 30, critical ? 3 : 7, 11);
+        }
+        string title = update ? "Update available" : critical ? "Controller battery critical" : "Controller battery low";
+        g.DrawString(title, heading, Brushes.White, 68, 11);
         g.DrawString(detail, label, muted, 69, 38);
     }
     protected override void Dispose(bool disposing) { if (disposing) dismiss.Dispose(); base.Dispose(disposing); }

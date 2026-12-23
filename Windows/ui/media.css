@@ -1,5 +1,4 @@
-.stream-art,
-.landing .tile .stream-art {
+.stream-art {
   background: var(--tone);
   background:
     radial-gradient(ellipse at 98% 0%, color-mix(in srgb, var(--tone), white 24%), transparent 73%),

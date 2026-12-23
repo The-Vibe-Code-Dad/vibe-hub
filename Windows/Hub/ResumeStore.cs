@@ -82,6 +82,22 @@ sealed class ResumeStore
         ReplaceFile(Path.Combine(root, "links.json"), JsonSerializer.SerializeToUtf8Bytes(linked));
     }
     public bool HasLink(string owner, string id) => linked.ContainsKey(Key(owner, id));
+    internal static string[] RetroGuideBindings(string exe, bool reserveLogo)
+    {
+        if (!reserveLogo) return [];
+        string config = Path.Combine(Path.GetDirectoryName(exe) ?? "", "retroarch.cfg");
+        string driver = "xinput";
+        if (File.Exists(config))
+        {
+            foreach (var line in File.ReadLines(config))
+            {
+                var match = Regex.Match(line, "^\\s*input_joypad_driver\\s*=\\s*\\\"?([a-zA-Z0-9_]+)", RegexOptions.IgnoreCase);
+                if (match.Success) { driver = match.Groups[1].Value; break; }
+            }
+        }
+        return driver.Equals("xinput", StringComparison.OrdinalIgnoreCase) ?
+         ["input_menu_toggle_btn = \"31\""] : [];
+    }
     static string Emulator(Title game, Setup cfg) => game.kind == "rom" ? cfg.For(game)?.exe ?? "" : "";
     static string App(string path) => Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
     static string? DiscId(Title g)
@@ -209,17 +225,20 @@ sealed class ResumeStore
     }
     public string Slot(string owner, Title g) => StateDir(owner, g);
     public string Arguments(string owner, Title g, Setup cfg, bool resume, bool autoState, bool capture = true, long approved = 0, bool withVideo = false,
-     bool upscale = true, Size display = default)
+     bool upscale = true, Size display = default, string upscaleTarget = "")
     {
         var chosen = resume ? Find(owner, g, cfg) : null;
         if (chosen?.incompatible == true) throw new IOException("Checkpoint belongs to a different emulator or core version. Use the original version to resume.");
         if (chosen?.shared == true && approved != chosen.written && autoState) throw new IOException("Review the shared state before loading it.");
         var app = App(Emulator(g, cfg)); var args = cfg.For(g)?.args ?? "";
+        bool preset = EmulatorControls.Enabled(cfg, g);
+        int height = upscale ? Library.UpscaleHeight(upscaleTarget) : 0;
         if (app == "dolphin")
         {
             string extra = " -C Dolphin.Interface.PauseOnFocusLost=" + (GuideButtonSetting.PauseGames ? "True" : "False");
-            if (upscale) extra += Library.ScaleArguments(app, args);
+            if (upscale) extra += Library.ScaleArguments(app, args, height);
             if (Regex.IsMatch(args, @"(?:^|\s)(?:-u|--user|--save_state)(?:\s|=)")) throw new IOException("Remove custom Dolphin user and state paths to keep player folders separate.");
+            if (preset) EmulatorControls.SeedDolphin(DolphinHome(owner), g.platform, Controller.SingleXInputSlot());
             extra += " --user=\"" + Directory.CreateDirectory(DolphinHome(owner)).FullName + "\"";
             if (autoState)
             {
@@ -239,7 +258,7 @@ sealed class ResumeStore
             string saveDir = Directory.CreateDirectory(StateDir(owner, g)).FullName;
             string staging = Directory.CreateDirectory(Path.Combine(saveDir, "mGBA")).FullName;
             var extra = " -C \"savegamePath=" + saveDir + "\" -C \"savestatePath=" + staging + "\"";
-            if (upscale) extra += Library.ScaleArguments(app, args);
+            if (upscale) extra += Library.ScaleArguments(app, args, g.platform == "Game Boy Advance" ? height : 0);
             extra += " -C pauseOnFocusLost=" + (GuideButtonSetting.PauseGames ? "1" : "0");
             if (autoState && chosen is { mode: "mgba", shared: false } stateFile)
             {
@@ -248,7 +267,8 @@ sealed class ResumeStore
             }
             return extra;
         }
-        if (app != "retroarch") return "";
+        if (app != "retroarch") return (upscale ? Library.ScaleArguments(app, args, height) : "") +
+         (preset && g.platform == "PSP" ? EmulatorControls.Psp(root, owner, args) : "");
         if (args.Contains("--appendconfig") || args.Contains("--savestate") || Regex.IsMatch(args, @"(?:^|\s)(?:-s|-S|--save|--state)(?:\s|=)"))
             throw new IOException("Remove the custom save or state path from the RetroArch arguments to keep saves separate.");
         string dir = Directory.CreateDirectory(StateDir(owner, g)).FullName;
@@ -281,26 +301,25 @@ sealed class ResumeStore
         if (autoState) ReplaceFile(stamp, Encoding.UTF8.GetBytes(fingerprint));
         var path = Path.Combine(dir, "vibe.cfg");
         var video = new List<string>();
-        var shader = upscale ? Library.ScaleRetro(cfg.For(g)!, dir, display, video) : "";
+        var shader = upscale ? Library.ScaleRetro(cfg.For(g)!, dir, display, video, height) : "";
         if (!upscale && withVideo && Path.GetExtension(g.path).ToLowerInvariant() is ".gb" or ".gbc" or ".gba")
             video.AddRange(["video_force_aspect = \"true\"", "aspect_ratio_index = \"22\""]);
         string saves = "savefile_directory = \"" + dir.Replace('\\', '/') + "\"\nsort_savefiles_enable = \"false\"\nsort_savefiles_by_content_enable = \"false\"\nsavefiles_in_content_dir = \"false\"";
         File.WriteAllLines(path, [
-         saves,
-            "history_list_enable = \"false\"",
-            .. video,
-            withVideo ? "video_fullscreen = \"true\"\nvideo_windowed_fullscreen = \"true\"\nui_menubar_enable = \"false\"" : "ui_menubar_enable = \"true\"",
-            "state_slot = \"-1\"",
-            "savestate_auto_index = \"false\"",
-            "config_save_on_exit = \"false\"",
-            "pause_nonactive = \"" + (GuideButtonSetting.PauseGames ? "true" : "false") + "\"",
-            "savestate_auto_save = \"" + (autoState ? "true" : "false") + "\"",
-            "savestate_auto_load = \"" + (load ? "true" : "false") + "\"",
-            "savestate_directory = \"" + dir.Replace('\\', '/') + "\"",
-            "savestates_in_content_dir = \"false\"",
-            "sort_savestates_enable = \"false\"",
-            "sort_savestates_by_content_enable = \"false\"",
-            "savestate_thumbnail_enable = \"" + (capture ? "true" : "false") + "\""
+         saves,"history_list_enable = \"false\"",
+   ..FirmwareLibrary.RetroLaunch(g,cfg),
+   ..video,
+   // "nul" falls back to the controller profile and re-enables the Xbox
+   // logo. Button 31 is outside the 0..10 range of RetroArch XInput.
+   // Keep keyboard F1, custom drivers and standalone RetroArch untouched.
+   ..(preset?EmulatorControls.Retro(cfg.For(g)!,Controller.SingleXInputSlot()):Array.Empty<string>()),
+   ..RetroGuideBindings(Emulator(g,cfg),GuideButtonSetting.Logo),
+   withVideo?"video_fullscreen = \"true\"\nvideo_windowed_fullscreen = \"true\"\nui_menubar_enable = \"false\"":"ui_menubar_enable = \"true\"",
+   "state_slot = \"-1\"","savestate_auto_index = \"false\"",
+   "config_save_on_exit = \"false\"","pause_nonactive = \""+(GuideButtonSetting.PauseGames?"true":"false")+"\"","savestate_auto_save = \""+(autoState?"true":"false")+"\"",
+   "savestate_auto_load = \""+(load?"true":"false")+"\"","savestate_directory = \""+dir.Replace('\\','/')+"\"",
+   "savestates_in_content_dir = \"false\"","sort_savestates_enable = \"false\"","sort_savestates_by_content_enable = \"false\"",
+   "savestate_thumbnail_enable = \""+(capture?"true":"false")+"\""
         ]);
         return " --appendconfig=\"" + path + "\"" + shader;
     }

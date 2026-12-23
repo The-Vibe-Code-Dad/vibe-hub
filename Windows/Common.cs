@@ -124,6 +124,7 @@ static class Env
                         if (proc.Id != Environment.ProcessId && proc.MainModule?.FileName == Environment.ProcessPath) Native.AllowSetForegroundWindow(proc.Id);
                     }
                     catch { }
+            if (name == "Hub" && Environment.GetCommandLineArgs().Contains("--updates")) Signal("ReviewUpdate");
             Signal("Open" + name); return;
         }
         using var main = factory();

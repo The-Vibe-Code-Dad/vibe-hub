@@ -25,12 +25,23 @@ const updates = (() => {
   function error(e) {
     panel('circle-alert', 'Update unavailable', e.message || 'Try again later.', retry());
   }
+  function request() {
+    if (modal === 'updates') return;
+    if (!window.profileScope || !P || (modal && !['quick', 'settings', 'notes'].includes(modal)))
+      return toast('Finish this step, then choose Menu → Update.');
+    return check();
+  }
   async function check() {
     if (checking || installing) return;
     if (modal !== 'updates') {
       const from = modal;
-      backTo = () =>
-        from === 'quick' ? quick() : from === 'notes' ? extraTools.run('notes', '') : settings('System');
+      backTo = () => {
+        if (!from) return close();
+        if (from === 'quick') quick();
+        else if (from === 'notes') extraTools.run('notes', '');
+        else settings('System');
+        dialog.querySelector('[data-a="checkUpdate"]')?.focus();
+      };
     }
     checking = true;
     panel(
@@ -76,6 +87,7 @@ const updates = (() => {
           'primary'
         ) + btn('back', '', '', 'Later')
       );
+      dialog.querySelector('.software-update [data-a="back"]').focus();
     } catch (e) {
       if (current.isConnected) error(e);
     } finally {
@@ -118,5 +130,5 @@ const updates = (() => {
     dialog.querySelector('.update-icon + div h2').textContent =
       value === 100 ? 'Verifying package…' : 'Downloading ' + offer.latest + ' · ' + value + '%';
   }
-  return { check, install, progress };
+  return { request, check, install, progress };
 })();

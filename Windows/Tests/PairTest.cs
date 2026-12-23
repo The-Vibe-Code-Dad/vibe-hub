@@ -6,6 +6,11 @@ static class PairTest
     static int Main(string[] args)
     {
         if (!Env.Test || string.IsNullOrEmpty(Environment.GetEnvironmentVariable("VIBE_TEST_DATA"))) return 2;
+        if (args is ["--input-child"] && Console.IsInputRedirected)
+        {
+            Console.ReadLine();
+            return 42;
+        }
         if (args is ["--library-checks"] or ["-test", _] or ["--test-retro", _, _, _])
         {
             Verify.Main(args.Length == 1 ? Array.Empty<string>() : args);
@@ -14,8 +19,19 @@ static class PairTest
         if (args is ["--flow-checks"]) return Hub.CheckFlow();
         if (args is ["--dolphin-pointer"]) return DolphinPointerTests.Run();
         if (args is ["--picker-checks"]) return Hub.CheckPickers();
+        if (args is ["--controller-pointer"]) return ControllerPointerTests.Run();
         if (args is ["--emulators", ..]) return EmulatorChecks.Run(args.Skip(1).ToArray()).GetAwaiter().GetResult();
+        if (args is ["--profile-checks"]) return ProfileChecks.Run();
+        if (args is ["--firmware-checks"]) return FirmwareLibrary.CheckRouting();
+        if (args is ["--pause-checks"]) return PauseChecks.Run();
+        if (args is ["--pause-pulse"]) return PauseChecks.Pulse();
+        if (args is ["--credit-checks"]) { CreditChecks.Run().GetAwaiter().GetResult(); return 0; }
         if (args is ["--guide-checks"]) return GuideChecks.Run();
+        if (args is ["--notice-popup"])
+        {
+            Environment.SetEnvironmentVariable("VIBE_NOTICE_TEST", "1");
+            return Trial.RunHidden();
+        }
         if (args is ["--tv-sections"]) { Hub.CheckTVSections("tv-" + Guid.NewGuid().ToString("N")); return 0; }
         if (args.Length == 0 && Environment.GetEnvironmentVariable("VIBE_PAIR_CHILD") == null) return Trial.RunHidden();
         var desk = args.Length == 2 ? args[1] : Environment.GetEnvironmentVariable("VIBE_PAIR_CHILD") ?? "";
@@ -24,6 +40,8 @@ static class PairTest
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         try
         {
+            if (Environment.GetEnvironmentVariable("VIBE_NOTICE_TEST") == "1")
+                return UpdateNoticeChecks.Popup();
             if (args.Length == 0 || args is ["--fullscreen"] && Environment.GetEnvironmentVariable("VIBE_JELLYFIN_CHECK") == "1")
             {
                 using var sample = new Form
@@ -103,12 +121,17 @@ partial class Hub
                 url = $"http://127.0.0.1:{port}/"
             })!;
             await Request("openMedia", data);
-            await Task.Delay(1250); WatchMedia(); DiscoverVideo();
+            // Wait for the current Edge window to load the fixture, not a fixed startup delay.
+            await WaitUntil(() =>
+            {
+                WatchMedia(); DiscoverVideo(); return guideVideo is { Valid: true } w &&
+             w.Pid == browser?.Id && w.CurrentTitle.Contains("Local playback");
+            }, 15000);
             var external = guideVideo!;
-            Expect(external.Valid && external.Pid == browser!.Id && external.Title.Contains("Local playback"), "Dedicated Edge window shows local video");
+            Expect(external.Valid && external.Pid == browser!.Id && external.CurrentTitle.Contains("Local playback"), "Dedicated Edge window shows local video");
             var large = external.Bounds;
             await Request("play", play);
-            await WaitUntil(() => picture == "video" && guideGame?.Valid == true);
+            await WaitUntil(() => picture == "video" && guideGame?.Valid == true, 15000);
             await Task.Delay(1200); WatchMedia(); CheckInsetOrder();
             Expect(guideGame!.Bounds == guideScreen.Bounds && guideTarget == guideGame.H && external.Above(guideGame) &&
               external.Bounds.Width < large.Width * .6 && videoIdentity(), "External player stays in the inset above a full-screen window");
@@ -129,6 +152,18 @@ partial class Hub
         try
         {
             var player = "dev-player";
+            if (Environment.GetEnvironmentVariable("VIBE_CARE_CHECKS") == "1")
+            {
+                await CheckEmulatorCare(); Environment.ExitCode = 0; return;
+            }
+            if (Environment.GetEnvironmentVariable("VIBE_ROM_CHECKS") is { } romMode)
+            {
+                await CheckRomOrganiser(romMode); Environment.ExitCode = 0; return;
+            }
+            if (Environment.GetEnvironmentVariable("VIBE_STARTUP_CHECKS") is "smoke" or "bridge")
+            {
+                await CheckStartup(); Environment.ExitCode = 0; return;
+            }
             if (Environment.GetEnvironmentVariable("VIBE_JELLYFIN_CHECK") == "1")
             {
                 await CheckJellyfin(player); Environment.ExitCode = 0; return;
@@ -230,7 +265,7 @@ partial class Hub
             lib.games["dummy"] = title;
             await Request("play", request);
             Expect(sessions.Count == 1 && stream.Bounds == before && pendingVideo != null, "Waits for verified window before moving video");
-            await WaitUntil(() => picture == "video");
+            await WaitUntil(() => picture == "video", 15000);
             var game = guideGame!; var video = guideVideo!;
             using (var bridge = Process.GetCurrentProcess())
             {
@@ -244,11 +279,41 @@ partial class Hub
                 }
                 finally { tracked.proc = proc; tracked.runtime = null; }
             }
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            {
+                using var beat = EventWaitHandle.OpenExisting(Env.Name(Environment.GetEnvironmentVariable("VIBE_PAIR_CHILD") + "Heartbeat"));
+                Expect(beat.WaitOne(500), "Independent test game has an active frame timer");
+                using (var hold = OfflinePause.TestChild(game))
+                {
+                    beat.Reset();
+                    Expect(hold.Live && !beat.WaitOne(370), "Offline pause stops the test game only");
+                }
+                Expect(beat.WaitOne(1500), "Disposing the Guide pause returns game input");
+                using (var lost = OfflinePause.TestChild(game))
+                {
+                    beat.Reset();
+                    Expect(beat.WaitOne(10000) && !lost.Live, "Unresponsive Guide releases the pause automatically");
+                }
+            }
             var expected = GuideWindow.Inset(screen.WorkingArea, 2, 0);
             await Task.Delay(1100); CheckInsetOrder();
             Expect(game.Valid && game.Bounds == screen.Bounds && game.Pid == sessions.Single().proc!.Id, "Only the requested process fills its display");
             Expect(guideTarget == game.H && video.Above(game) && video.H == handle && video.Bounds == expected, "Video moves above the game at the saved corner and size, game gets controls");
             Expect(await Clock() > start, "Playback advances without restarting");
+            Close();
+            Expect(TrayHidden && !IsDisposed && HasPairControls && guideTray != null && !guideSuspended,
+              "Closing the library preserves the same pair in the tray");
+            Expect(video.Above(game) && stream.Handle == handle && video.Bounds == expected && await Clock() > start,
+              "Same player stays above game with library hidden");
+            Expect(!stickShortcuts && !PairInput(true, stick), "In-game right stick is reserved for gameplay by default");
+            Open();
+            Expect(Visible && !TrayHidden && guideSuspended, "Opening the library from the tray parks the pair");
+            Close();
+            await WaitUntil(() => !guideSuspended || Visible, 3000);
+            Trial.Log($"Tray reopen hidden={TrayHidden} suspended={guideSuspended} pair={HasPairControls} above={video.Above(game)} target={guideTarget == game.H} mode={picture} parked={parkedKey != ""} owner={guideOwner == currentPlayer} gameValid={game.Valid} videoValid={video.Valid} warning={guideWarning}");
+            Expect(TrayHidden && !guideSuspended && HasPairControls && video.Above(game) && guideTarget == game.H,
+              "Closing the library restores the parked inset and game controls");
+            base.Open();
             Preference(true, 1); Preference(false, 2);
             gamePref = ""; guideDisplay = ""; LoadDisplay(game.H);
             Expect(corner == 1 && size == 2, "Reloads saved per-game layout");
@@ -274,7 +339,7 @@ partial class Hub
             mediaOwner = player;
             await WaitUntil(() => WindowFor(sessions[0])?.ReadyForPlay == true);
             await Request("play", request);
-            await WaitUntil(() => picture == "video");
+            await WaitUntil(() => picture == "video", 15000);
             var remaining = guideGame!;
             stream.Close(); stream = null; EndMedia();
             Expect(remaining.Valid && guideTarget == remaining.H && picture == "none", "Closing video returns controls to running game");
@@ -293,12 +358,13 @@ partial class Hub
                         if (guideCheckAt != 0 || drawer?.Visible != true || !remaining.Valid) throw new Exception("Guide interrupted checkpoint input");
                         await Task.Delay(16);
                     }
+                    guideFocusDeadline = 0; // Even a long save gets a fresh focus interval.
                     throw new IOException("fixture save failed");
                 });
             }
             catch (IOException e) when (e.Message == "fixture save failed") { }
             GuideInput();
-            Expect(!routingControls && remaining.Valid && drawer?.Visible == true, "Guide suspends input during save and discards queued actions on failure");
+            Expect(!routingControls && remaining.Valid && drawer?.Visible == true && guideFocusDeadline > Environment.TickCount64, "Guide suspends input during save and discards queued actions on failure");
             guideButtons["backAll"].Set(); GuideInput();
             Expect(drawer?.Visible == false && remaining.Valid, "Guide accepts fresh controls after a failed checkpoint and keeps the game open");
             sessions[0].proc!.CloseMainWindow();

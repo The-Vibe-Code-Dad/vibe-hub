@@ -26,8 +26,13 @@ partial class Hub
             }));
             Check();
             if (!Library.Available(picked)) throw new IOException("Emulator or core unavailable. Scan again.");
-            var next = Options(settings) with { players = new(settings.players), overrides = new(settings.overrides) };
-            if (only) next.overrides[id] = picked; else next.players[system] = picked;
+            var next = Options(settings) with { players = new(settings.players), overrides = new(settings.overrides), controllerPresets = new(settings.controllerPresets) };
+            if (only) next.overrides[id] = picked;
+            else
+            {
+                next.players[system] = picked;
+                if (EmulatorControls.Supports(system, picked)) next.controllerPresets!.TryAdd(system, true);
+            }
             var snapshot = new Setup();
             Apply(snapshot, next);
             var choices = new Library { detected = new(source.detected) };

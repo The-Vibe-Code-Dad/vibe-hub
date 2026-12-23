@@ -99,19 +99,68 @@ const btn = (a, v, ic, txt = '', cl = '', title = '') =>
   `<button ${data(a, v)} class="${cl} ${txt ? '' : 'square'}" ${title ? `aria-label="${q(title)}" title="${q(title)}"` : ''}>${ic ? icon(ic, 20) : ''}${q(txt)}</button>`;
 const option = (a, v, ic, title, sub = '', on = false) =>
   `<button ${data(a, v)} class="opt ${on ? 'active' : ''}">${icon(ic, 22)}<div class="grow">${q(title)}${sub ? `<small>${q(sub)}</small>` : ''}</div></button>`;
+const platformLabel = name => name === 'PlayStation' ? 'PlayStation (PS1)' : name;
+function libraryMatch(g, text) {
+  const alias = text.replace(/[ -]/g, '');
+  if (g.platform === 'PlayStation' && ['ps1', 'psx', 'psone', 'playstation1'].includes(alias)) return true;
+  if (marks[g.platform] === alias) return true;
+  return [g.name, nm(g), g.platform, g.path?.split(/[\\/]/).pop(), P.meta[g.id]?.notes]
+    .join(' ').toLowerCase().includes(text);
+}
 const select = (id, items, value) =>
-  `<select id="${id}" aria-label="${id}">${items.map((x) => `<option ${x == value ? 'selected' : ''} value="${q(x)}">${q(x)}</option>`).join('')}</select>`;
+  `<select id="${id}" aria-label="${id}">${items.map((x) => `<option ${x == value ? 'selected' : ''} value="${q(x)}">${q(id === 'filter' ? platformLabel(x) : x)}</option>`).join('')}</select>`;
 const sect = (title, tail = '') => `<div class="section row between"><h2>${q(title)}</h2>${tail}</div>`;
 const empty = (ic, t, body = '', action = '') =>
   `<div class="empty">${icon(ic, 40)}<h2>${q(t)}</h2><p>${q(body)}</p>${action}</div>`;
 const avatar = (p) => picker.avatar(p);
+// The host has already checked source removal, content and owner. Both copies
+// may have activity from the period when they were linked independently.
+function mergeDriveHistory() {
+  if (!P || P.id !== lib.driveOwner || !lib.driveAliases) return false;
+  const aliases = new Map(Object.entries(lib.driveAliases));
+  if (!aliases.size) return false;
+  let changed = false;
+  function mergeIds(ids) {
+    if (!Array.isArray(ids) || !ids.some((id) => aliases.has(id))) return;
+    const unique = new Set(ids.map((id) => aliases.get(id) || id));
+    ids.length = 0;
+    for (const id of unique) ids.push(id);
+    changed = true;
+  }
+  for (const ids of [P.fav, P.dock, P.hidden, P.quickHidden, ...Object.values(P.orders)]) mergeIds(ids);
+  for (const folder of P.folders) mergeIds(folder.ids);
+  for (const row of P.log) {
+    if ((!row.owner || row.owner === P.id) && aliases.has(row.id)) {
+      row.id = aliases.get(row.id);
+      changed = true;
+    }
+  }
+  for (const [copy, original] of aliases) {
+    if (!P.meta[copy]) continue;
+    const previous = P.meta[original] || {};
+    const combined = { ...P.meta[copy], ...previous };
+    if (P.meta[copy].notes && P.meta[copy].notes !== previous.notes) {
+      combined.notes = [previous.notes, P.meta[copy].notes].filter(Boolean).join('\n\n');
+    }
+    if (previous.shots && P.meta[copy].shots) {
+      combined.shots = [...new Set([...previous.shots, ...P.meta[copy].shots])];
+    }
+    P.meta[original] = combined;
+    delete P.meta[copy];
+    changed = true;
+  }
+  return changed;
+}
 function setLib(v) {
   lib = { suggestions: {}, review: {}, counts: {}, ...v };
   G = lib.games;
   byID = Object.fromEntries(G.map((g) => [g.id, g]));
+  if (mergeDriveHistory()) save();
 }
 const save = () => api('save', { v: P });
 function useDb(raw) {
+  scannedSystems.clear();
+  emulatorOrigin = null;
   homeFocus.clear();
   classicPositions.clear();
   classicGroup = null;
@@ -120,6 +169,7 @@ function useDb(raw) {
   db.players = db.players.map((x) => ({ ...player(), ...x }));
   P = db.players.find((x) => x.id == db.current) || db.players[0];
   db.current = P.id;
+  mergeDriveHistory();
   integrations.enter();
   media.init();
   checkpoints = {};
@@ -154,10 +204,10 @@ function cover(g, caption = '') {
     c = covers[Math.max(0, i) % covers.length];
   return `<div class="cover${displayTools.parts(g) ? ' dt-stack' : ''}" data-cover-for="${q(g.id)}" style="--c1:${c[0]};--c2:${c[1]}"><div class="pattern"></div>${
     art
-      ? `<img loading="lazy" class="art" src="${art}">`
+      ? `<img loading="lazy" class="art" alt="" src="${art}">`
       : logo
-        ? `<img class="logo" src="${logo}">`
-        : `<div class="monogram${caption.length > 20 ? ' long' : ''}">${q(
+        ? `<img class="logo" alt="" src="${logo}">`
+        : `<div aria-hidden="true" class="monogram${caption.length > 20 ? ' long' : ''}">${q(
             caption ||
               nm(g)
                 .split(/\s+/)
@@ -169,8 +219,14 @@ function cover(g, caption = '') {
           )}</div>`
   }${!g.online ? `<div class="badge">${icon('hard-drive', 14)}Offline</div>` : active[g.id] ? '<div class="badge">' + (active[g.id].needsCheck ? 'Check launcher' : active[g.id].detached ? 'Opening' : 'Running') + '</div>' : ''}${displayTools.favorite(g) ? `<div class="badge fav">${icon('star', 15)}</div>` : ''}</div>`;
 }
-const tile = (g, compact = false) =>
-  `<button class="tile ${selected.has(g.id) ? 'chosen' : ''}" ${data('game', g.id)} title="${q(displayTools.label(g))} · ${q(displayTools.caption(g))} · Hold ${padGuide.label('A')}, press ${padGuide.label('Y')} or right-click for options" draggable="true">${cover(g)}${displayTools.badge(g)}<b>${q(displayTools.label(g))}</b>${compact ? '' : `<small>${q(g.platform)}</small>`}</button>`;
+function tile(g, compact = false) {
+  const title = displayTools.label(g);
+  const ratio = !compact && libraryCoverRatio(g);
+  const badge = displayTools.badge(g);
+  const platform = ratio ? `<span class="ell">${q(g.platform)}</span>${badge}` : q(g.platform);
+  const size = ratio ? `data-library-cover style="--ratio:${ratio}"` : '';
+  return `<button ${size} class="tile ${selected.has(g.id) ? 'chosen' : ''}" ${data('game', g.id)} title="${q(title)} · ${q(displayTools.caption(g))} · Hold ${padGuide.label('A')}, press ${padGuide.label('Y')} or right-click for options" draggable="true">${cover(g)}${ratio ? '' : badge}<b>${q(title)}</b>${compact ? '' : `<small>${platform}</small>`}</button>`;
+}
 const platforms = () =>
   [...new Set(shown().map((g) => g.platform))].sort(
     (a, b) =>
@@ -196,7 +252,7 @@ function systemTile(name, i, items, custom = '') {
                 : name == 'PC'
                   ? 'monitor'
                   : 'gamepad-2';
-  return `<button class="system" ${data(custom ? 'folder' : 'filter', custom || name)}><div class="symbol" style="--col:${colors[(i + 1) % colors.length]}">${icon(ic, 25)}</div><div class="grow"><b class="ell">${q(name)}</b><small>${items.length} ${items.length == 1 ? 'item' : 'items'}${items.length && items.every((g) => !g.online) ? ' · offline' : ''}</small></div></button>`;
+  return `<button class="system" ${data(custom ? 'folder' : 'filter', custom || name)}><div class="symbol" style="--col:${colors[(i + 1) % colors.length]}">${icon(ic, 25)}</div><div class="grow"><b class="ell">${q(custom ? name : platformLabel(name))}</b><small>${items.length} ${items.length == 1 ? 'item' : 'items'}${items.length && items.every((g) => !g.online) ? ' · offline' : ''}</small></div></button>`;
 }
 const marks = {
   'Game Boy': 'gb',
@@ -526,11 +582,6 @@ function resumeCard(row) {
   <span class="resume-copy"><span class="resume-action">${live ? '<i></i>' : icon(!g.online ? 'hard-drive' : state ? 'history' : 'play', 14)}${q(action)}</span><b>${q(nm(g))}</b><span class="resume-time">${q(line)}</span></span>
  </button>`;
 }
-function resumeRow() {
-  const rows = resumeGames();
-  return `<section class="resume" aria-label="Resume game">${sect('Resume game', rows.length ? btn('nav', 'Activity', 'history', 'History', 'ghost') : '')}
- ${rows.length ? `<div class="resume-grid">${rows.map(resumeCard).join('')}</div>` : `<div class="resume-empty">${icon('gamepad-2', 29)}<span>Your last four games will appear here. Press both sticks during a game to return to VibeHub.</span></div>`}</section>`;
-}
 function quickItems() {
   const all = shown(),
     online = all.filter((g) => g.online && !P.quickHidden.includes(g.id) && !displayTools.addon(g));
@@ -541,25 +592,6 @@ function quickItems() {
   return displayTools
     .group([...new Set([...pins, ...launchers, ...online.filter((g) => g.kind === 'app'), ...online])])
     .slice(0, Math.max(12, displayTools.group([...new Set([...pins, ...launchers])]).length));
-}
-function home() {
-  const all = shown(),
-    games = quickItems();
-  let systems = platforms().filter((x) => x != 'Apps' && x != 'Emulators' && x != 'Launchers');
-  if (classicMode()) return classicHome(games, systems);
-  const launch = `<div class="track" data-track="Quick launch">${games.map((g) => (g.kind === 'media' ? media.tile(g, true) : tile(g, true))).join('')}${quickLaunch.endTile()}</div>`;
-  let consoles = systems.length
-    ? `<div class="console-grid">${systems
-        .map((x, i) =>
-          platformTile(
-            x,
-            i,
-            all.filter((g) => g.platform == x)
-          )
-        )
-        .join('')}</div>`
-    : btn('addmenu', '', 'folder-plus', 'Add games');
-  return `<div class="landing ${resumeGames().length ? 'has-resumes' : ''}">${resumeRow()}<section aria-label="Quick launch">${sect('Quick launch')}${launch}</section><section aria-label="Platforms">${sect('Platforms', btn('addmenu', '', 'plus', 'Add games', 'ghost'))}${consoles}</section></div>`;
 }
 function results() {
   let pool = filter == 'Hidden' ? G.filter((g) => P.hidden.includes(g.id)) : shown(),
@@ -572,13 +604,10 @@ function results() {
   else if (filter == 'Games') pool = pool.filter((g) => g.kind != 'app');
   else if (platforms().includes(filter)) pool = pool.filter((x) => x.platform == filter);
   if (displayTools.smart.includes(filter)) pool = displayTools.match(filter, pool);
-  if (query)
-    pool = pool.filter((g) =>
-      [g.name, nm(g), g.platform, g.path?.split(/[\\/]/).pop(), P.meta[g.id]?.notes]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.toLowerCase())
-    );
+  if (query) {
+    const text = query.toLowerCase();
+    pool = pool.filter(g => libraryMatch(g, text));
+  }
   let order = P.orders[P.layout + P.cols] || [],
     map = new Map(order.map((k, i) => [k, i])),
     dur = {},
@@ -611,6 +640,101 @@ function results() {
   }
   return pool;
 }
+let romFolderView = '';
+function consoleEmulators(focus = '') {
+  const keys = ['PSP', 'PlayStation', 'PS Vita', 'PlayStation 2', 'PlayStation 3',
+    'PlayStation 4', 'PlayStation 5', 'Xbox', 'Xbox 360', 'Xbox One'];
+  const games = shown().filter(g => g.kind === 'rom' && g.online);
+  const cards = keys.map(sys => {
+    const pick = emulatorPicks.summary(sys, games.filter(g => g.platform === sys));
+    return option('playerConfig', sys, pick.icon, lib.romFolders?.[sys]?.name || sys, pick.label);
+  });
+  show('consoleEmulators', 'PlayStation & Xbox',
+    '<div class="stack"><div class="options">' + cards.join('') +
+    '</div><small>Choose a system to check file support and emulator setup.</small></div>',
+    () => romFolderMenu('games', 'consoles'));
+  const target = [...dialog.querySelectorAll('[data-a=playerConfig]')].find(b => b.dataset.v === focus);
+  if (target) focusItem(target);
+}
+function installMenuButton(fromSettings) {
+  return btn('romMenu', fromSettings ? 'installSettings' : 'installLibrary', 'download', 'Recommended installs');
+}
+function recommendedInstalls(origin, focus = '') {
+  const owned = new Set(shown().filter(g => g.kind === 'rom' && g.online).map(g => g.platform));
+  const options = Object.entries(lib.suggestions).map(([system, choices]) => ({
+    system, offer: choices.find(o => o.install && o.recommended),
+    name: lib.romFolders?.[system]?.name || system,
+  })).filter(item => item.offer);
+  options.sort((a, b) => Number(owned.has(b.system)) - Number(owned.has(a.system)) || a.name.localeCompare(b.name));
+  const cards = options.map(({ system, name, offer }) =>
+    option('playerConfig', system, 'download', name, offer.title + (owned.has(system) ? ' · In library' : '')));
+  const back = () => {
+    if (origin === 'installLibrary') return romFolderMenu('games', origin);
+    settings('Emulators');
+    const button = dialog.querySelector('[data-v=installSettings]');
+    if (button) focusItem(button);
+  };
+  show(origin, 'Recommended installs', '<div class="stack"><p>' +
+    (cards.length ? 'Choose a system to review the download. Install &amp; use sets the default for ' + q(P.name) +
+      '. Game overrides stay in place. BIOS and firmware may require separate setup.' : 'No recommended downloads are pending.') +
+    '</p><div class="options">' + cards.join('') + '</div></div>', back);
+  const target = [...dialog.querySelectorAll('[data-a=playerConfig]')].find(b => b.dataset.v === focus);
+  if (target) focusItem(target);
+}
+function romFolderMenu(section = 'games', focus = '') {
+  if (section === 'installLibrary' || section === 'installSettings') return recommendedInstalls(section);
+  if (section === 'consoles') return consoleEmulators(focus);
+  const games = new Map();
+  for (const game of shown()) {
+    if (game.kind !== 'rom') continue;
+    if (!games.has(game.platform)) games.set(game.platform, []);
+    games.get(game.platform).push(game);
+  }
+  const groups = { games: [], empty: [], apps: [] };
+  for (const [key, row] of Object.entries(lib.romFolders || {})) {
+    const count = displayTools.group(games.get(key) || []).length;
+    const group = count ? 'games' : row.formats.length ? 'empty' : 'apps';
+    const sub = count ? count + (count === 1 ? ' title · ' : ' titles · ') + emulatorPicks.summary(key, games.get(key)).label
+      : row.folders.join(' · ');
+    groups[group].push(option(count ? 'romOpen' : 'romInfo', key, 'folder', row.name, sub));
+  }
+  const main = section === 'games';
+  const more = (key, label) => btn('romMenu', key, 'folders', label + ' (' + groups[key].length + ')');
+  const heading = { games: 'ROM folders', empty: 'More systems', apps: 'Apps and launchers' }[section];
+  const tools = main
+    ? '<div class="options">' + more('empty', 'More systems') + more('apps', 'Apps and launchers') + '</div>'
+      + '<div class="options">' + btn('romMenu', 'consoles', 'gamepad-2', 'PlayStation & Xbox')
+      + installMenuButton(false) + '</div>'
+    : '';
+  const body = groups[section].join('') || '<p>No matching files yet.</p>';
+  show('romMenu', heading, '<div class="stack"><div class="options">' + body + '</div>' + tools + '</div>',
+    main ? null : () => romFolderMenu('games', section));
+  const target = [...dialog.querySelectorAll('button')].find(el => focus && el.dataset.v === focus);
+  if (target) focusItem(target);
+}
+function romFolderInfo(key) {
+  const row = lib.romFolders[key];
+  const apps = !row.formats.length;
+  const pick = apps ? null : emulatorPicks.summary(key, []);
+  const text = apps ? 'Use Add launcher to choose a program. Executables stay out of automatic ROM scans.'
+    : 'Recognized formats · ' + row.formats.map(ext => '.' + ext).join('  ');
+  const aliases = row.folders.length > 1 ? '<p>Also recognized · ' + q(row.folders.slice(1).join(' · ')) + '</p>' : '';
+  show('romInfo', row.name, '<div class="stack"><h3>Default folder · ' + q(row.folders[0]) +
+    '</h3>' + aliases + '<p>' + q(text) + '</p>' +
+    (row.guide ? '<p>' + q(row.guide) + '</p>' : '') +
+    (pick ? option('playerConfig', key, pick.icon, 'Emulator options', pick.label) : '') +
+    (apps ? btn('addLauncher', '', 'rocket', 'Add launcher') : btn('scan', '', 'refresh-cw', 'Rescan saved folders')) +
+    '</div>', () => romFolderMenu(apps ? 'apps' : 'empty', key));
+}
+function backToRomFolders() {
+  const key = romFolderView;
+  go('Library');
+  const opener = $main.querySelector('[data-a="romMenu"]');
+  if (opener) focusItem(opener);
+  romFolderMenu('games', key);
+}
+
+
 function library() {
   let f = P.folders.find((a) => a.id == folder),
     pool = results(),
@@ -626,7 +750,7 @@ function library() {
       ...platforms(),
     ],
     pg = '',
-    title = f?.name || (query ? 'Search results' : 'Library'),
+    title = f?.name || lib.romFolders?.[romFolderView]?.name || (query ? 'Search results' : 'Library'),
     count = pool.length;
   if (P.layout == 'Pages') {
     let n = displayTools.columns() * P.rows,
@@ -636,7 +760,7 @@ function library() {
     pg = `<div class="row">${btn('page', -1, 'chevron-left', '', '', 'Previous')}${page + 1} / ${pages}${btn('page', 1, 'chevron-right', '', '', 'Next')}</div>`;
   }
   return `<div class="row title wrap"><h1 class="grow ell">${q(title)} <small>${count}</small></h1>${pg}${f ? btn('editFolder', f.id, 'pencil', 'Edit') : ''}${displayTools.editButton(count)}${btn('bulk', '', 'list-checks', bulk ? 'Done' : 'Select') + btn('random', '', 'shuffle', 'Random') + btn('addmenu', '', 'plus', 'Add games', 'primary')}</div>
- <div class="row filters wrap">${f || query ? btn('filter', 'All', 'x', query || 'Leave collection') : select('filter', opts, filter)}${!f && !query ? btn('filter', 'Favorites', 'star', 'Favorites', filter == 'Favorites' ? 'active' : '') : ''}${select('sort', ['Default', 'Title', 'Most played', 'Last played'], P.sort)}<div class="grow"></div>${select('layout', ['Grid', 'Posters', 'Pages', 'Row', 'Cover flow'], P.layout)}${btn('zoom', 1, 'zoom-out', '', '', 'Smaller tiles') + btn('zoom', -1, 'zoom-in', '', '', 'Larger tiles')}</div>
+ <div class="row filters wrap">${f || query ? btn('filter', 'All', 'x', query || 'Leave collection') : select('filter', opts, filter)}${!f && !query ? btn('filter', 'Favorites', 'star', 'Favorites', filter == 'Favorites' ? 'active' : '') : ''}${lib.romFolders ? btn('romMenu', '', 'folders', 'ROM folders', romFolderView ? 'active' : '') : ''}${select('sort', ['Default', 'Title', 'Most played', 'Last played'], P.sort)}<div class="grow"></div>${select('layout', ['Grid', 'Posters', 'Pages', 'Row', 'Cover flow'], P.layout)}${btn('zoom', 1, 'zoom-out', '', '', 'Smaller tiles') + btn('zoom', -1, 'zoom-in', '', '', 'Larger tiles')}</div>
  ${bulk ? `<div class="row filters wrap"><b>${selected.size} selected</b>${btn('selectAll', '', 'check-check', 'All results') + btn('addTo', '', 'folder-plus', 'Collect') + btn('batchFav', '', 'star', 'Favorite') + btn('batchHide', '', 'eye-off', filter == 'Hidden' ? 'Unhide' : 'Hide') + (f ? btn('batchOut', f.id, 'folder-minus', 'Remove from collection') : '')}</div>` : ''}
  ${pool.length ? `<div class="grid ${P.layout == 'Row' ? 'strip' : P.layout == 'Cover flow' ? 'flow' : P.layout == 'Posters' ? 'posters' : ''}">${pool.map((g) => tile(g)).join('')}</div>` : empty('library', 'No titles here', f ? 'Open a game’s details to add it to this collection.' : 'Try another filter or add games to your library.', btn('filter', 'All', 'layout-grid', 'View all'))}`;
 }
@@ -702,7 +826,8 @@ function render(reset = false) {
   if (modal === 'launchMenu') close();
   const restore = !reset && rememberControl(modal ? prev : document.activeElement);
   const previousRow = !reset && lastPad && !modal && tab === 'Home' && homeRow(document.activeElement);
-  const trackLeft = reset ? 0 : $('.landing .track')?.scrollLeft;
+  const offsets = new Map();
+  if (!reset) for (const row of $$('.landing .track')) offsets.set(row.dataset.track, row.scrollLeft);
   document.body.classList.toggle('apps-page', launchPage.active());
   if (launchPage.active()) launchPage.remember(reset);
   document.body.classList.toggle('at-home', tab == 'Home');
@@ -712,14 +837,14 @@ function render(reset = false) {
   document.body.classList.toggle('lounge', tab == 'Home' && !classicMode() && !customWall);
   document.body.style.setProperty(
     '--wallpaper',
-    'url("' + (customWall || (classicMode() ? 'lounge-room.png' : 'lounge.png')) + '")'
+    'url("' + (customWall || 'lounge-room.png') + '")'
   );
   let pos = $main.scrollTop;
   chromeUI();
   $main.innerHTML = launchPage.active()
     ? launchPage.page()
     : tab == 'Home'
-      ? home()
+      ? homeLayout.page()
       : tab == 'Library'
         ? library()
         : tab == 'Collections'
@@ -729,14 +854,9 @@ function render(reset = false) {
             : activity();
   $main.scrollTo({ top: reset ? 0 : pos, behavior: 'instant' });
   if (launchPage.active()) return launchPage.restore();
-  // Keep the front edge of the coffee table just above the first row.
-  const firstRow = $main.querySelector('.resume-grid,.resume-empty');
-  if (firstRow && !customWall)
-    document.body.style.setProperty(
-      '--table-edge',
-      Math.round(firstRow.getBoundingClientRect().top + $main.scrollTop) + 'px'
-    );
-  if (trackLeft) $('.landing .track')?.scrollTo({ left: trackLeft, behavior: 'instant' });
+  if (offsets.size) {
+    for (const row of $$('.landing .track')) row.scrollLeft = offsets.get(row.dataset.track) || 0;
+  }
   const replacement = restore && restore();
   if (modal && replacement) prev = replacement;
   if (!modal && (lastPad || replacement)) {
@@ -764,6 +884,7 @@ function render(reset = false) {
       pick.offsetTop - (pick.parentElement.clientHeight - pick.offsetHeight) * 0.38;
 }
 function setPage(to, f = 'All', dir = '', search = '') {
+  romFolderView = '';
   close();
   if (to !== 'Home') lastPlatform = '';
   fromHome = false;
@@ -848,7 +969,7 @@ function quick() {
     'quick',
     'Quick panel',
     `<div class="stack">${windowActions()}${running.length ? running.map(([id, s]) => `<div class="row">${option('play', id, 'play', nm(byID[id]), time(s.seconds))}${btn('stop', id, 'gamepad-2', 'Save and quit in game')}</div>`).join('') : ''}
- <div class="options">${option('addmenu', '', 'folder-search', 'Find ROMs') + option('settings', 'System', 'settings-2', 'Startup & display') + option('profiles', '', 'users', 'Switch player') + option('pad', '', 'gamepad-2', 'Vibe Pad') + option('random', '', 'shuffle', 'Random title') + option('gallery', '', 'images', 'Screenshots')}</div>${displayTools.quick()}<div class="options">${extraTools.entry('addons', '', 'archive', 'Add-ons & recovery', 'Saves, thumbnails and achievements') + extraTools.entry('notes', '', 'library', 'What’s new', 'VibeHub ' + version)}</div>${musicPanel()}
+ <div class="options">${option('addmenu', '', 'folder-search', 'Find ROMs') + option('settings', 'System', 'settings-2', 'Startup & display') + option('profiles', '', 'users', 'Switch player') + option('pad', '', 'gamepad-2', 'Vibe Pad') + option('random', '', 'shuffle', 'Random title') + option('gallery', '', 'images', 'Screenshots')}</div>${tab === 'Home' && !classicMode() ? option('home-edit', 'rows', 'pencil', 'Customize Home', 'Rows, platforms and media apps') : ''}${displayTools.quick()}<div class="options">${extraTools.entry('addons', '', 'archive', 'Add-ons & recovery', 'Saves, thumbnails and achievements') + extraTools.entry('notes', '', 'library', 'What’s new', 'VibeHub ' + version)}</div>${musicPanel()}
  <div class="row">${btn('transport', 'down', 'volume-1', 'Quieter') + btn('transport', 'up', 'volume-2', 'Louder') + btn('transport', 'mute', 'volume-x', 'Mute')}</div>
  <div class="options">${[
    ['wifi', 'wifi', 'Wi-Fi'],
@@ -879,6 +1000,11 @@ function settings(which = settingsTab) {
         'Saved for this player. Use ' + padGuide.label('A') + ' to cycle styles.',
         select('menu', menuStyles, P.menu)
       ) +
+      (classicMode() ? '' : setting(
+        'Customize Home',
+        'Choose and arrange rows, platforms and apps for this player.',
+        btn('home-edit', 'rows', 'pencil', 'Edit')
+      )) +
       displayTools.appearance(setting) +
       setting(
         'Accent color',
@@ -957,7 +1083,7 @@ function settings(which = settingsTab) {
     body +=
       setting(
         'Emulator upscaling',
-        'Fit RetroArch, Dolphin and mGBA games to your screen. Applies on the next launch.',
+        'Fit RetroArch, Dolphin and mGBA games to your screen by default. Choose an Upscaler preset in Title details for one game.',
         toggle('emulatorUpscaling', P.emulatorUpscaling !== false, 'Emulator upscaling')
       ) +
       setting(
@@ -967,7 +1093,7 @@ function settings(which = settingsTab) {
       ) +
       setupFlow.discoveries(lib.apps) +
       `<p>Choose a system to see recommended emulators. Use an installed copy or download a missing app or core for your player.</p><div class="row" style="margin:1rem 0">${select('system', systems, systems[0])}${btn('playerConfig', '', 'settings-2', 'Configure', 'primary')}</div>` +
-      suggestedSystems(true);
+      installMenuButton(true) + suggestedSystems(true);
   }
   if (which == 'Integrations') body += integrations.panel();
   if (which == 'System') {
@@ -1055,46 +1181,52 @@ function settings(which = settingsTab) {
 }
 let configSystem = '',
   sourcePage = 0;
+let scannedSystems = new Set(), emulatorOrigin = null;
 function suggestedSystems(all = false) {
-  let roms = displayTools.group(
-      shown().filter((g) => g.kind == 'rom'),
-      true
-    ),
-    keys = [...new Set([...roms.map((g) => g.platform), ...(all ? Object.keys(lib.cfg.players) : [])])];
-  return `<div class="options">${keys
-    .map((sys) => {
-      let found = roms.filter((g) => g.platform == sys),
-        choice = lib.suggestions[sys]?.[0],
-        sub = choice?.title || 'Choose an emulator';
-      let state =
-        choice?.current && choice?.installed
-          ? 'Configured'
-          : choice?.installed
-            ? 'Installed'
-            : 'Setup needed';
-      return option(
-        'playerConfig',
-        sys,
-        choice?.installed ? 'circle-check' : 'cpu',
-        sys + (found.length ? ' · ' + found.length : ''),
-        sub + ' · ' + state
-      );
-    })
-    .join('')}</div>`;
+  const games = displayTools.group(shown().filter(g => g.kind === 'rom' && (all || g.online)), true);
+  const keys = [...new Set([...games.map(g => g.platform), ...(all ? Object.keys(lib.cfg.players) : [])])];
+  const recent = sys => !all && scannedSystems.has(sys);
+  keys.sort((a, b) => Number(recent(b)) - Number(recent(a)) || a.localeCompare(b));
+  const cards = keys.map(sys => {
+    const found = games.filter(g => g.platform === sys);
+    const pick = emulatorPicks.summary(sys, found);
+    const title = lib.romFolders?.[sys]?.name || sys;
+    const caption = title + (found.length ? ' · ' + found.length : '') + (recent(sys) ? ' · New' : '');
+    return option('playerConfig', sys, pick.icon, caption, pick.label);
+  });
+  return '<div class="options">' + cards.join('') + '</div>';
 }
+function openEmulator(sys) {
+  emulatorOrigin = { from: modal, id: context, player: P.id, system: sys };
+  config(sys);
+}
+function emulatorBack(sys) {
+  const origin = emulatorOrigin;
+  emulatorOrigin = null;
+  if (origin?.player !== P.id || origin.system !== sys) return settings('Emulators');
+  if (origin.from === 'installLibrary' || origin.from === 'installSettings') return recommendedInstalls(origin.from, sys);
+  if (origin.from === 'consoleEmulators') return consoleEmulators(sys);
+  if (origin.from === 'matches') scanResults();
+  else if (origin.from === 'romInfo') romFolderInfo(sys);
+  else if (origin.from === 'details' && byID[origin.id]) details(origin.id);
+  else return settings('Emulators');
+  const target = [...dialog.querySelectorAll('[data-a=playerConfig]')].find(b => b.dataset.v === sys);
+  if (target) focusItem(target);
+}
+
 function config(sys) {
   configSystem = sys;
   let p = lib.cfg.players[sys],
-    choices = lib.suggestions[sys] || [];
+    choices = emulatorPicks.ordered(sys, shown().filter(g => g.platform === sys));
   let cards = choices.map((c) => setupFlow.card(c, c.current)).join('');
   let retro = G.find((g) => g.name == 'RetroArch' && g.kind == 'app');
   show(
     'config',
     sys,
-    `<div class="stack">${choices.some((c) => c.recommended) ? '<p>Choose a default for ' + q(P.name) + '. Game overrides stay in place. Switching cores can affect which checkpoints open.</p>' : ''}${cards || '<p>Choose an emulator or launcher for this platform.</p>'}
+    `<div class="stack">${lib.romFolders?.[sys]?.guide ? '<p>' + q(lib.romFolders[sys].guide) + '</p>' : ''}${choices.some((c) => c.recommended) ? '<p>Choose a default for ' + q(P.name) + '. Game overrides stay in place. Switching cores can affect which checkpoints open.</p>' : ''}${cards || '<p>No verified emulator for this system. You can choose a compatible program manually.</p>'}
  ${choices.some((c) => c.title.startsWith('RetroArch')) ? `<div class="row wrap">${retro ? btn('play', retro.id, 'gamepad-2', 'Open RetroArch') : ''}${btn('link', 'cores', 'book-open', 'Core installation guide')}</div>` : ''}
  <h3>Custom setup</h3><small style="overflow-wrap:anywhere">${q(p?.exe || 'Choose an emulator or launcher on your PC.')}</small><label>Launch arguments<input id="args" value="${q(p?.args ?? '"{rom}"')}"></label><small>Use "{rom}" for the file, "{folder}" for its directory or {none} for no arguments. Saved for this player.</small><div class="row wrap">${btn('exe', sys, 'folder-open', 'Choose program') + (p ? btn('args', sys, 'check', 'Save arguments', 'primary') : '')}</div></div>`,
-    () => settings('Emulators')
+    () => emulatorBack(sys)
   );
 }
 function scanResults() {
@@ -1124,13 +1256,14 @@ function scanResults() {
  ]
    .map(([n, t]) => `<div class="inset"><small>${t}</small><b>${n}</b></div>`)
    .join('')}</div>
+ <div class="row wrap">${btn('filter', 'Games', 'library', 'View games', 'primary') + (pending ? btn('review', '0', 'file-question', 'Review files') : '') + btn('addmenu', '', 'folder-plus', 'Add more folders')}</div>
+ <h3>Suggested emulators and cores</h3>${online.length ? suggestedSystems() : option('settings', 'Emulators', 'cpu', 'Browse emulator settings')}
+ <small>Choose a system to see options. A scan never selects or installs an emulator.</small>
  ${integrations.meter()}
  <div class="row wrap" role="group" aria-label="Console games in library"><small>In library</small>${consoles}</div>
- <div class="row wrap">${btn('filter', 'Games', 'library', 'View games', 'primary') + (pending ? btn('review', '0', 'file-question', 'Review files') : '') + btn('addmenu', '', 'folder-plus', 'Add more folders')}</div>
  ${lib.warnings.map((w) => `<small>${q(w)}</small>`).join('')}
  ${setupFlow.discoveries(lib.apps, btn('setup-find', '', 'folder-plus', 'Emulator folders'))}
- <h3>Suggested emulators and cores</h3>${roms.length ? suggestedSystems() : option('settings', 'Emulators', 'cpu', 'Browse emulator settings')}
- <small>Choose a system to see options. ZIP files may need extracting before launch. No games or plug-ins are downloaded.</small></div>`,
+ <small>Some archives need to be extracted before play.</small></div>`,
     addmenu
   );
 }
@@ -1192,10 +1325,10 @@ function details(id, t = 'Overview') {
     inQuick = inQuickLaunch(id),
     h = P.hidden.includes(id);
   let ttl = nm(g);
-  let body = `${integrations.banner(m)}<div class="detail">${cover(g)}<div class="stack"><small>${q(g.platform)} · ${q(extraTools.health(g))}</small><h2>${q(ttl)}</h2><div class="row wrap">${g.online ? btn('play', id, 'play', active[id]?.owner === P.id ? 'Resume' : active[id] ? 'Switch player' : extraTools.needsSetup(g) ? 'Set up & launch' : 'Launch', 'primary') : btn('scan', '', 'refresh-cw', 'Rescan', 'primary')}${btn('fav', id, 'star', f ? 'Unfavorite' : 'Favorite') + btn('pin', id, inQuick ? 'pin-off' : 'pin', inQuick ? 'Remove from Quick launch' : 'Pin to Quick launch')}${displayTools.discButton(id)}</div></div></div>
+  let body = `${integrations.banner(m)}<div class="detail">${cover(g)}<div class="stack"><small>${q(g.platform)} · ${q(extraTools.health(g))}</small><h2>${q(ttl)}</h2>${gameUpscaler.controls(g)}<div class="row wrap">${g.online ? btn('play', id, 'play', active[id]?.owner === P.id ? 'Resume' : active[id] ? 'Switch player' : extraTools.needsSetup(g) ? 'Set up & launch' : 'Launch', 'primary') : btn('scan', '', 'refresh-cw', 'Rescan', 'primary')}${btn('fav', id, 'star', f ? 'Unfavorite' : 'Favorite') + btn('pin', id, inQuick ? 'pin-off' : 'pin', inQuick ? 'Remove from Quick launch' : 'Pin to Quick launch')}${displayTools.discButton(id)}</div></div></div>
  <div class="row filters wrap">${['Overview', 'Media', 'Activity', 'Achievements'].map((t) => btn('gameTab', t, '', t, t == gameTab ? 'active' : '')).join('')}</div>`;
   if (t == 'Overview')
-    body += `<div class="stack">${!g.online ? '<p>Reconnect the game drive and rescan, or add the file from its current location.</p>' : ''}<p>${q(m.desc || g.summary)}</p>${m.notes ? `<div class="inset">${q(m.notes)}</div>` : ''}<small style="overflow-wrap:anywhere">${q(g.path)}</small><div class="options">${option('addTo', id, 'folder-plus', 'Collections') + option('edit', id, 'pencil', 'Edit details') + option('hide', id, h ? 'eye' : 'eye-off', h ? 'Restore to library' : 'Hide for this player') + (g.kind == 'rom' ? option('playerConfig', g.platform, 'cpu', 'Emulator', extraTools.handler(g)?.exe.split(/[\\/]/).pop() || 'Choose an emulator') : '') + (g.kind != 'app' ? option('link', 'time', 'clock', 'HowLongToBeat') + option('link', 'trailer', 'film', 'Find a trailer') : '') + (active[id]?.owner === P.id && !active[id]?.detached ? option('stop', id, 'gamepad-2', 'Save and quit in game') : '')}</div></div>`;
+    body += `<div class="stack">${!g.online ? '<p>Reconnect the game drive and rescan, or add the file from its current location.</p>' : ''}<p>${q(m.desc || g.summary)}</p>${m.notes ? `<div class="inset">${q(m.notes)}</div>` : ''}<small style="overflow-wrap:anywhere">${q(g.path)}</small><div class="options">${option('addTo', id, 'folder-plus', 'Collections') + option('edit', id, 'pencil', 'Edit details') + option('hide', id, h ? 'eye' : 'eye-off', h ? 'Restore to library' : 'Hide for this player') + (g.kind != 'app' ? option('link', 'time', 'clock', 'HowLongToBeat') + option('link', 'trailer', 'film', 'Find a trailer') : '') + (active[id]?.owner === P.id && !active[id]?.detached ? option('stop', id, 'gamepad-2', 'Save and quit in game') : '')}</div></div>`;
   if (t == 'Overview' && g.kind != 'app') {
     let cp = checkpoints[id];
     body +=
@@ -1272,11 +1405,17 @@ function search() {
   $('#search').focus();
   if (lastPad) api('keyboard');
 }
+function returnToSources(path) {
+  settings('Library');
+  const previous = [...dialog.querySelectorAll('[data-a=unlink]')].find((b) => b.dataset.v === path);
+  const item = previous || dialog.querySelector('[data-a=addmenu]');
+  if (item) focusItem(item);
+}
 async function rescan(op = 'scan', params = {}) {
-  let old = modal;
+  const old = modal, owner = P?.id;
   if (op == 'scan') toast('Scanning game folders…');
   let fresh = await api(op, params);
-  if (!fresh) return;
+  if (!fresh || owner !== P?.id) return;
   if (op === 'addLauncher' && launchPage.active()) {
     const added = fresh.games.filter((g) => g.platform === 'Launchers' && !byID[g.id]);
     setLib(fresh);
@@ -1284,6 +1423,10 @@ async function rescan(op = 'scan', params = {}) {
     if (added.length) launchPage.add(...added.map((g) => g.id));
     else render();
     return;
+  }
+  if (['scan', 'addFolder', 'add', 'classify'].includes(op)) {
+    scannedSystems = new Set(fresh.games.filter(g => g.kind === 'rom' && g.online && !P.hidden.includes(g.id)
+      && (!byID[g.id]?.online || byID[g.id].platform !== g.platform)).map(g => g.platform));
   }
   setLib(fresh);
   refreshResume();
@@ -1299,12 +1442,13 @@ async function rescan(op = 'scan', params = {}) {
     toast('Launcher added to Quick launch');
     return;
   }
-  if (op == 'addFolder' || op == 'scan') scanResults();
+  if (op === 'addFolder' || op === 'scan' || (op === 'add' && scannedSystems.size)) scanResults();
   else if (op == 'classify') reviewFiles(sourcePage);
   else if (op == 'usePlayer') {
     config(params.system);
     toast('Emulator selected for ' + params.system);
-  } else if (old == 'settings') settings();
+  } else if (op == 'unlink') returnToSources();
+  else if (old == 'settings') settings();
   else if (op == 'player') settings('Emulators');
   else if (op == 'add') go('Library');
 }
@@ -1328,6 +1472,7 @@ async function act(a, v = '') {
   if (picker.locked()) return;
   if (quickLaunch.handle(a, v) || progressTools.handle(a, v) || displayTools.handle(a, v)) return;
   if (a.startsWith('connect-')) return integrations.run(a.slice(8), v);
+  if (a.startsWith('home-')) return homeLayout.handle(a.slice(5), v);
   if (a.startsWith('media-')) return media.handle(a.slice(6), v);
   if (a.startsWith('extra-')) return extraTools.run(a.slice(6), v);
   if (a.startsWith('setup-')) return setupFlow.run(a.slice(6), v);
@@ -1379,6 +1524,14 @@ async function act(a, v = '') {
       return;
     case 'nav':
       return go(v);
+    case 'romMenu':
+      return romFolderMenu(v || 'games', romFolderView);
+    case 'romInfo':
+      return romFolderInfo(v);
+    case 'romOpen':
+      setPage('Library', v);
+      romFolderView = v;
+      return render(true);
     case 'filter':
       return go('Library', v);
     case 'folder':
@@ -1493,6 +1646,10 @@ async function act(a, v = '') {
     }
     case 'details':
       return details(v);
+    case 'upscaler':
+      return gameUpscaler.open(byID[v]);
+    case 'setUpscale':
+      return gameUpscaler.select(v);
     case 'gameTab':
       return details(context, v);
     case 'fav':
@@ -1663,15 +1820,15 @@ async function act(a, v = '') {
       return show(
         'unlink',
         'Unlink for all players?',
-        `<div class="stack"><p>This removes the location from everyone’s library. Your files stay on disk.</p><small style="overflow-wrap:anywhere">${q(v)}</small>${btn('back', '', '', 'Cancel') + btn('unlinkAll', v, 'folder-minus', 'Unlink for everyone')}</div>`,
-        () => settings('Library')
+        `<div class="stack"><p>This removes the location from everyone’s library. Your files stay on disk.${lib.cfg.sources.some((s) => s.path === v) ? " Your profile keeps its history if a matching copy is found in another game folder." : ""}</p><small style="overflow-wrap:anywhere">${q(v)}</small>${btn('back', '', '', 'Cancel') + btn('unlinkAll', v, 'folder-minus', 'Unlink for everyone')}</div>`,
+        () => returnToSources(v)
       );
     case 'unlinkAll':
       return rescan('unlink', { path: v });
     case 'addmenu':
       return addmenu();
     case 'playerConfig':
-      return config(v || $('#system').value);
+      return openEmulator(v || $('#system').value);
     case 'exe':
     case 'args':
       return rescan('player', { system: v, browse: a == 'exe', args: $('#args').value });
@@ -1976,7 +2133,7 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('dragstart', (e) => {
   let b = e.target.closest('.tile');
-  if (b && (launchPage.active() || tab === 'Media' || b.matches('.quick-more') || modal)) {
+  if (b && (launchPage.active() || tab === 'Media' || (tab === 'Home' && !quickLaunch.isItem(b)) || modal)) {
     e.preventDefault();
     return;
   }
@@ -1992,7 +2149,7 @@ document.addEventListener('dragend', () => (drag = ''));
 document.addEventListener('drop', (e) => {
   e.preventDefault();
   let t = e.target.closest('.tile');
-  if (!t || !drag || t.dataset.v == drag) return;
+  if (!t || !drag || t.dataset.v == drag || (tab === 'Home' && !quickLaunch.isItem(t))) return;
   let key = P.layout + P.cols,
     order =
       tab == 'Home'
@@ -2041,6 +2198,11 @@ function control(k) {
     el.dispatchEvent(new Event('change', { bubbles: true }));
     document.getElementById(el.id)?.focus();
     return;
+  }
+  // Stay on the same row when a nearby diagonal button is closer than the next column.
+  if ((k === 'left' || k === 'right') && el.matches('.detail .options > button, [data-a=setUpscale]')) {
+    const next = k === 'left' ? el.previousElementSibling : el.nextElementSibling;
+    if (next && next.offsetTop === el.offsetTop) return focusItem(next);
   }
   if (['right', 'left', 'up', 'down'].includes(k)) return move(k);
   if (k == 'a') {
@@ -2098,7 +2260,7 @@ document.addEventListener('focusin', (e) => {
       const key = labels[2].firstElementChild;
       key.dataset.padkey = onRow ? 'Hold A' : 'X';
       key.textContent = padGuide.label(key.dataset.padkey);
-      labels[2].lastChild.textContent = onRow ? 'Menu' : service ? 'Unpin' : 'Favorite';
+      labels[2].lastChild.textContent = onRow ? 'Menu' : service ? (P.dock.includes(e.target.dataset.v) ? 'Unpin' : 'Pin') : 'Favorite';
     }
     if (labels[3]) labels[3].hidden = more;
     if (labels[3])
@@ -2163,7 +2325,7 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (!modal && e.target.matches('.landing .track .tile') && ['Home', 'End'].includes(e.key)) {
+  if (!modal && e.target.matches('.landing .track > button') && ['Home', 'End'].includes(e.key)) {
     e.preventDefault();
     return focusItem(e.target.parentElement[e.key === 'Home' ? 'firstElementChild' : 'lastElementChild']);
   }
@@ -2209,6 +2371,7 @@ window.receive = (d) => {
   }
   if (d.mediaEvent && P) return media.event(d);
   if (d.switchStep) picker.step(d);
+  if (d.openUpdates) return updates.request();
   if (d.updateProgress != null) updates.progress(d.updateProgress);
   if (d.backupGame && P && d.backupOwner === P.id) extraTools.recordBackup(d);
   if (d.notice && (!d.backupOwner || d.backupOwner === P?.id)) toast(d.notice);

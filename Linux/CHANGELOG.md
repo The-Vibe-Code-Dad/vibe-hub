@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Search by system abbreviation and recognize single-track PS2 images. Keep player history when a drive is unlinked and one matching copy remains.
+- Review optional setup choices for 55 systems. Vibe Pad cancels pending desktop clicks after a focus change. Setup verifies the selected x64 AppImage before use.
+- See the [patch review](docs/patch-review.md) for additional changes and test results.
+
 ## 2.14.16 · Navigation and recovery
 
 - Return focus to the selected item after a refresh. Keep keyboard and controller input inside dialogs.

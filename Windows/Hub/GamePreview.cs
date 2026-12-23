@@ -25,7 +25,7 @@ sealed class GamePreview : IDisposable
         {
             Marshal.ThrowExceptionForHR(D3D11CreateDevice(0, 1, 0, 32, 0, 0, 7, out gpu, out _, out context));
             var iid = new Guid("54ec77fa-1377-44e6-8c32-88fd5f44c84c");
-            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(gpu, ref iid, out dxgi));
+            Marshal.ThrowExceptionForHR(Marshal.QueryInterface(gpu, in iid, out dxgi));
             Marshal.ThrowExceptionForHR(CreateDirect3D11DeviceFromDXGIDevice(dxgi, out device));
             return MarshalInterface<IDirect3DDevice>.FromAbi(device);
         }
@@ -90,10 +90,10 @@ sealed class GamePreview : IDisposable
         using var mem = new MemoryStream(jpeg); using var img = new Bitmap(mem);
         int lo = 765, hi = 0;
         for (int i = 1; i <= 12; i++) for (int j = 1; j <= 8; j++)
-            {
-                var color = img.GetPixel(img.Width * i / 13, img.Height * j / 9);
-                int sum = color.R + color.B + color.G; lo = Math.Min(lo, sum); hi = Math.Max(hi, sum);
-            }
+        {
+            var color = img.GetPixel(img.Width * i / 13, img.Height * j / 9);
+            int sum = color.R + color.B + color.G; lo = Math.Min(lo, sum); hi = Math.Max(hi, sum);
+        }
         return hi - lo > 40;
     }
     public void Dispose()

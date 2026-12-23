@@ -98,8 +98,10 @@ function rememberControl(el) {
   const region = el?.closest('header,main,footer');
   if (!region || !el.dataset.a) return null;
   const { a, v } = el.dataset;
+  const track = el.closest('[data-track]')?.dataset.track;
   const matching = () =>
-    Array.from(region.querySelectorAll('[data-a]')).filter((b) => b.dataset.a === a && b.dataset.v === v);
+    Array.from(region.querySelectorAll('[data-a]')).filter((b) => b.dataset.a === a && b.dataset.v === v &&
+      b.closest('[data-track]')?.dataset.track === track);
   const index = matching().indexOf(el);
   return () => matching()[index];
 }
@@ -122,6 +124,7 @@ function back() {
     return render();
   }
   if (tab === 'Home') return;
+  if (romFolderView && tab === 'Library') return backToRomFolders();
   if (fromHome && tab === 'Library') {
     lastPlatform = filter;
     return go('Home');
@@ -130,23 +133,13 @@ function back() {
   if (query || filter !== 'All') return go('Library');
   return go('Home');
 }
-// Resume, Quick launch and each visible grid row have different card widths.
-// Keep IDs across redraws. Use the actual grid rows so resizing is harmless.
+// Every Home shelf stays on one line, even when the order changes.
 const homeFocus = new Map();
 function homeRows() {
-  const rows = [];
-  for (const group of $$('.landing .resume-grid,.landing .track,.landing .console-grid')) {
-    let row,
-      n = 0;
-    for (const b of group.children) {
-      if (!row || row.top !== b.offsetTop) {
-        row = { key: group.className + ':' + n++, top: b.offsetTop, items: [] };
-        rows.push(row);
-      }
-      row.items.push(b);
-    }
-  }
-  return rows;
+  return $$('.landing .resume-grid,.landing .track').map((group) => ({
+    key: group.closest('section').dataset.homeRow,
+    items: [...group.children],
+  }));
 }
 const homeRow = (el) => el.closest('.landing') && homeRows().find((row) => row.items.includes(el));
 function centerX(el) {
@@ -169,7 +162,7 @@ function rowTarget(row, x) {
 function focusItem(item) {
   item.focus({ preventScroll: true });
   item.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-  if (item.matches('.landing .resume-card')) $main.scrollTo({ top: 0, behavior: 'instant' });
+  if (item.closest('.landing section:first-child')) $main.scrollTo({ top: 0, behavior: 'instant' });
 }
 function move(dir) {
   let el = document.activeElement,
@@ -177,6 +170,13 @@ function move(dir) {
   if (!modal && el.closest('.landing')) {
     const rows = homeRows(),
       index = rows.findIndex((r) => r.items.includes(el));
+    if (el.closest('.section')) {
+      const group = el.closest('section');
+      const actions = [...group.querySelectorAll('.section button')];
+      const row = rows.find((r) => r.key === group.dataset.homeRow);
+      if (dir === 'left' && el === actions[0] && row) return focusItem(row.items.at(-1));
+      if (dir === 'down' && row) return focusItem(rowTarget(row, centerX(el)));
+    }
     if (index >= 0) {
       if (dir === 'left' || dir === 'right') {
         const items = rows[index].items,

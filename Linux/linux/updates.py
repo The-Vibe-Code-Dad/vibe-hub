@@ -1,4 +1,4 @@
-"""On-demand, stable releases only. The web view can confirm a version, never a URL."""
+"""Stable releases only. The web view can confirm a version, never a URL."""
 
 import hashlib
 import json
@@ -91,6 +91,19 @@ def check(installed, debian):
         raise ValueError("Couldn’t check GitHub. Please try again later.") from error
     except OSError as error:
         raise ValueError("Couldn’t reach GitHub. Check your connection and try again.") from error
+
+
+def notice(state, now, installed, debian):
+    """Return the next poll time and an optional notice, never an install offer."""
+    due = state.get("next", 0)
+    if isinstance(due, int) and now < due <= now + 86400:
+        return due, ""
+    try:
+        info, _ = check(installed, debian)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return now + 3600, ""
+    latest = info["latest"] if info["available"] else ""
+    return now + 86400, latest if latest != state.get("shown") else ""
 
 
 def download(offer, dest, progress):

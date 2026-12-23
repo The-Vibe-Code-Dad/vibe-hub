@@ -26,8 +26,48 @@ partial class Hub
         var scan = new Library(); scan.Scan(setup);
         Expect(scan.games.Values.Select(g => g.path).ToHashSet().SetEquals(keep) && scan.counts[root] == keep.Length && scan.review.Count == 0,
          "Dolphin data excluded, game discs, homebrew, cue and unrelated binaries retained");
+        var gcDisc = scan.games.Values.Single(g => g.path == Path.Combine(root, @"GC\Disc.bin"));
+        var wiiDisc = scan.games.Values.Single(g => g.path == Path.Combine(root, @"Wii\Disc.bin"));
+        Expect(gcDisc.platform == "GameCube" && wiiDisc.platform == "Wii", "Eight expected files found, both loose discs assigned to the correct system");
+        Library.CheckGameFile(gcDisc);
+        Library.CheckGameFile(wiiDisc);
+        var wrong = Sample(@"GC\Wrong.bin", wii);
+        Sample(@"Wii\Wrong.bin", gc);
+        Sample(@"GC\Truncated.bin", gc[..32]);
+        Sample(@"Wii\FST.BIN", wii);
+        Sample(@"GC\tracks\Part.bin", gc);
+        Sample(@"GC\tracks\Part.cue", []);
+        Sample(@"Wii\Track.bin", wii);
+        Sample(@"Wii\Track.gdi", []);
+        using (var archive = System.IO.Compression.ZipFile.Open(Path.Combine(root, @"GC\Data.zip"), System.IO.Compression.ZipArchiveMode.Create))
+        using (var entry = archive.CreateEntry("data.bin").Open()) entry.WriteByte(1);
+        var upper = Sample(@"Wii\Extra.BIN", wii);
+        var repeat = new Library(); repeat.Scan(setup);
+        Expect(repeat.games.Values.Select(g => g.path).ToHashSet().SetEquals(keep.Append(upper)) && repeat.review.Count == 0,
+         "Uppercase extension accepted, wrong system, short, system, paired track and archive data excluded");
+        Expect(repeat.games[gcDisc.id].path == gcDisc.path && repeat.games[wiiDisc.id].path == wiiDisc.path,
+         "Rescanning preserves both disc identities");
+        var direct = new Library(); direct.Scan(new Setup { sources = [new(Path.Combine(root, "GC"), "GameCube")] });
+        Expect(direct.games.ContainsKey(gcDisc.id) && !direct.games.Values.Any(g => g.path == wrong),
+         "An explicit system folder still requires the matching header");
+        bool wrongDiscBlocked = false;
+        try { Library.CheckGameFile(gcDisc with { path = wrong }); } catch (IOException) { wrongDiscBlocked = true; }
+        Expect(wrongDiscBlocked, "A stale GameCube tile cannot launch a Wii binary");
         var explicitScan = new Library(); explicitScan.Scan(new Setup { sources = [new(Path.Combine(root, "Sys"), "Wii")] });
         Expect(explicitScan.games.Count == 0, "Explicit source cannot promote system files");
+        var single = Sample(@"ps2\single\Title.bin", new byte[2352]);
+        byte[] sheet = "FILE \"Title.bin\" BINARY\r\n  TRACK 01 MODE2/2352\r\n    INDEX 01 00:00:00\r\n"u8.ToArray();
+        Sample(@"ps2\single\Title.cue", sheet);
+        Sample(@"ps2\short\Title.bin", [1,2,3]);
+        Sample(@"ps2\short\Title.cue", sheet);
+        Sample(@"ps2\wrong\Other.bin", new byte[2352]);
+        Sample(@"ps2\wrong\Other.cue", sheet);
+        Sample(@"ps2\multi\Title.bin", new byte[2352]);
+        Sample(@"ps2\multi\Title.cue", [..sheet, .."TRACK 02 AUDIO"u8]);
+        var discs = new Library();
+        discs.Scan(new Setup { sources = [new(Path.Combine(root, "ps2"), "PlayStation 2")] });
+        Expect(discs.games.Count == 1 && discs.games.Values.Single().path == single,
+            "Only the verified single PS2 data track appears, with no duplicate CUE or partial track");
         var fake = new Title(Library.Id(bad), "misc", "Wii", bad, "rom", true);
         var es = Directory.CreateDirectory(Env.PathOf("es")).FullName;
         Directory.CreateDirectory(Path.Combine(es, "settings")); Directory.CreateDirectory(Path.Combine(es, "gamelists", "Wii"));

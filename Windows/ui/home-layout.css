@@ -1,0 +1,247 @@
+/* Leave room for focus rings at both ends, even with TV safe margins. */
+:root[data-screen] .at-home main:has(.landing) {
+  --edge-pad: max(12px, 0.85rem);
+  padding-bottom: var(--edge-pad);
+  scroll-padding-block: 0.7rem;
+}
+:root[data-screen] .at-home .landing {
+  --shelf-size: 6;
+  --shelf-gap: 1.02rem;
+  --quick-height: clamp(56px, 9.4vh, 12rem);
+  --system-height: clamp(72px, 13.2vh, 16rem);
+  --app-height: clamp(60px, 10.6vh, 13rem);
+  --resume-height: clamp(87px, 12.4vh, 16rem);
+  gap: clamp(8px, 1.28vh, 2rem);
+  padding-block: 0.25rem 0;
+}
+:root[data-screen] .at-home .landing:not([data-rows='4']) {
+  --system-height: clamp(92px, 16vh, 17rem);
+  --app-height: clamp(70px, 13vh, 15rem);
+  --quick-height: clamp(64px, 10.5vh, 14rem);
+  gap: 2vh;
+}
+:root[data-screen] .at-home .landing .section {
+  min-height: 0;
+  margin: 0 0 max(6px, 0.42rem);
+  position: relative;
+  z-index: 1;
+}
+:root[data-screen] .at-home .landing .section button {
+  padding-block: 0.11rem;
+  min-height: 1.55rem;
+}
+.at-home .landing .section [data-a='home-edit'] {
+  background: #130d26a6;
+  box-shadow: 0 0 0 1px #ffffff24;
+  backdrop-filter: blur(12px);
+}
+.at-home .landing .section [data-a='home-edit']:hover {
+  background: #3b2c51d9;
+}
+.landing .section button .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+.landing .section h2 {
+  font-size: clamp(18px, 1.32rem, 3vh);
+}
+:root[data-screen] .at-home .landing .resume-card {
+  min-height: var(--resume-height);
+}
+:root[data-screen] .at-home .landing .tile .cover {
+  height: var(--quick-height);
+  aspect-ratio: auto;
+  width: 100%;
+}
+:root[data-screen] .at-home .landing .face {
+  height: var(--system-height);
+}
+:root[data-screen] .at-home .landing .stream-grid .cover {
+  height: var(--app-height);
+}
+:root[data-screen] .at-home .landing .track {
+  padding: var(--edge-pad);
+  margin: calc(-1 * var(--edge-pad));
+  scroll-padding: var(--edge-pad);
+  scroll-snap-type: none;
+  overflow-y: hidden;
+}
+:root[data-screen] .landing .track:is(.console-grid, .stream-grid) {
+  width: auto;
+  grid-template-columns: none;
+  gap: var(--shelf-gap);
+  grid-auto-columns: calc((100% + var(--shelf-gap)) / var(--shelf-size) - var(--shelf-gap));
+}
+.landing .stream-grid .tile {
+  border: 0;
+}
+.landing .stream-grid .stream-logo {
+  flex-direction: row;
+  gap: 3cqw;
+}
+.landing .stream-grid .stream-logo strong {
+  font-size: 10cqw;
+}
+.landing .stream-grid .stream-logo svg {
+  width: 12cqw;
+  height: 12cqw;
+}
+.landing .app-grayjay small {
+  display: none;
+}
+.landing .face strong {
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  padding-inline: 0.4rem;
+}
+.landing .platform small {
+  margin-top: 0.4rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.landing .track > button:only-child:not(.tile, .platform) {
+  min-height: 3rem;
+  white-space: normal;
+  background: #201a35ad;
+  border-color: #ffffff40;
+}
+:root[data-screen='TV'] .at-home .landing[data-rows='4'] {
+  --quick-height: max(50px, 7.7vh);
+  --system-height: max(70px, 11vh);
+  --app-height: max(54px, 8.5vh);
+  --resume-height: max(86px, 12.5vh);
+  gap: 1.1vh;
+}
+:root[data-screen='TV'] .landing .resume-copy {
+  width: 63%;
+  gap: 0.12rem;
+  padding-block: 0.28rem;
+}
+:root[data-screen='TV'] .landing .resume-copy b {
+  font-size: 1rem;
+}
+:root[data-screen='TV'] .landing .resume-time {
+  font-size: 0.8rem;
+}
+:root[data-screen] .landing .resume-time {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1160px) {
+  :root[data-screen] .at-home .landing {
+    --shelf-size: 5;
+    --shelf-gap: 0.85rem;
+  }
+}
+@media (max-width: 900px) {
+  :root[data-screen] .at-home .landing {
+    --shelf-size: 4;
+  }
+}
+@media (max-width: 620px) {
+  :root[data-screen] .at-home .landing {
+    --shelf-size: 3;
+  }
+  .landing .section button .icon {
+    display: none;
+  }
+}
+@media (max-height: 665px) {
+  :root[data-screen] .at-home .landing[data-rows='4'] {
+    --quick-height: max(48px, 8.7vh);
+    --system-height: max(62px, 11.4vh);
+    --app-height: max(50px, 9.5vh);
+    --resume-height: 78px;
+    gap: 7px;
+  }
+  :root[data-screen] .landing .resume-copy {
+    gap: 0.1rem;
+    padding-block: 0.24rem;
+  }
+  :root[data-screen] .landing .resume-copy b {
+    font-size: 1rem;
+  }
+  .landing .resume-action {
+    white-space: nowrap;
+    overflow: hidden;
+  }
+}
+
+/* Home editor */
+#overlay[data-view='homeEditor'] .dialog {
+  max-width: min(41rem, 98%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding: 1.35rem 1.65rem;
+  overflow: hidden;
+}
+#overlay[data-view='homeEditor'] .dialog > .row {
+  margin: 0;
+  flex: none;
+}
+.home-list {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin-inline: -0.55rem;
+  padding: 0.55rem;
+  scroll-padding: 0.55rem;
+}
+.home-item {
+  cursor: grab;
+  background: #ffffff08;
+  border: 1px solid #ffffff14;
+  padding: 0.38rem 0.6rem;
+  border-radius: 0.95rem;
+}
+.home-item + .home-item {
+  margin-top: 0.55rem;
+}
+.home-item > .icon {
+  color: var(--muted);
+}
+.home-item .grow {
+  justify-content: space-between;
+  padding: 0.7rem 0.8rem;
+  background: transparent;
+}
+.home-item .grow:hover {
+  background: #ffffff10;
+}
+.home-item [aria-checked='true'] .icon {
+  color: var(--ac);
+}
+.home-item [aria-checked='false'] {
+  color: var(--muted);
+}
+.home-item button:disabled {
+  opacity: 0.23;
+  cursor: default;
+}
+.home-buttons {
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+}
+.home-buttons button:first-child {
+  margin-right: auto;
+}
+.home-buttons .primary {
+  min-width: 6.5rem;
+}
+@media (max-height: 620px) {
+  #overlay[data-view='homeEditor'] .dialog {
+    gap: 0.4rem;
+    padding: 0.85rem 1.25rem;
+  }
+  #overlay[data-view='homeEditor'] .dialog > p {
+    display: none;
+  }
+  .home-item .grow {
+    padding-block: 0.42rem;
+  }
+  .home-buttons {
+    padding-top: 0.5rem;
+  }
+}

@@ -1,15 +1,22 @@
 using System.Text.Json;
 static class SetupTests {
  public static void Run(){
+  ScanReviewTests.Run();
+  FirmwareChecks.Run();
   static void Assert(bool ok,string message){if(!ok)throw new Exception(message);}
   var blank=Library.Initial();
   var empty=new Library();empty.Scan(blank);empty.Recommend(blank);
   Assert(blank.setupVersion==0&&!blank.esde&&!blank.steam&&!blank.shortcuts&&blank.sources.Count==0&&
    blank.players.Count==0&&empty.games.Count==0&&empty.detected.Count==0,"New libraries must start empty.");
   var root=Directory.CreateDirectory(Path.Combine(Env.Data,"setup-"+Guid.NewGuid().ToString("N"))).FullName;
+  File.WriteAllText(Path.Combine(root, ".vibehubignore"), "");
   string Make(string rel,string text="Test only"){
    var path=Path.Combine(root,rel);
-   Directory.CreateDirectory(Path.GetDirectoryName(path)!);File.WriteAllText(path,text);return path;
+   Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+   if (path.EndsWith(".exe")) File.Copy(Environment.ProcessPath!,path);
+   else if (path.EndsWith(".dll")) File.Copy(typeof(JsonSerializer).Assembly.Location,path);
+   else File.WriteAllText(path,text);
+   return path;
   }
   var old=Path.Combine(root,"Old location");
   var now=Path.Combine(root,"Moved library");
@@ -44,6 +51,9 @@ static class SetupTests {
   string ra=Make(@"Tools here\Portable build\retroarch.exe");
   Make(@"Tools here\Portable build\retroarch.cfg","libretro_directory = \":\\Custom Cores\"\nlibretro_info_path = \":\\Custom Info\"");
   var core=Make(@"Tools here\Portable build\Custom Cores\gambatte_libretro.dll");
+  Make(@"Tools here\Portable build\Custom Cores\blastem_libretro.dll");
+  File.WriteAllText(Path.Combine(root,@"Tools here\Portable build\Custom Cores\genesis_plus_gx_libretro.dll"),"stub");
+  File.WriteAllText(Path.Combine(root,@"Tools here\mgba.exe"),"Test only");
   Make(@"Tools here\Portable build\Custom Info\gambatte_libretro.info","corename = \"Gambatte Test\"\nsupported_extensions = \"gb|gbc\"");
   var dolphin=Make(@"Tools here\Different folder\Dolphin.exe");
   Make(@"Not selected\mgba.exe");
@@ -52,6 +62,12 @@ static class SetupTests {
   setup.programFolders.Add(Path.Combine(root,"Tools here"));
   var apps=new Library();apps.Recommend(setup);
   var candidate=apps.suggestions["Game Boy"].First();
+  var genesis=apps.suggestions["Genesis"];
+  Assert(genesis[0].installed && genesis[0].player!.args.Contains("blastem") && genesis.Any(o=>o.install) &&
+      genesis.Count(o=>o.installed)==1,"Prefer an installed core to an offer and skip invalid core files.");
+  Assert(apps.suggestions["Sega Model 3"].Any(o=>o.title=="Supermodel"&&!o.installed&&!o.install),"Manual option for a newly mapped system.");
+  Assert(Library.RomFolders.Where(r=>r.Value.formats.Length>0).All(r=>apps.suggestions[r.Key].Count>0),"Every ROM system needs a suggestion or a manual setup option.");
+  Assert(apps.suggestions["Switch 2"].Single() is { key:"example", installed:false, install:false, player:null }, "Experimental options never imply an installation.");
   Assert(candidate.installed&&candidate.player?.exe==ra&&candidate.player.args.Contains(core)&&candidate.title.Contains("Gambatte Test"),"Custom RetroArch directories and core metadata");
   Assert(apps.suggestions["Game Boy"].Count(o=>o.installed)==1&&apps.suggestions["Wii"].First().player?.exe==dolphin&&setup.players.Count==0,"Suggest detected apps without auto-binding.");
   var missing=new Player(ra,"-L \"missing_libretro.dll\" \"{rom}\"");

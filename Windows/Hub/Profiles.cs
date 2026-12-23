@@ -5,11 +5,12 @@ partial class Hub
     (string id, string token, string[] sessions)? restartApproval;
     bool Owns(GameSession game) => currentPlayer != "" && game.owner == currentPlayer;
     string Preferences => Path.Combine(Profiles.Folder(currentPlayer), "emulators.json");
-    record Choices(Dictionary<string, Player> players, Dictionary<string, Player> overrides, string thumbnails, string ludusavi);
-    static Choices Options(Setup s) => new(s.players, s.overrides, s.thumbnails, s.ludusavi);
+    record Choices(Dictionary<string, Player> players, Dictionary<string, Player> overrides, string thumbnails, string ludusavi,
+     Dictionary<string, bool>? controllerPresets = null, Dictionary<string, PreviousEmulator>? previousEmulators = null);
+    static Choices Options(Setup s) => new(s.players, s.overrides, s.thumbnails, s.ludusavi, s.controllerPresets, s.previousEmulators);
     static void Apply(Setup s, Choices c)
     {
-        s.players = c.players; s.overrides = c.overrides; s.thumbnails = c.thumbnails; s.ludusavi = c.ludusavi;
+        s.players = c.players; s.overrides = c.overrides; s.thumbnails = c.thumbnails; s.ludusavi = c.ludusavi; s.controllerPresets = c.controllerPresets ?? new(); s.previousEmulators = c.previousEmulators ?? new();
     }
     static Setup SetupFor(string owner)
     {
@@ -27,6 +28,12 @@ partial class Hub
         var mine = Options(next); var defaults = Options(ReadSources());
         Env.Save(Preferences, mine);
         try { Apply(next, defaults); Env.Save("sources.json", next); }
+        catch when (ReferenceEquals(next, draft))
+        {
+            // Finish setup writes both files. A rejected shared write must not activate draft choices on next sign-in.
+            Env.Save(Preferences, Options(cfg));
+            throw;
+        }
         finally { Apply(next, mine); }
     }
     void LoadArt(JsonNode record)
@@ -40,6 +47,8 @@ partial class Hub
     }
     void ResetPrivateData()
     {
+        CancelStartupScan();
+        romOrganiser = null;
         ClearConnections(); ResetGuide();
         currentPlayer = ""; checkpointChecks.Clear(); custom.Clear(); embedded.Clear(); previews.Clear(); cfg = new(); lib = new();
         draft = null; preview = null; pending = []; offered = null;
@@ -95,11 +104,14 @@ partial class Hub
             access = null; restartApproval = null;
             currentPlayer = id;
             LoadSetup();
-            var library = await Scan();
+            var saved = Library.Saved(cfg, id);
+            if (saved != null) lib = saved;
+            var library = saved != null ? LibraryView(saved) : await Scan();
             book = Profiles.Read(); var p = Profiles.Get(book, id);
             LoadArt(p);
             book["current"] = id; Profiles.Write(book);
             var launcherLabels = Env.Load(Path.Combine(Profiles.Folder(id), "launcher-labels.json")) as JsonObject;
+            if (saved != null) _ = RefreshStartup(id, saved);
             return new { library, launcherLabels, grayjay = GrayjayView.Linked(id), players = Profiles.One(p), backups = StatusFor(id), running = sessions.Where(Owns).Select(s => s.Info()).ToArray() };
         }
         catch { ResetPrivateData(); throw; }

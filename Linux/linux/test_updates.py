@@ -54,6 +54,15 @@ class Updates(unittest.TestCase):
             with patch.dict(self.assets[0], {key: value}), self.assertRaises(ValueError):
                 updates.parse(self.release, "2.9.9", True)
 
+    def test_notice(self):
+        with patch.object(updates, "check", return_value=updates.parse(self.release, "2.9.9", False)) as check:
+            self.assertEqual(updates.notice({"next": 103}, 99, "2.9.9", False), (103, ""))
+            check.assert_not_called()
+            self.assertEqual(updates.notice({}, 100, "2.9.9", False), (86500, "2.10.0"))
+            self.assertEqual(updates.notice({"shown": "2.10.0"}, 101, "2.9.9", False), (86501, ""))
+        with patch.object(updates, "check", side_effect=ValueError("offline")):
+            self.assertEqual(updates.notice({}, 100, "2.9.9", False), (3700, ""))
+
     def test_no_release(self):
         with patch.object(updates, "fetch", side_effect=HTTPError("url", 404, "missing", None, None)):
             self.assertEqual(updates.check("2.9.9", False), (dict(available=False, latest=""), None))

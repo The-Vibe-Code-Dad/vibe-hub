@@ -1,0 +1,38 @@
+RetroArch core credits
+
+The Libretro project publishes core information and a license table. These credits cover the Windows recommendations. Refer to the license and notices in your installed revision for details, especially for cores with noncommercial terms.
+
+Nintendo
+Gambatte · Game Boy and Color · Sinamas · GPL v2 only
+mGBA · Game Boy Advance · endrift and contributors · MPL 2.0
+Nestopia UE · NES · Martin Freij, R. Danbrook and Rupert Carmichael · GPL v2+
+Snes9x · SNES · Snes9x Team · Noncommercial
+Mupen64Plus-Next · Nintendo 64 · m4xw, Hacktarux, gonetz, GLideN64 contributors and Mupen64Plus Team · GPL v2
+DeSmuME · Nintendo DS · YopYop156 and Zeromus · GPL v2
+Beetle Virtual Boy · Virtual Boy · Mednafen Team · GPL v2+
+
+Sega
+Genesis Plus GX · Sega 8-bit and 16-bit systems · Charles McDonald and Eke-Eke · Noncommercial
+PicoDrive · 32X · notaz, fdave and irixxxx · MAME-derived noncommercial terms
+Beetle Saturn · Saturn · Mednafen Team · GPL v2+
+Flycast · Dreamcast and NAOMI · flyinghead · GPL v2
+
+Atari
+Stella · 2600 · Stephen Anthony, Bradford Mott, Eckhard Stolberg and Brian Watson · GPL v2+
+ProSystem · 7800 · Greg Stanton, Brian Berlin, Leonis and Greg DeMent · GPL v2+
+Atari800 · 5200 and 8-bit computers · Petr Stehlik · GPL v2+
+Handy · Lynx · K. Wilkins · zlib
+Virtual Jaguar · Jaguar · Joseph Mattiello, David Raingeard and Shamus · GPL v3
+
+Computers
+DOSBox Pure · DOS · DOSBox Team and Psyraven · GPL v2
+VICE x64 · Commodore 64 · VICE Team · GPL v2
+Fuse · ZX Spectrum · Team Fuse · GPL v3
+PUAE · Amiga · UAE Team · GPL v2 only
+
+Arcade and other systems
+MAME · Arcade · MAMEdev · GPL v2+
+FinalBurn Neo · Arcade and Neo Geo · Team FBNeo · Noncommercial
+Beetle NeoPop · Neo Geo Pocket · neopop_uk and Mednafen Team · GPL v2+
+Beetle Cygne · WonderSwan · Dox and Mednafen Team · GPL v2+
+Beetle PCE Fast · PC Engine · Mednafen Team · GPL v2

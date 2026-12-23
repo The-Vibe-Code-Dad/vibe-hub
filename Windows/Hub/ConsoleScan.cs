@@ -98,7 +98,7 @@ partial class Library
                 title = Path.GetFileName(dir);
                 var meta = Path.Combine(dir, "sce_sys"); var json = Path.Combine(meta, "param.json");
                 if (Regular(meta) && Regular(json)) { guess = PS5; title = PlayStationTitle(json) ?? title; }
-                else if (Regular(meta) && Regular(Path.Combine(meta, "param.sfo"))) guess = PS4;
+                else if (Regular(meta) && Regular(Path.Combine(meta, "param.sfo"))) guess = platform == "PS Vita" ? "PS Vita" : PS4;
                 else if (dir.EndsWith(@"\PS3_GAME\USRDIR", StringComparison.OrdinalIgnoreCase))
                 {
                     guess = PS3; title = Directory.GetParent(dir)?.Parent?.Name ?? title;

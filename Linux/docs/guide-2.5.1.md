@@ -15,7 +15,7 @@ Pad retries when controller services are late at sign-in. Windows also checks on
 
 ## Update from GitHub
 
-1. Open **Menu → Update** in the quick panel. You can also use **Settings → System → Update** or **What’s new → Update**. Checking is optional and runs only when you select it.
+1. Open **Menu → Update** in the quick panel. You can also use **Settings → System → Update** or **What’s new → Update**. In Vibe Pad, choose **Update** next to **VibeHub**. Select a player in Hub if prompted. The two apps share a daily check for stable releases. A four-second notice appears once per new matching version. It leaves the controller and keyboard focused where they were. Check manually at any time if you missed it.
 2. Review the installed version, available version and download size. Choose **Later** to return without downloading. Finish your games and wait for scans and backups to finish before installing. Keep a separate copy of important saves.
 3. On **Windows or portable Linux**, choose **Install & restart**. Hub checks the download against GitHub’s SHA-256, stages the files in the application folder and restarts in place. On **Debian**, choose **Download update**, then **Open installer & quit**. Approve the installation in the system package manager and reopen Hub. **Show folder** locates the downloaded package if you prefer to install it manually.
 

@@ -79,6 +79,7 @@ partial class Hub
         var fg = Native.GetForegroundWindow();
         var main = picture == "video" ? game : video;
         var inset = picture == "video" ? video : game;
+        if (inset == game && offlinePause?.Live == true) return; // Never reposition a paused process.
         if ((fg != main.H && (fg != 0 || guideTarget != main.H)) || inset.Above(main)) return;
         // Restore the corner's visibility without transferring input away from
         // the selected main window, in either picture-in-picture arrangement.

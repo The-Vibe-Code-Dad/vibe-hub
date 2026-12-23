@@ -1,9 +1,11 @@
 """Offline installer checks with synthetic settings and a temporary data root."""
 
 import copy
+import hashlib
 import io
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 import emulator_install as emus
@@ -42,6 +44,48 @@ class Installer(unittest.TestCase):
 
     def install(self, **kw):
         return self.s.install_player({**self.cmd, **kw}, False, lambda _: None)
+
+    def test_recommended_packages(self):
+        catalog = engine.CAT
+        self.assertEqual(len(catalog["recommended"]), 55)
+        for sys, name in catalog["recommended"].items():
+            if name in catalog["packages"]["portable"]:
+                plan = emus.offer(self.base, name, [], {}, sys, catalog["packages"], engine.APPS)
+                self.assertTrue(plan.release and "{rom}" in plan.args)
+                self.assertIn("SHA-256", plan.describe(catalog["packages"]))
+        for sys in ("PlayStation 5", "Xbox One", "Switch 2"):
+            self.assertNotIn(sys, catalog["recommended"])
+
+    def test_portable_download(self):
+        builds = copy.deepcopy(engine.CAT["packages"])
+        pkg = builds["portable"]["PPSSPP"]
+        # Header only. The fixture is never run.
+        sample = b"\x7fELF\x02\x01" + bytes(12) + b"\x3e\x00"
+        pkg["sha256"] = pkg["exe"] = hashlib.sha256(sample).hexdigest()
+        pkg["size"] = len(sample)
+        plan = emus.offer(self.base, "PPSSPP", [], {}, "PSP", builds, engine.APPS)
+        root = self.base / "test-apps"
+        stop = threading.Event()
+        def run():
+            return emus.install(root, plan, builds, stop, lambda _: None)
+        def write(url, release, file, check, progress):
+            self.assertTrue(url.startswith("https://github.com/hrydgard/ppsspp/releases/download/"))
+            file.write_bytes(sample)
+        with patch.object(emus, "fetch", side_effect=write):
+            pkg["exe"] = "0" * 64
+            with self.assertRaises(ValueError):
+                run()
+            self.assertFalse(list(root.glob(".stage-*")))
+            pkg["exe"] = pkg["sha256"]
+            stop.set()
+            with self.assertRaises(InterruptedError):
+                run()
+            stop.clear()
+            player = run()
+            self.assertEqual(Path(player["exe"]).read_bytes(), sample)
+            self.assertEqual(engine.program_rule(Path(player["exe"]))["name"], "PPSSPP")
+            with self.assertRaises(ValueError):
+                run()
 
     def test_scoped(self):
         sentinel = dict(exe="unrelated", args="untouched")

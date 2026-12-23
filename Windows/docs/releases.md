@@ -4,7 +4,11 @@
 >
 > Grayjay Desktop may be installed separately. Fork or redistribute it only when the license at the exact revision covers the planned use and all conditions are met. [FUTO's Source First License 1.1](https://github.com/futo-org/Grayjay.Desktop/blob/master/LICENSE.md) requires free, noncommercial distribution, preservation of notices and payment features, inclusion of the license and prominent disclosure of changes.
 
-VibeHub checks the [latest stable release](https://github.com/The-Vibe-Code-Dad/vibe-hub/releases/latest) in `The-Vibe-Code-Dad/vibe-hub`. The app contacts GitHub only after a player chooses Update. A local build or a push to a version branch does not publish a release.
+VibeHub checks the [latest stable release](https://github.com/The-Vibe-Code-Dad/vibe-hub/releases/latest) in `The-Vibe-Code-Dad/vibe-hub`. Hub and Pad share a daily check for release metadata. Choosing **Update** checks again. A download requires confirmation. A local build or a push to a version branch does not publish a release.
+
+## Runtime transition after 2.14.16
+
+The development source targets .NET 10. Before offering a Windows package, verify the x64 Desktop Runtime, the previous installer, rollback and pairing of Hub and Pad. An older .NET 8 updater cannot provide the new runtime. Test on a clean machine and one with only .NET 8. Keep the existing release separate.
 
 ## Package layout for 2.14.16
 

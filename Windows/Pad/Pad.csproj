@@ -1,1 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+ <ItemGroup>
+  <Compile Include="../Hub/GitHubUpdate.cs" Link="GitHubUpdate.cs" />
+  <Compile Include="../Hub/UpdateNotice.cs" Link="UpdateNotice.cs" />
+ </ItemGroup>
+</Project>

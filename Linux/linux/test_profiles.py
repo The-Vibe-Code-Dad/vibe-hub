@@ -43,6 +43,114 @@ class ProfileTests(unittest.TestCase):
             "profiles", dict(current="", players=[dict(id="one", name="Ada"), dict(id="two", name="Bo")])
         )
 
+    def drives(self, *names):
+        result = []
+        for name in names:
+            folder = self.root / name
+            folder.mkdir(parents=True, exist_ok=True)
+            game = folder / "Orbit.gb"
+            game.write_bytes(b"same")
+            result.append(game)
+        return result
+
+    def add_drives(self, *files):
+        self.pick.return_value = [p.parent for p in files]
+        return self.svc.update("addFolder", {})
+
+    def test_drive_change_is_private_and_offline_is_not_an_unlink(self):
+        a, b = self.drives("old", "new")
+        first, second = engine.identity(a), engine.identity(b)
+        self.svc.activate("one")
+        self.add_drives(a, b)
+        self.svc.save_profile(dict(id="one", fav=[first], log=[dict(id=first, owner="one")]))
+        slot = self.svc.slot("one", first)
+        self.assertEqual(set(self.svc.lib.games), {first, second})
+        a.parent.rename(self.root / "disconnected")
+        self.svc.update("scan", {})
+        self.assertFalse(self.svc.lib.games[first]["online"])
+        self.assertTrue(self.svc.lib.games[second]["online"])
+        for cmd in ("start", "remove", "review", "cancel"):
+            self.svc.setup(dict(cmd=cmd, index="0"))
+        self.assertFalse(engine.read("sources").get("driveLinks"))
+        self.assertEqual(len(self.svc.lib.games), 2)
+        with patch.object(self.svc, "save_sources", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                self.svc.update("unlink", dict(path=str(a.parent)))
+        self.assertEqual(len(self.svc.lib.games), 2)
+        self.svc.running[second] = {}
+        with self.assertRaisesRegex(ValueError, "Finish playing"):
+            self.svc.update("unlink", dict(path=str(a.parent)))
+        self.svc.running.clear()
+        self.assertEqual(len(engine.read("sources")["sources"]), 2)
+        state = self.svc.update("unlink", dict(path=str(a.parent)))
+        self.assertNotIn("driveLinks", state["cfg"])
+        self.assertEqual(state["driveAliases"], {second: first})
+        self.assertEqual(self.svc.lib.games[first]["path"], str(b))
+        self.assertEqual(set(engine.read("catalog")), {second})
+        self.svc.activate("two")
+        self.assertEqual(set(self.svc.lib.games), {second})
+        self.svc.activate("one")
+        self.assertEqual(self.svc.current()["fav"], [first])
+        self.assertEqual(self.svc.slot("one", next(iter(self.svc.lib.games))), slot)
+        b.parent.rename(self.root / "away")
+        self.svc.update("scan", {})
+        self.assertFalse(self.svc.lib.games[first]["online"])
+        (self.root / "away").rename(b.parent)
+        b.write_bytes(b"else")
+        self.svc.update("scan", {})
+        self.assertEqual(set(self.svc.lib.games), {second})
+        b.write_bytes(b"same")
+        self.svc.update("scan", {})
+        (self.root / "disconnected").rename(a.parent)
+        self.add_drives(a)
+        self.assertEqual(set(self.svc.lib.games), {first, second})
+        self.assertEqual(self.svc.lib.games[first]["path"], str(a))
+
+    def test_removed_first_then_recovered_in_original_profile(self):
+        a, b = self.drives("old", "replacement")
+        self.svc.activate("one")
+        self.add_drives(a)
+        for cmd in ("start", "remove", "review", "finish"):
+            self.svc.setup(dict(cmd=cmd, index="0"))
+        self.assertEqual(self.svc.lib.games, {})
+        self.assertTrue(a.exists())
+        self.svc.activate("two")
+        self.add_drives(b)
+        self.assertEqual(set(self.svc.lib.games), {engine.identity(b)})
+        self.svc.activate("one")
+        self.assertEqual(self.svc.lib.games[engine.identity(a)]["path"], str(b))
+        self.svc.update("scan", {})
+        self.assertEqual(set(self.svc.lib.games), {engine.identity(a)})
+
+    def test_moved_before_unlink(self):
+        old, = self.drives("previous")
+        self.svc.activate("one")
+        self.add_drives(old)
+        folder = self.root / "destination"
+        folder.mkdir()
+        new = old.rename(folder / old.name)
+        self.add_drives(new)
+        self.svc.update("scan", {})
+        self.assertEqual(set(self.svc.lib.games), {engine.identity(new)})
+        self.svc.update("unlink", dict(path=str(old.parent)))
+        self.assertEqual(self.svc.lib.games[engine.identity(old)]["path"], str(new))
+
+    def test_ambiguous_and_conflicting_files_and_retained_sources(self):
+        old, first, second = self.drives("old", "first", "second")
+        for folder, content in ((old.parent, b"one"), (first.parent, b"two")):
+            (folder / "Version.gb").write_bytes(content)
+        self.svc.activate("one")
+        self.add_drives(old, first, second)
+        self.svc.update("unlink", dict(path=str(old.parent)))
+        self.assertFalse(self.svc.lib.drive_aliases)
+        self.assertEqual(len(self.svc.lib.games), 3)
+        child, = self.drives("parent/child")
+        self.pick.return_value = [child.parent.parent, child.parent]
+        self.svc.update("addFolder", {})
+        self.svc.update("unlink", dict(path=str(child.parent.parent)))
+        self.assertIn(engine.identity(child), self.svc.lib.games)
+        self.assertFalse(any(x["path"] == str(child) for x in engine.read("sources")["driveLinks"]))
+
     def test_offline_manual_files_do_not_block_sign_in(self):
         missing = [str(self.root / ("example." + ext)) for ext in ("iso", "bin", "md", "zip")]
         sibling = self.root / "sibling.gb"

@@ -623,3 +623,37 @@ const displayTools = (() => {
     control,
   };
 })();
+
+// Reserve the usual front-cover shape while artwork is loading or missing.
+// The actual image takes precedence, including regional and custom covers.
+function libraryCoverRatio(g) {
+  if (g.kind === 'app' || g.kind === 'media' || displayTools.addon(g)) return;
+  const key = marks[g.platform];
+  if (['n64', 'snes'].includes(key)) return 1.43;
+  if (['gb', 'gbc', 'gba', 'virtualboy', 'nds', 'n3ds'].includes(key)) return 1;
+  if (['psx', 'dreamcast', 'pcengine'].includes(key)) return 1.14;
+  if (key === 'switch') return 0.62;
+  if (key === 'psp') return 0.59;
+  if (['ps3', 'ps4', 'ps5', 'psvita', 'xboxone', 'series'].includes(key)) return 0.79;
+  if (['pc', 'steam'].includes(key)) return 2 / 3;
+  return key && key !== 'arcade' ? 0.72 : 1.36;
+}
+
+// Capture also covers lazy images and replacements made by the artwork importer.
+document.addEventListener('load', (event) => {
+  const image = event.target;
+  if (!image.matches?.('[data-library-cover] > .cover > img.art') || !image.naturalHeight) return;
+  image.parentElement.style.setProperty('--ratio', image.naturalWidth / image.naturalHeight);
+}, true);
+
+document.addEventListener('error', (event) => {
+  const image = event.target;
+  if (!image.matches?.('[data-library-cover] > .cover > img:is(.art, .logo)')) return;
+  const title = image.closest('.tile').querySelector('b').textContent;
+  const fallback = document.createElement('div');
+  fallback.className = 'monogram';
+  fallback.setAttribute('aria-hidden', 'true');
+  fallback.textContent = title.split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+  image.parentElement.style.removeProperty('--ratio');
+  image.replaceWith(fallback);
+}, true);

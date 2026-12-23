@@ -24,6 +24,21 @@ bridge.addEventListener('message', ({ data }) => {
     else cb.resolve(data.response);
     return;
   }
+  if (data.updateAvailable) {
+    const note = document.createElement('div');
+    note.setAttribute('role', 'status');
+    note.setAttribute('aria-live', 'polite');
+    note.style.cssText = 'position:fixed;bottom:6.25%;left:50%;transform:translateX(-50%);' +
+      'width:min(320px,96vw);height:72px;display:flex;align-items:center;gap:18px;' +
+      'z-index:10000;pointer-events:none;background:#181927f7;color:#ffb587;' +
+      'border-left:4px solid currentColor;padding-left:18px;font:14px system-ui';
+    note.innerHTML = icon('download', 28) +
+      '<div style="color:#cfcde1"><b style="display:block;color:white;font-size:17px">Update available</b><span></span></div>';
+    document.body.append(note);
+    note.querySelector('span').textContent = 'VibeHub & Pad  ·  v' + data.updateAvailable;
+    setTimeout(() => note.remove(), 4000);
+    return;
+  }
   window.receive?.(data);
 });
 const esc = (t) =>
@@ -32,7 +47,7 @@ const esc = (t) =>
     (k) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[k]
   );
 const icon = (id, n = 21) =>
-  `<svg width="${n}" height="${n}" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${glyphs[id] || ''}</svg>`;
+  `<svg width="${n}" height="${n}" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${iconNames.has(id) ? '<use href="symbols.svg#' + id + '"></use>' : ''}</svg>`;
 function toast(msg) {
   let t = $('#toast');
   t.textContent = msg;

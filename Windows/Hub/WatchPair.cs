@@ -28,6 +28,9 @@ partial class Hub
                     "pause" => "v.pause();",
                     "play" => "if(v.paused)v.play().catch(()=>{});",
                     "toggle" => "if(v.paused)v.play().catch(()=>{});else v.pause();",
+                    "back" or "next" =>
+                     "if(!v.seekable.length)return 'unavailable';const t=v.currentTime" + (action == "back" ? "-10" : "+10") +
+                     ";v.currentTime=Math.max(v.seekable.start(0),Math.min(v.seekable.end(v.seekable.length-1),t));",
                     _ => ""
                 };
                 string result = await web.ExecuteScriptAsync(VideoQuery.Replace("ACTION", code)).WaitAsync(TimeSpan.FromMilliseconds(700));
@@ -172,6 +175,7 @@ partial class Hub
     }
     int quickDirection;
     bool quickArmed;
+    bool stickShortcuts = Env.Load("picture-shortcuts.json").B("enabled");
     public static int StickAction(PadState p)
     {
         if ((p.Keys & 192) != 128) return 0;
@@ -181,7 +185,7 @@ partial class Hub
     }
     bool PairInput(bool connected, PadState p)
     {
-        if (picture is not ("video" or "hidden" or "game") || guideSuspended || switching || guideGame == null ||
+        if (!stickShortcuts || picture is not ("video" or "hidden" or "game") || guideSuspended || switching || guideGame == null ||
           Native.GetForegroundWindow() != guideGame.H || drawer?.Visible == true || PairedSession() is not { busy: false })
         {
             quickArmed = false; quickDirection = 0; return false;

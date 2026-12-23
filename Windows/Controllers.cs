@@ -94,6 +94,16 @@ sealed class Controller : IDisposable
     [DllImport(dll, CallingConvention = Cdecl)] static extern short SDL_GameControllerGetAxis(nint p, int axis);
     [DllImport(dll, CallingConvention = Cdecl)] static extern nint SDL_GameControllerGetJoystick(nint p);
     [DllImport(dll, CallingConvention = Cdecl)] static extern int SDL_JoystickCurrentPowerLevel(nint p);
+    internal static int SingleXInputSlot()
+    {
+        int found = -1;
+        for (int i = 0; i < 4; i++) if (XInputGetState(i, out _) == 0)
+        {
+            if (found >= 0) return -1;
+            found = i;
+        }
+        return found;
+    }
     [DllImport("xinput1_4.dll")] static extern uint XInputGetState(int index, out PadState state);
     [DllImport("xinput1_4.dll")] static extern uint XInputGetBatteryInformation(int index, byte kind, out ushort info);
     // This bit belongs only to our SDL mapping. Mask reserved XInput bits below.

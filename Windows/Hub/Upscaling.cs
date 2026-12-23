@@ -3,7 +3,12 @@ using System.Text.RegularExpressions;
 partial class Library
 {
     // Only supply launch-time overrides. Keep stored arguments (and checkpoint fingerprints) stable.
-    public static string ScaleArguments(string app, string args)
+    public static int UpscaleHeight(string target) => target switch
+    {
+        "720" => 720, "1080" => 1080, "1440" => 1440, "2160" => 2160, _ => 0
+    };
+
+    public static string ScaleArguments(string app, string args, int height = 0)
     {
         string extra = "";
         void Set(string name, string value)
@@ -12,8 +17,8 @@ partial class Library
         }
         if (app == "dolphin")
         {
-            // Auto adjusts the internal render scale to the actual output, including window resizes.
-            Set("Graphics.Settings.InternalResolution", "0");
+            // Dolphin labels 2x, 3x, 4x and 6x as 720p, 1080p, 1440p and 4K. Zero is Auto.
+            Set("Graphics.Settings.InternalResolution", (height / 360).ToString());
             Set("Graphics.Settings.BorderlessFullscreen", "True");
             Set("Dolphin.Display.Fullscreen", "True");
             Set("Dolphin.Display.FullscreenDisplayRes", "Auto");
@@ -23,11 +28,22 @@ partial class Library
             if (!Regex.IsMatch(args, @"(?:^|\s)(?:-f|--fullscreen|-[1-8])(?:\s|$)") && !args.Contains("fullscreen=")) extra += " -f";
             Set("lockAspectRatio", "1");
             Set("lockIntegerScaling", "0");
+            if (height > 0 && !args.Contains("videoScale=") && !args.Contains("hwaccelVideo=0"))
+            {
+                Set("hwaccelVideo", "1");
+                Set("videoScale", ((height + 159) / 160).ToString());
+            }
+        }
+        else if (height > 0 && app is ("ppsspp" or "ppssppwindows" or "ppssppwindows64") &&
+                 !args.Contains("--resolution-scale"))
+        {
+            // PSP renders in multiples of 480 × 272. Use the nearest available factor.
+            extra = " --resolution-scale=" + (height + 136) / 272;
         }
         return extra;
     }
 
-    public static string ScaleRetro(Player player, string slot, Size display, List<string> video)
+    public static string ScaleRetro(Player player, string slot, Size display, List<string> video, int height = 0)
     {
         // Zero selects the current desktop mode. The core supplies the pixel aspect ratio.
         video.AddRange(["video_fullscreen_x = \"0\"",
@@ -41,7 +57,8 @@ partial class Library
         var settings = Fields(Path.Combine(root, "retroarch.cfg"));
         if (Regex.IsMatch(player.args, @"(?:^|\s)(?:-L|--libretro)(?:\s+|=)""?(?:[^""]*[\\/])?mupen64plus_next_libretro\.dll""?(?:\s|$)", RegexOptions.IgnoreCase))
         {
-            try { ScaleMupen(root, settings, slot, display, video); }
+            var target = height == 0 ? display : new Size(height * 16 / 9, height);
+            try { ScaleMupen(root, settings, slot, target, video); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { Env.Log(e); }
             return "";
         }
@@ -55,15 +72,39 @@ partial class Library
         };
         if (format == "") return "";
         string shaders = RetroPath(settings, "video_shader_dir", root, "shaders");
+        var stock = Path.Combine(shaders, "shaders_" + format, "stock." + format);
+        string first = stock, automatic = "";
         foreach (string category in new[] { "pixel-art-scaling", "interpolation" })
         {
             string folder = Path.Combine(shaders, "shaders_" + format, category);
             string preset = Path.Combine(folder, "sharp-bilinear." + format + "p");
             if (!File.Exists(preset) || !File.Exists(Path.Combine(folder, "shaders", "sharp-bilinear." + format))) continue;
-            video.Add("video_shader_enable = \"true\"");
-            return " --set-shader=\"" + preset + "\"";
+            automatic = preset;
+            first = Path.Combine(folder, "shaders", "sharp-bilinear." + format);
+            break;
         }
-        return "";
+        // Borderless mode ignores exclusive fullscreen sizes. Scale into a fixed buffer,
+        // then present it at the core's aspect ratio without switching desktop modes.
+        string chosen = automatic;
+        if (height > 0 && File.Exists(stock))
+        {
+            string path = Path.Combine(slot, "upscale." + format + "p");
+            try
+            {
+                File.WriteAllLines(path + ".tmp", [
+                    "shaders = 2", $"shader0 = \"{first.Replace('\\', '/')}\"",
+                    "filter_linear0 = " + (first == stock ? "false" : "true"),
+                    "scale_type0 = absolute", $"scale_x0 = {height * 16 / 9}", $"scale_y0 = {height}",
+                    $"shader1 = \"{stock.Replace('\\', '/')}\"", "filter_linear1 = true", "scale_type1 = viewport"
+                ]);
+                File.Move(path + ".tmp", path, true);
+                chosen = path;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Env.Log(e); }
+        }
+        if (chosen == "") return "";
+        video.Add("video_shader_enable = \"true\"");
+        return " --set-shader=\"" + chosen + "\"";
     }
 
     static void ScaleMupen(string root, Dictionary<string, string> settings, string slot, Size display, List<string> video)

@@ -121,6 +121,9 @@ let browser;
         media.init();
         render(true);
       });
+    starters.push('Grayjay');
+    assert.deepEqual(await names(), starters);
+    assert.equal(await main.locator('[data-a=media-tvOpen]').count(), 0);
     await snap(linux ? 'linux' : 'media');
     await tile.nth(1).click({ button: 'right' });
     await snap('options');
@@ -220,7 +223,7 @@ let browser;
       render(true);
     });
     assert.equal(await get(() => ops.filter((o) => o.op === 'openMedia').length), 0);
-    assert.deepEqual((await names()).slice(4).sort(), anime);
+    assert.deepEqual((await names()).slice(starters.length).sort(), anime);
     assert.equal(await main.locator('.app-crunchyroll,.app-hidive').count(), 2);
     for (const name of anime) {
       await main.locator('[aria-label="Open ' + name + '"]').click();
@@ -263,17 +266,17 @@ let browser;
       media.init();
       render(true);
     });
-    assert.equal(await tile.count(), linux ? 10 : 13);
+    assert.equal(await tile.count(), linux ? 10 : 14);
     await snap('enabled');
     if (process.argv.includes('preview')) return;
     if (!linux) {
-      await main.locator('[data-a=media-tvOpen]').click();
+      await main.getByRole('button', { name: 'Open Grayjay' }).click();
       await wait(120);
       assert.equal(
         await get(() => ops.filter((o) => o.op === 'openMedia').at(-1).serviceName),
         'Grayjay'
       );
-      assert(!(await names()).includes('Grayjay'));
+      assert.equal(await get(() => ops.filter((o) => o.op === 'openMedia').at(-1).mode), 'Grayjay');
       await get(() => media.event({ mediaEvent: 'closed' }));
       for (const [name, route] of [
         ['Hulu', 'Built-in'],
@@ -325,7 +328,6 @@ let browser;
     });
     if (!linux) {
       await chooser.click();
-      await toggle('Grayjay').click();
       await toggle('Kick').click();
       await saveChoices();
       await get(() => {
@@ -344,12 +346,18 @@ let browser;
         P.inactiveServices = [];
         P.dock = [P.services[0].id, P.services[7].id];
         delete P.mediaSelection;
+        delete P.grayjayTileAdded;
         media.init();
         media.init();
         render(true);
       });
       assert.deepEqual(await names(), starters);
-      assert.equal(await get(() => P.inactiveServices.length), 5);
+      assert.equal(await get(() => P.inactiveServices.length), 4);
+      await chooser.click();
+      await toggle('Grayjay').click();
+      await saveChoices();
+      await get(() => { media.init(); render(true); });
+      assert(!(await names()).includes('Grayjay'));
       assert(await get(() => P.dock.includes(P.inactiveServices.find((x) => x.name === 'Grayjay').id)));
       await chooser.click();
       await toggle('Grayjay').click();
@@ -368,7 +376,7 @@ let browser;
       ops.length = 0;
       go('Media');
     });
-    console.log('PASS four starter apps, categories, cancel, routing, restore and reset');
+    console.log('PASS starter apps, linked Grayjay TV tile, categories, cancel, routing, restore and reset');
   }
   const count = () => get(() => ops.filter((o) => o.op === 'openMedia').length);
   const focus = async () => {
@@ -720,7 +728,19 @@ let browser;
     await action('media-save').click();
     const plex = main.locator('[aria-label="Open Plex"]');
     await plex.waitFor();
-  assert.match(await plex.innerText(), /Plex/);
+    // Some local builds show a service wordmark. Verify it actually loaded.
+    const expectName = async (tile, name) => {
+      assert.equal(await tile.getAttribute('aria-label'), 'Open ' + name);
+      const mark = tile.locator('img.service-mark');
+      if (await mark.count()) {
+        assert.equal(await mark.getAttribute('src'), name.toLowerCase() + '.svg');
+        assert(await mark.evaluate(async (img) => {
+          await img.decode();
+          return img.naturalWidth > 0 && img.getBoundingClientRect().width > 0;
+        }));
+      } else assert((await tile.innerText()).includes(name));
+    };
+    await expectName(plex, 'Plex');
     await plex.click();
     await wait(150);
     assert.equal(
@@ -750,7 +770,7 @@ let browser;
     assert.equal(await jelly.count(), 1);
     await page.locator('#toast.show').waitFor({ state: 'hidden' });
     await snap('players');
-  assert.match(await jelly.innerText(), /Jellyfin/);
+    await expectName(jelly, 'Jellyfin');
     await addMenu();
     assert.equal(await action('media-addPlayer').count(), 0);
     await get(() => close());

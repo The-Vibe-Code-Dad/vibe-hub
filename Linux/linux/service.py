@@ -114,6 +114,7 @@ class Service(Extras):
         self.media = {}
         self.connections = None
         self.owner = ""
+        self.running = {}
         self.allowed = set()
         self.access = None
 
@@ -208,6 +209,14 @@ class Service(Extras):
         self.lib = updated
         return updated.state()
 
+    def match_drives(self, library):
+        changed = library.match_drives(self.owner)
+        for key in list(self.running):
+            before, after = self.lib.games.get(key), library.games.get(key)
+            if key in library.drive_aliases or (before and after and before["path"] != after["path"]):
+                raise ValueError("Finish playing before changing the game's location.")
+        return changed
+
     def setup(self, d):
         cmd = d["cmd"]
         idx = int(d["index"]) if str(d.get("index", "")).isdigit() else -1
@@ -224,9 +233,12 @@ class Service(Extras):
                 if self.pending or not draft.suggestions:
                     raise ValueError("Scan and review your library first.")
                 c["setupVersion"] = 1
+                ready = copy.copy(draft)
+                ready.cfg = c
+                ready.drive_aliases = {}
+                self.match_drives(ready)
                 self.save_sources(c)
-                self.lib = draft
-                self.lib.cfg = c
+                self.lib = ready
                 self.lib.stop = threading.Event()
             elif cmd == "skip":
                 self.lib.cfg["setupVersion"] = 1
@@ -246,7 +258,7 @@ class Service(Extras):
         elif cmd == "edit":
             c["sources"][idx].update(platform=sys, deep=bool(d["deep"]))
         elif cmd == "remove":
-            c["sources"].pop(idx)
+            self.lib.unlink(c, idx, self.owner)
         elif cmd in ("steam", "esde", "shortcuts"):
             c[cmd] = not c[cmd]
         elif cmd in ("steamHome", "esHome", "esRoms"):
@@ -346,7 +358,10 @@ class Service(Extras):
                 if str(p) not in dest:
                     dest.append(app_file(p, True) if op == "addLauncher" else str(p))
         elif op == "unlink":
-            c["sources"] = [s for s in c["sources"] if s["path"] != d["path"]]
+            for index, source in enumerate(c["sources"]):
+                if source["path"] == d["path"]:
+                    self.lib.unlink(c, index, self.owner)
+                    break
             for key in ("manual", "launchers"):
                 c[key] = [p for p in c[key] if p != d["path"]]
         elif op == "source" and sys in ("steam", "esde"):
@@ -382,7 +397,8 @@ class Service(Extras):
                 return self.lib.state()
             self.player(self.lib, c, sys, d, op)
         lib = Library(c).scan()
-        if op != "scan":
+        changed = self.match_drives(lib)
+        if op != "scan" or changed:
             self.save_sources(c)
         self.lib = lib
         return lib.state()
@@ -508,6 +524,13 @@ class Service(Extras):
             if not cfg["ludusavi"]:
                 cfg["ludusavi"] = shutil.which("ludusavi") or ""
             self.lib = Library(cfg).scan()
+            if self.lib.match_drives(who):
+                # Sign-in must not publish this player's emulator preferences.
+                shared = read("sources", {})
+                for key in ("driveLinks", "missingGames"):
+                    if key in cfg:
+                        shared[key] = cfg[key]
+                write("sources", shared)
             result = dict(
                 players=dict(current=who, players=[row]),
                 library=self.lib.state(),
@@ -800,17 +823,19 @@ class Service(Extras):
         if save.get("shared") and d.get("approved") != save["save"]:
             raise ValueError("Review the linked state first.")
         upscale = d.get("emulatorUpscaling", True)
+        target = d.get("upscaleTarget")
+        height = int(target) if upscale and target in ("720", "1080", "1440", "2160") else 0
         if exe.startswith("dolphin"):
             home = RESUME / identity(owner) / "Dolphin"
             home.mkdir(parents=True, exist_ok=True)
-            extra = scale_arguments(player) if upscale else []
+            extra = scale_arguments(player, height) if upscale else []
             return (
                 ["--user=" + str(home)]
                 + (["--save_state=" + save["file"]] if save.get("mode") == "dolphin" else [])
                 + extra
             )
         if not exe.startswith("retroarch"):
-            return scale_arguments(player) if upscale else []
+            return scale_arguments(player, height, game["platform"]) if upscale else []
         slot = self.slot(owner, key)
         slot.mkdir(parents=True, exist_ok=True)
         dest = slot / (Path(game["path"]).stem + ".state.auto")
@@ -868,5 +893,5 @@ class Service(Extras):
                 + '"\nsort_savefiles_enable = "false"\nsort_savefiles_by_content_enable = "false"\nsavefiles_in_content_dir = "false"\n'
             )
             supported = (program_rule(Path(player["exe"])) or {}).get("name") == "RetroArch"
-            shader = scale_retro(player, slot, display, cfg) if upscale and supported else []
+            shader = scale_retro(player, slot, display, cfg, height) if upscale and supported else []
         return ["--appendconfig", str(override)] + shader

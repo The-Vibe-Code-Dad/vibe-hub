@@ -58,20 +58,6 @@
 :root[data-screen='TV'] .padmode .platform:focus .face {
   outline-width: 0.2rem;
 }
-:root[data-screen='TV'] .at-home.lounge .landing {
-  gap: 1.25vh;
-  padding-top: max(0.4rem, calc(17vh - 3.8rem));
-}
-:root[data-screen='TV'] .at-home .landing .resume-card {
-  height: auto;
-  min-height: 6.1rem;
-}
-:root[data-screen='TV'] .at-home.lounge .landing .face {
-  height: clamp(94px, 13.6vh, 320px);
-}
-:root[data-screen='TV'] .at-home.lounge .landing .section {
-  margin-bottom: 0.33rem;
-}
 :root[data-screen='Handheld'] {
   font-size: clamp(15px, 1.24vw, 20px);
   --pad: 3vw;
@@ -110,13 +96,6 @@
 :root[data-screen='Handheld'] .landing .platform small,
 :root[data-screen='Handheld'] .landing .badge {
   font-size: 0.93rem;
-}
-:root[data-screen='Handheld'] .at-home .landing .resume-card {
-  height: auto;
-  min-height: 6.35rem;
-}
-:root[data-screen='Handheld'] .at-home.lounge .landing {
-  padding-top: max(0.55rem, calc(21vh - 4.25rem));
 }
 :root[data-screen='Handheld'] .systems {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -749,4 +728,65 @@ body.padmode #overlay:is([data-view='launchSetup'], [data-view='details']) butto
   .dt-discs {
     gap: 0.52rem;
   }
+}
+
+/* Library art supplies the entire front. Fit it within both limits and keep
+   the row's buttons the same height for directional navigation. */
+.grid:has([data-library-cover]) {
+  --height-limit: 113%;
+  align-items: stretch;
+  row-gap: 1.5rem;
+}
+.grid:is(.posters, .flow) {
+  --height-limit: 135%;
+}
+.grid:has([data-library-cover]) > .tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0;
+  text-align: center;
+}
+.grid:is(.strip, .flow):has([data-library-cover]) > .tile {
+  flex: 0 0 calc(125% / var(--cols));
+}
+.grid:has([data-library-cover]) > .tile > :is(b, small, .cover) {
+  margin-inline: 0;
+  width: 100%;
+}
+.grid > .tile[data-library-cover] > .cover {
+  width: min(100%, calc(var(--height-limit) * var(--ratio)));
+  aspect-ratio: var(--ratio);
+  transition-property: transform, filter;
+}
+.grid > .tile[data-library-cover] > .cover:has(> img.art) {
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+[data-library-cover] > .cover:has(> img.art) > .pattern,
+[data-library-cover] > .cover.dt-stack:has(> img.art)::before {
+  display: none;
+}
+[data-library-cover] > .cover > img.art {
+  object-fit: contain;
+}
+/* Keep disc and file counts beside the platform so they don't obscure art. */
+[data-library-cover].tile > small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  line-height: 1.3rem;
+}
+[data-library-cover] > small .dt-count {
+  position: static;
+  padding: 0 0.24rem;
+  background: #ffffff12;
+  box-shadow: none;
+  border: none;
+  color: #dfe5ef;
+  font-size: 0.72rem;
+  line-height: 1.15rem;
+  gap: 0.16rem;
 }

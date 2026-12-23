@@ -9,12 +9,24 @@ partial class Library
     {
         var file = Path.Combine(Env.Root, "ui", "emulators.json");
         var data = JsonSerializer.Deserialize<Catalog>(File.ReadAllText(file));
-        if (data?.apps == null || data.cores == null || data.aliases == null || data.formats == null) throw new IOException("Check the emulator catalog.");
+        if (data?.apps == null || data.cores == null || data.aliases == null || data.formats == null || data.packages?.portable == null) throw new IOException("Check the emulator catalog.");
         return data;
     });
     static readonly Lazy<Dictionary<string, ProgramRule>> rules = new(() => catalog.Value.apps
      .SelectMany(rule => rule.files.Select(file => (file, rule))).ToDictionary(pair => pair.file, pair => pair.rule, Locations.Same));
     static string ProgramName(string path) => rules.Value.GetValueOrDefault(Path.GetFileName(path))?.name ?? Path.GetFileNameWithoutExtension(path);
+    internal static ProgramRule InstallRule(string name, string system, string exe)
+    {
+        if (!rules.Value.TryGetValue(Path.GetFileName(exe), out var rule) || rule.name != name || !rule.systems.Contains(system))
+            throw new IOException("This package does not match the requested system.");
+        return rule;
+    }
+    static IEnumerable<string> ManagedPrograms()
+    {
+        yield return EmulatorInstall.App(false);
+        yield return EmulatorInstall.App(true);
+        foreach (var (name, app) in catalog.Value.packages.portable) yield return app.ProgramPath(name);
+    }
     public List<Detected> detected = [];
     IEnumerable<string> Shortcuts()
     {
@@ -60,12 +72,12 @@ partial class Library
         var apps = new HashSet<string>(Locations.Same);
         void Check(string file)
         {
-            if (!rules.Value.ContainsKey(Path.GetFileName(file)) || !File.Exists(file)) return;
+            if (!rules.Value.ContainsKey(Path.GetFileName(file)) || !ProgramImage(file)) return;
             var exe = Path.GetFullPath(file);
             apps.Add(exe);
         }
         foreach (var p in cfg.players.Values.Concat(cfg.overrides.Values)) Check(p.exe);
-        Check(EmulatorInstall.App(false)); Check(EmulatorInstall.App(true));
+        foreach (string file in ManagedPrograms()) Check(file);
         foreach (var f in cfg.launchers) Check(f);
         if (cfg.shortcuts) try { foreach (var target in Shortcuts()) Check(target); }
             catch (Exception e) when (e is not OperationCanceledException) { warnings.Add("Could not read Windows shortcuts. " + e.Message); }
@@ -100,10 +112,10 @@ partial class Library
         try
         {
             if (File.Exists(file) && new FileInfo(file).Length < 4 * 1024 * 1024) foreach (var line in File.ReadLines(file))
-                {
-                    var pair = line.Split('=', 2);
-                    if (pair.Length == 2) result[pair[0].Trim()] = pair[1].Trim().Trim('"');
-                }
+            {
+                var pair = line.Split('=', 2);
+                if (pair.Length == 2) result[pair[0].Trim()] = pair[1].Trim().Trim('"');
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return result;
@@ -122,12 +134,25 @@ partial class Library
         catch { }
         return Path.Combine(root, fallback);
     }
+    // Read the header without starting the program or loading a core.
+    static bool ProgramImage(string file, bool dll = false)
+    {
+        try
+        {
+            if (!File.Exists(file)) return false;
+            using var reader = new System.Reflection.PortableExecutable.PEReader(File.OpenRead(file));
+            var headers = reader.PEHeaders;
+            return headers.PEHeader != null && headers.IsDll == dll && headers.SectionHeaders.Length > 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException) { return false; }
+    }
     public static bool Available(Player p)
     {
         if (!Path.IsPathFullyQualified(p.exe) || !File.Exists(p.exe)) return false;
+        if (Emulator(p.exe) && !ProgramImage(p.exe)) return false;
         if (!Path.GetFileName(p.exe).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)) return true;
         var core = Regex.Match(p.args, "(?:^|\\s)(?:-L|--libretro)\\s+(?:\"([^\"]+)\"|(\\S+))");
-        return !core.Success || File.Exists(Path.Combine(Path.GetDirectoryName(p.exe)!, core.Groups[1].Success ? core.Groups[1].Value : core.Groups[2].Value));
+        return !core.Success || ProgramImage(Path.Combine(Path.GetDirectoryName(p.exe)!, core.Groups[1].Success ? core.Groups[1].Value : core.Groups[2].Value), dll: true);
     }
     public async Task<Player> Install(string system, string key, CancellationToken stop, Action<string> progress)
     {
@@ -136,10 +161,9 @@ partial class Library
     }
     public void RefreshEmulators(Setup cfg)
     {
-        foreach (bool dolphin in new[] { false, true })
+        foreach (string exe in ManagedPrograms())
         {
-            string exe = EmulatorInstall.App(dolphin);
-            if (File.Exists(exe) && !detected.Any(a => Locations.Same.Equals(a.path, exe))) detected.Add(new(ProgramName(exe), exe, true));
+            if (ProgramImage(exe) && !detected.Any(a => Locations.Same.Equals(a.path, exe))) detected.Add(new(ProgramName(exe), exe, true));
         }
         Recommend(cfg, false);
     }
@@ -164,14 +188,19 @@ partial class Library
         }).ToArray();
         foreach (string system in Platforms)
         {
+            cancellation.ThrowIfCancellationRequested();
             var selected = cfg.players.GetValueOrDefault(system);
             var preferred = catalog.Value.recommended.GetValueOrDefault(system);
+            var portable = preferred == null ? null : builds.portable.GetValueOrDefault(preferred);
+            bool extraCore = preferred != null && builds.cores.GetValueOrDefault(preferred)?.loadTested == false;
             List<Choice> list = [];
             void Option(string key, string title, string note, Player? player, bool recommended = false, bool tested = false)
             {
                 bool found = player != null && Available(player);
                 bool current = player != null && selected != null && Locations.Same.Equals(player.exe, selected.exe) && player.args == selected.args;
-                string status = !found ? "" : tested ? (preferred == "Dolphin" ? "Supported · 2609b · Version checked" : "Supported · 1.22.2 · Core load checked") : "Local · Version unverified";
+                string status = !found ? "" : !tested ? "Local · Version unverified" :
+                    portable != null || extraCore ? "File verified" :
+                    preferred == "Dolphin" ? "Supported · 2609b · Version checked" : "Supported · 1.22.2 · Core load checked";
                 list.Add(new(key, title, note, found, found ? player : null, current, recommended, false, status));
             }
             foreach (var rule in catalog.Value.apps.Where(r => r.systems.Contains(system)))
@@ -179,34 +208,44 @@ partial class Library
                 var matches = detected.Where(p => rule.files.Contains(Path.GetFileName(p.path), Locations.Same)).ToList();
                 if (matches.Count == 0) Option(rule.name, rule.name, "Not detected · Add its folder or choose its program.", null);
                 foreach (var app in matches) Option(Id(app.path), rule.name, "Program found · " + app.path, new(app.path, rule.args),
-                 rule.name == preferred, rule.name == preferred && Exact(app.path, builds.dolphin.exe));
+                 rule.name == preferred, rule.name == preferred && Exact(app.path, portable?.exe ?? builds.dolphin.exe));
             }
             if (catalog.Value.cores.TryGetValue(system, out var names)) foreach (var core in names)
+            {
+                string label = builds.cores.GetValueOrDefault(core)?.name ?? core.Replace('_', ' ');
+                if (retro.Length == 0) Option(core, "RetroArch · " + label, "RetroArch not detected · Add its folder to check this core.", null);
+                foreach (var ra in retro)
                 {
-                    string label = builds.cores.GetValueOrDefault(core)?.name ?? core.Replace('_', ' ');
-                    if (retro.Length == 0) Option(core, "RetroArch · " + label, "RetroArch not detected · Add its folder to check this core.", null);
-                    foreach (var ra in retro)
+                    var dll = Path.Combine(ra.cores, core + "_libretro.dll");
+                    var managed = EmulatorInstall.CoreForApp(core, ra.exe);
+                    if (!File.Exists(dll) && ra.x64 && builds.cores.TryGetValue(core, out var pin) && File.Exists(managed) && Exact(managed, pin.sha256)) dll = managed;
+                    var fields = Fields(Path.Combine(ra.info, core + "_libretro.info"));
+                    var name = fields.GetValueOrDefault("corename", label);
+                    bool exists = ProgramImage(dll, dll: true);
+                    string note = exists ? "Core found · " + dll + "\n" + ra.exe : "Core missing · Use RetroArch’s Core Downloader\n" + ra.exe;
+                    if (exists && core == "mednafen_psx" && !new[] { "scph5500.bin", "scph5501.bin", "scph5502.bin" }.Any(f => File.Exists(Path.Combine(ra.bios, f)))) note += "\nCheck the regional BIOS in RetroArch’s system folder.";
+                    if (fields.TryGetValue("supported_extensions", out var types)) note += "\nSupported formats · " + types.ToUpperInvariant();
+                    foreach (var field in fields.Where(x => Regex.IsMatch(x.Key, @"^firmware\d+_path$")))
                     {
-                        var dll = Path.Combine(ra.cores, core + "_libretro.dll");
-                        var managed = EmulatorInstall.Core(core);
-                        if (!File.Exists(dll) && ra.x64 && builds.cores.TryGetValue(core, out var pin) && File.Exists(managed) && Exact(managed, pin.sha256)) dll = managed;
-                        var fields = Fields(Path.Combine(ra.info, core + "_libretro.info"));
-                        var name = fields.GetValueOrDefault("corename", label);
-                        bool exists = File.Exists(dll);
-                        string note = exists ? "Core found · " + dll + "\n" + ra.exe : "Core missing · Use RetroArch’s Core Downloader\n" + ra.exe;
-                        if (exists && core == "mednafen_psx" && !new[] { "scph5500.bin", "scph5501.bin", "scph5502.bin" }.Any(f => File.Exists(Path.Combine(ra.bios, f)))) note += "\nCheck the regional BIOS in RetroArch’s system folder.";
-                        if (fields.TryGetValue("supported_extensions", out var types)) note += "\nSupported formats · " + types.ToUpperInvariant();
-                        foreach (var field in fields.Where(x => Regex.IsMatch(x.Key, @"^firmware\d+_path$")))
-                        {
-                            var filename = field.Value;
-                            if (string.Equals(fields.GetValueOrDefault(field.Key[..^4] + "opt"), "true", StringComparison.OrdinalIgnoreCase)) continue;
-                            if (filename != "" && !Path.IsPathRooted(filename) && !filename.Contains("..") && !File.Exists(Path.Combine(ra.bios, filename))) note += "\nCheck required firmware · " + filename;
-                        }
-                        Option(Id(ra.exe + "|" + core), "RetroArch · " + name, note, exists ? new(ra.exe, "-L \"" + dll + "\" \"{rom}\"") : null,
-                         preferred == core, preferred == core && exists && Exact(ra.exe, builds.retroarch.exe) && Exact(dll, builds.cores[core].sha256));
+                        var filename = field.Value;
+                        if (string.Equals(fields.GetValueOrDefault(field.Key[..^4] + "opt"), "true", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (filename != "" && !Path.IsPathRooted(filename) && !filename.Contains("..") && !File.Exists(Path.Combine(ra.bios, filename))) note += "\nCheck required firmware · " + filename;
                     }
+                    Option(Id(ra.exe + "|" + core), "RetroArch · " + name, note, exists ? new(ra.exe, "-L \"" + dll + "\" \"{rom}\"") : null,
+                     preferred == core, preferred == core && exists && Exact(ra.exe, builds.retroarch.exe) && Exact(dll, builds.cores[core].sha256));
                 }
-            if (preferred != null && !list.Any(o => o.recommended && o.installed))
+            }
+            bool missing = !list.Any(o => o.recommended && o.installed);
+            if (missing && preferred != null && portable != null)
+            {
+                InstallRule(preferred, system, portable.member);
+                var offer = new InstallPlan(system, preferred, null, false, false, portable.sha256);
+                offers.Add(system, offer);
+                list.RemoveAll(o => o.key == preferred);
+                list.Add(new(offer.Key, preferred, portable.Description, false, null, false, true, true,
+                    "Windows x64 · " + (portable.rolling ? "Latest build" : portable.tag)));
+            }
+            else if (missing && preferred != null)
             {
                 bool dolphin = preferred == "Dolphin";
                 var reuse = dolphin ? null : retro.Where(r => r.x64)
@@ -220,12 +259,16 @@ partial class Library
                 list.RemoveAll(o => o.recommended || o.key == preferred);
                 string title = dolphin ? "Dolphin" : "RetroArch · " + builds.cores[preferred].name;
                 list.Add(new(offer.Key, title, EmulatorInstall.Description(offer, builds, known), false, null, false, true, true,
+                 extraCore ? "RetroArch 1.22.2 · File verification" :
                  known ? (dolphin ? "Supported · Version checked" : "Supported · Core load checked") : "Core load checked · Local app unverified"));
             }
+            if (list.Count == 0 && RomFolders.GetValueOrDefault(system)?.example is string example)
+                Option("example", example, "Manual setup · Check the file format and any firmware requirements before choosing a program.", null);
             if (selected != null && !list.Any(c => c.current)) Option("custom", ProgramName(selected.exe), Available(selected) ? selected.exe : "Program or core missing · " + selected.exe, selected);
-            if (system is "Xbox Series X|S" or "Xbox One" or "PlayStation 5" or "PlayStation 4")
+            if (system is "Xbox Series X|S" or "Xbox One" or "PlayStation 5")
                 Option("catalog", "File finder", "Check compatibility before choosing a launcher. Packages may require separate setup.", null);
-            suggestions[system] = list.OrderByDescending(c => c.current).ThenByDescending(c => c.recommended).ThenByDescending(c => c.installed).ToList();
+            suggestions[system] = list.OrderByDescending(c => c.installed).ThenByDescending(c => c.current)
+                .ThenByDescending(c => c.recommended).ToList();
         }
     }
 }

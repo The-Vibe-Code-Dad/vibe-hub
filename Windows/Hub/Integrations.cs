@@ -52,14 +52,19 @@ partial class Hub
         Timeout = TimeSpan.FromSeconds(16),
         MaxResponseContentBufferSize = 12 * 1024 * 1024
     };
-    static async Task<byte[]> GetCatalogue(string url, string key = "")
+    static readonly HttpClient indexClient = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = System.Net.DecompressionMethods.All })
+    {
+        Timeout = TimeSpan.FromSeconds(40),
+        MaxResponseContentBufferSize = 24 * 1024 * 1024
+    };
+    static async Task<byte[]> GetCatalogue(string url, string key = "", bool index = false)
     {
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
             req.Headers.UserAgent.ParseAdd("VibeHub/" + typeof(Hub).Assembly.GetName().Version!.ToString(3));
             if (key != "") req.Headers.Authorization = new("Bearer", key);
-            using var response = await catalogueClient.SendAsync(req);
+            using var response = await (index ? indexClient : catalogueClient).SendAsync(req);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return [];
             if ((int)response.StatusCode is 401 or 403 or 429) throw new InvalidDataException();
             response.EnsureSuccessStatusCode();
@@ -114,14 +119,19 @@ partial class Hub
                 url = sg + (cmd == "grid" ? "search/autocomplete/" + Enc(query) : cmd + "/game/" + SimpleId(id) + "?types=static&nsfw=false&humor=false&epilepsy=false&mimes=image%2Fpng,image%2Fjpeg" + (cmd == "grids" ? "&dimensions=600x900" : "")); break;
             default: throw new IOException("Unknown catalogue.");
         }
-        var raw = await GetCatalogue(url, token);
+        var raw = await GetCatalogue(url, token, cmd == "index");
         if (raw.Length == 0) return Array.Empty<object>();
         try
         {
             var j = JsonNode.Parse(raw)!;
+            if (cmd == "index")
+            {
+                var labels = Rows(j["tree"]).Select(x => x.S("path")).Where(x => x.StartsWith("Named_Boxarts/") && x.EndsWith(".png") && x.Length <= 300).Select(x => x[14..^4]).ToArray();
+                if (labels.Length > 0 && !j.B("truncated")) RomCovers.Remember(id, labels);
+                return labels;
+            }
             return cmd switch
             {
-                "index" => Rows(j["tree"]).Select(x => x.S("path")).Where(x => x.StartsWith("Named_Boxarts/") && x.EndsWith(".png") && x.Length <= 300).Select(x => x[14..^4]).ToArray(),
                 "screen" => ScreenRows(j),
                 "steam" => j["items"] ?? new JsonArray(),
                 "info" => j[id]?["data"] ?? new JsonObject(),

@@ -70,24 +70,38 @@ partial class Library
     {
         roots = cfg.sources.OrderByDescending(s => s.path.Length).ToList();
         currentES = cfg.esRoms; originalES = cfg.esOrigin;
+        organised = cfg.organised;
+        originalRomNames = cfg.romCoverNames;
+        movedIds = organised.Values.ToHashSet();
     }
     static bool Under(string path, string root) => root != "" && path.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    Dictionary<string, string> organised = new();
+    Dictionary<string, string> originalRomNames = new();
+    HashSet<string> movedIds = [];
     string GameId(string path)
     {
+        var key = LocationId(path);
+        if (organised.TryGetValue(key, out var original)) return original;
+        // A new file at a vacated path must not inherit the moved game's history.
+        while (movedIds.Contains(key)) key = Id("reimport:" + key);
+        return key;
+    }
+    string LocationId(string path)
+    {
         foreach (var src in roots) if (Under(path, src.path))
+        {
+            if (!string.IsNullOrEmpty(src.origin))
             {
-                if (!string.IsNullOrEmpty(src.origin))
+                var rel = Path.GetRelativePath(src.path, path);
+                if (src.origin.StartsWith('/'))
                 {
-                    var rel = Path.GetRelativePath(src.path, path);
-                    if (src.origin.StartsWith('/'))
-                    {
-                        string key = src.origin.TrimEnd('/') + "/" + rel.Replace('\\', '/');
-                        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..20];
-                    }
-                    return Id(Path.Combine(src.origin, rel));
+                    string key = src.origin.TrimEnd('/') + "/" + rel.Replace('\\', '/');
+                    return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..20];
                 }
-                break;
+                return Id(Path.Combine(src.origin, rel));
             }
+            break;
+        }
         if (originalES != "" && Under(path, currentES)) return Id(Path.Combine(originalES, Path.GetRelativePath(currentES, path)));
         return Id(path);
     }
@@ -108,8 +122,11 @@ partial class Library
         if (cfg.esRoms != "") return cfg.esRoms;
         try
         {
-            var xml = System.Xml.Linq.XDocument.Load(Path.Combine(EsFolder(cfg), @"settings\es_settings.xml"));
-            return xml.Descendants().FirstOrDefault(x => x.Attribute("name")?.Value == "ROMDirectory")?.Attribute("value")?.Value.Replace("~", Env.Home) ?? "";
+            // ES-DE writes sibling settings directly after the XML declaration.
+            var options = new System.Xml.XmlReaderSettings { ConformanceLevel = System.Xml.ConformanceLevel.Fragment };
+            using var xml = System.Xml.XmlReader.Create(Path.Combine(EsFolder(cfg), @"settings\es_settings.xml"), options);
+            while (xml.Read()) if (xml.GetAttribute("name") == "ROMDirectory") return xml.GetAttribute("value")?.Replace("~", Env.Home) ?? "";
+            return "";
         }
         catch { return ""; }
     }

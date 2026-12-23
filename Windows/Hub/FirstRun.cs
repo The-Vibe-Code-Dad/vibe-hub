@@ -32,17 +32,29 @@ partial class Hub
                 if (s?.sources == null || s.manual == null || s.players == null || s.launchers == null || s.labels == null || s.programFolders == null) continue;
                 // A saved v2.1 library already represents user choices, including empty lists.
                 if (raw["setupVersion"] == null) s.setupVersion = 1;
+                s.RecoverRomMoves();
                 return s;
             }
             catch (Exception e) { Env.Log(e); }
         }
         return Library.Initial();
     }
+    void CommitCatalog(Library library)
+    {
+        Env.Save("catalog.json", library.CatalogGames);
+        library.SaveImages(currentPlayer);
+    }
     object CurrentLibrary()
     {
-        Env.Save("catalog.json", lib.games);
-        var checks = cfg.players.Concat(cfg.overrides).ToDictionary(x => x.Key, x => Library.Available(x.Value));
-        return new { games = lib.games.Values, cfg, checks, apps = lib.detected, lib.esPath, lib.warnings, lib.review, lib.suggestions, lib.counts, systems = Library.Platforms };
+        if (!lib.fromCatalog) CommitCatalog(lib);
+        return LibraryView(lib);
+    }
+    static Dictionary<string, bool> CheckPlayers(Setup settings) =>
+     settings.players.Concat(settings.overrides).ToDictionary(x => x.Key, x => Library.Available(x.Value));
+    object LibraryView(Library library, Dictionary<string, bool>? checks = null)
+    {
+        checks ??= library.fromCatalog ? new() : CheckPlayers(cfg);
+        return new { games = library.games.Values, cfg = cfg.ForDisplay(), library.driveAliases, driveOwner = currentPlayer, checks, apps = library.detected, library.esPath, library.warnings, library.review, library.suggestions, library.counts, systems = Library.Platforms, romFolders = Library.RomFolders, refreshing = library.fromCatalog };
     }
     bool ExportFolders()
     {
@@ -80,10 +92,11 @@ partial class Hub
         int idx = int.TryParse(d.S("index"), out var n) ? n : -1;
         if (cmd == "start")
         {
+            CancelStartupScan();
             draft = JsonSerializer.Deserialize<Setup>(JsonSerializer.Serialize(cfg)); pending = []; preview = null;
         }
         if (draft == null) throw new IOException("Open library setup again.");
-        bool discover = cmd is "add" or "edit" or "relink" or "mapRow" or "remove" or "previous" or
+        bool discover = cmd is "deck" or "deckBrowse" or "add" or "edit" or "relink" or "mapRow" or "remove" or "previous" or
          "apps" or "shortcuts" or "programs" or "removePrograms" or "launcher" or "detect";
         var s = discover ? JsonSerializer.Deserialize<Setup>(JsonSerializer.Serialize(draft))! : draft;
         string? path;
@@ -93,7 +106,9 @@ partial class Hub
             case "cancel":
             case "skip":
                 if (cmd == "skip" && cfg.setupVersion == 0) SaveSetup(cfg);
-                draft = null; preview = null; pending = []; return CurrentLibrary();
+                draft = null; preview = null; pending = [];
+                if (lib.fromCatalog) _ = RefreshStartup(currentPlayer, lib);
+                return CurrentLibrary();
             case "previous" when previous:
                 var earlier = JsonSerializer.Deserialize<Setup>(File.ReadAllText(snapshot)) ?? throw new IOException("Can't read previous settings.");
                 foreach (var folder in earlier.sources) if (!s.sources.Any(x => Locations.Same.Equals(x.path, folder.path))) Locations.Link(s, folder);
@@ -101,6 +116,16 @@ partial class Hub
                 s.launchers = s.launchers.Concat(earlier.launchers).Distinct(Locations.Same).ToList();
                 foreach (var pair in earlier.players) s.players.TryAdd(pair.Key, pair.Value);
                 break;
+            case "deck":
+            case "deckBrowse":
+                {
+                    path = cmd == "deck" ? EmuDeck.Suggest(EmuDeck.SettingsFolder) : BrowseLocation(@"Choose the EmuDeck drive, Emulation folder or roms folder");
+                    if (path == null) return null;
+                    if (path == "" || cmd == "deck" && !Locations.Same.Equals(path, d.S("expected")))
+                        throw new IOException("The EmuDeck folder changed. Browse to its current location.");
+                    EmuDeck.Add(s, path);
+                    break;
+                }
             case "add":
                 {
                     var paths = BrowseLocations("Choose game folders or drives");
@@ -125,7 +150,7 @@ partial class Hub
                     break;
                 }
             case "ignore": pending.RemoveAt(idx); break;
-            case "remove": s.sources.RemoveAt(idx); break;
+            case "remove": lib.Unlink(s, idx, currentPlayer); break;
             case "edit": Locations.Link(s, s.sources[idx] with { platform = sys, deep = d.B("deep", true) }, idx); break;
             case "esde": s.esde = !s.esde; preview = null; break;
             case "steam": s.steam = !s.steam; preview = null; break;
@@ -223,6 +248,8 @@ partial class Hub
                 {
                     var ready = preview;
                     await Task.Run(() => ready.RefreshEmulators(s));
+                    ready.MatchDrives(s, currentPlayer, true);
+                    CheckDriveSessions(ready);
                     SaveSetup(s); cfg = s; lib = ready; draft = null; preview = null; pending = [];
                     Reconnect(); return CurrentLibrary();
                 }
@@ -239,11 +266,12 @@ partial class Hub
         var steam = Library.SteamFolder(s); var es = Library.EsFolder(s);
         return new
         {
-            cfg = s,
+            cfg = s.ForDisplay(),
             previous,
             pending,
             steam,
             es,
+            deck = cmd == "start" ? EmuDeck.Suggest(EmuDeck.SettingsFolder) : null,
             esRoms = s.esde ? Library.EsDirectory(s) : "",
             hasSteam = steam != "" && File.Exists(Path.Combine(steam, @"steamapps\libraryfolders.vdf")),
             hasEs = File.Exists(Path.Combine(es, @"settings\es_settings.xml")),

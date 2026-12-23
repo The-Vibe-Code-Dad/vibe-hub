@@ -420,6 +420,7 @@ class Extras:
         else:
             raise ValueError("Unknown add-on.")
         lib = Library(cfg).scan()
+        self.match_drives(lib)
         self.save_sources(cfg)
         self.lib = lib
         return lib.state()

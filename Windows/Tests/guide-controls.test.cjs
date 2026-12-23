@@ -12,6 +12,7 @@ const ctx=vm.createContext({window:{},document:{addEventListener(){},activeEleme
  if(op==='init')return {...state};
  assert.equal(op,'guideAction');
  calls.push(d);
+ if(d.action==='stickShortcuts')state.stickShortcuts=d.key==='on';
  if(d.action==='pauseGames')state.pauseGames=d.key==='on';
  if(d.action==='gameBar')state.gameBar=d.key;
  if(d.action==='guideLogo')state.guideLogo=d.key==='on';
@@ -65,9 +66,26 @@ const draw=(power,opened=false)=>ctx.window.receive({state:{...state,power},open
  await choose('askGame');await choose('askDolphinQuit');await choose('closeGame');
  assert.equal(calls.at(-1).action,'closeGame');assert.equal(calls.at(-1).key,state.game);
  state.dolphin=false;
- state.checkpoint=false;state.video='video';state.videoName='Plex';state.picture='video';draw('60%',true);
+ state.checkpoint=false;state.video='video';state.videoName='Plex';state.picture='video';state.trayHidden=false;state.stickShortcuts=false;draw('60%',true);
+ assert.match(main.innerHTML,/Hide Hub in tray/);
+ await choose('trayHub');assert.equal(calls.at(-1).action,'trayHub');
+ state.trayHidden=true;state.managed=true;state.canSeek=true;draw('60%',true);
+ assert.doesNotMatch(main.innerHTML,/Hide Hub in tray/);
+ await choose('videoOptions');assert.match(main.innerHTML,/Play \/ pause/);
+ await choose('seek:back');assert.equal(calls.at(-1).action,'seek');assert.equal(calls.at(-1).key,'back');
+ await choose('togglePlayback');assert.equal(calls.at(-1).action,'togglePlayback');
+ await choose('back');await choose('more');assert.match(main.innerHTML,/Off · Use the Guide/);
+ await choose('stickShortcuts');assert.equal(state.stickShortcuts,true);
+ await choose('stickShortcuts');assert.equal(state.stickShortcuts,false);
+ await choose('back');state.trayHidden=false;state.canSeek=false;state.managed=false;
+ console.log('PASS · Hide Hub in tray, Plex Guide transport and optional right-stick shortcuts');
  state.pauseGames=false;draw('60%',true);
  assert.match(main.innerHTML,/pause in-game/);
+ Object.assign(state,{emulatorPause:true,gamePaused:true,pauseGames:true,pauseForVideo:true});
+ draw('60%',true);
+ assert.match(main.innerHTML,/emulator stays paused while you control Plex/);
+ assert.match($('footer').innerHTML,/Emulator paused/);
+ state.emulatorPause=false;state.gamePaused=false;
  for(const corner of ['game','video']){
   for(const control of ['game','video']){
    state.picture=corner;state.control=control;draw('60%',true);

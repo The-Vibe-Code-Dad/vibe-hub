@@ -9,7 +9,7 @@ partial class Hub
     readonly GuideMusic guideMusic = new();
     readonly GuideAudio guideAudio = new();
     readonly Dictionary<string, Action> original = [];
-    EventWaitHandle? protectGame;
+    GameInputMarker? protectGame;
     bool guideSuspended;
     nint guideTarget;
     double gameShape = 16d / 9;
@@ -31,10 +31,16 @@ partial class Hub
     void SetGame(GuideWindow? w)
     {
         if (guideGame?.Key == w?.Key) return;
-        EndLayout(); protectGame?.Dispose(); protectGame = null; guideGame = w;
+        if (EmulatorTarget && pauseWindow?.Key != w?.Key) { ReleaseOfflinePause(); pauseWindow = null; }
+        EndLayout(); ClearMediaGuard(); protectGame?.Dispose(); protectGame = null; guideGame = w;
         if (w != null)
         {
-            protectGame = new(true, EventResetMode.ManualReset, Env.Name("Playing" + w.Pid));
+            protectGame = new("Playing" + w.Pid, w.Pid, w.Start);
+            if (drawer?.Visible == true && PauseSupported(w))
+            {
+                ReleaseOfflinePause(); pauseWindow = w;
+                awaitingPause = pauseGames; pauseDeadline = Environment.TickCount64 + 1200;
+            }
             var r = w.Bounds; gameShape = Native.IsIconic(w.H) || r.Height < 1 ? 16d / 9 : Math.Clamp((double)r.Width / r.Height, .5, 3);
         }
     }
@@ -149,7 +155,7 @@ partial class Hub
     {
         VideoOnly("none", null);
         guideCard.Hide(); guideCard.Artwork = null;
-        if (guideGame is { } game && original.ContainsKey(game.Key))
+        if (guideGame is { } game && original.ContainsKey(game.Key) && offlinePause == null)
         {
             try { game.WaitForResume(); } catch (IOException e) { Env.Log(e); }
         }
@@ -158,6 +164,7 @@ partial class Hub
     }
     void EndLayout()
     {
+        if (playerPause != null || offlinePause != null && pauseWindow != null && original.ContainsKey(pauseWindow.Key)) ReleaseOfflinePause();
         ClearPark(); duckOff = false; CloseCurtain(); settleVideoUntil = 0;
         fullGameKey = null; showMode = "video"; menuPair = null;
         RestoreWindows(); picture = "none"; guideSuspended = false;
@@ -172,21 +179,23 @@ partial class Hub
     void ParkGuide()
     {
         pendingVideo = null;
+        if (playerPause != null) ReleaseOfflinePause();
         if (drawer?.Visible == true) DismissGuide(0);
         if (picture != "none" && !guideSuspended) { RestoreWindows(); guideSuspended = true; guideAudio.Balance(0); }
         ClearPairControls();
     }
     void PlacePair(string mode, bool insetOnly = false)
     {
+        bool recheck = offlinePause != null;
         bool fromGame = guideGame != null && Native.GetForegroundWindow() == guideGame.H;
         PairControls? pending = null;
         if (PairControls.UsePair(mode) && guideGame is { Valid: true } game && guideVideo is { Valid: true } video &&
             pairControls?.Matches(game.Key, video.Key) != true)
-            pending = new(game.Key, video.Key, video.H);
+            pending = new(game.Key, video.Key, video.H, game.Pid, game.Start);
         try
         {
             PlacePairWindows(mode, insetOnly && mode == "video" && picture == "video" && !guideSuspended);
-            if (pending != null) { ClearPairControls(); pairControls = pending; pending = null; }
+            if (pending != null) { ClearPairControls(); pending.SelectGame(); pairControls = pending; pending = null; }
             if (!PairControls.UsePair(mode)) ClearPairControls();
             else if (HasPairControls)
             {
@@ -198,6 +207,11 @@ partial class Hub
         finally
         {
             pending?.Dispose();
+            if (recheck && offlinePause == null && drawer?.Visible == true && pauseGames && pauseWindow?.Valid == true)
+            {
+                awaitingPause = true; pauseDeadline = Environment.TickCount64 + 1200; CheckOfflinePause();
+            }
+            if (recheck && drawer?.Visible != true && menuPair == null) CheckPlayerPause();
         }
     }
     void PlacePairWindows(string mode, bool keepGameFrame)
@@ -215,7 +229,11 @@ partial class Hub
         void Remember(GuideWindow w)
         {
             if (before.ContainsKey(w.Key)) return;
-            if (w == game) w.WaitForResume();
+            if (w == game)
+            {
+                if (offlinePause != null && pauseWindow?.Key == w.Key) ReleaseOfflinePause();
+                w.WaitForResume();
+            }
             try { before.Add(w.Key, w.Snapshot()); }
             catch (IOException e)
             {
@@ -339,8 +357,9 @@ partial class Hub
     }
     void ResetGuide()
     {
+        SetMouseMode(false); guideOrigin = null;
         pendingVideo = null; offeredInputs.Clear();
-        DismissGuide(0); EndLayout(); guideMusic.Reset(); guideGame = guideVideo = guideChat = null;
+        DismissGuide(0); EndLayout(); ClearMediaGuard(); guideMusic.Reset(); guideGame = guideVideo = guideChat = null;
         protectGame?.Dispose(); protectGame = null; guideDisplay = guideOwner = guideService = guideWarning = "";
         guideChoices.Clear(); drawer?.Dispose(); drawer = null;
     }

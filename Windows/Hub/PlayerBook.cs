@@ -19,7 +19,32 @@ static class Profiles
             throw new IOException("The player list needs recovery. Your existing files have been left in place.");
         return raw;
     }
-    public static void Write(JsonObject book) => Env.Save("profiles.json", book);
+    public static void Write(JsonObject book)
+    {
+        const string name = "profiles.json";
+        var file = Env.PathOf(name);
+        if (File.Exists(file))
+        {
+            // After fallback, normal backup rotation would replace the only readable
+            // roster with the truncated primary. Keep both the backup and the evidence.
+            // Match Env.Load's BOM handling, including backups from older tools.
+            try { using var current = JsonDocument.Parse(File.ReadAllText(file)); }
+            catch (JsonException)
+            {
+                if (!File.Exists(file + ".bak")) throw new IOException("The player list needs recovery.");
+                using var backup = JsonDocument.Parse(File.ReadAllText(file + ".bak"));
+                var temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    File.WriteAllText(temp, book.ToJsonString());
+                    File.Replace(temp, file, file + ".damaged-" + Guid.NewGuid().ToString("N"));
+                }
+                finally { File.Delete(temp); }
+                return;
+            }
+        }
+        Env.Save(name, book);
+    }
     public static JsonObject Get(JsonObject book, string id) =>
      book["players"]!.AsArray().OfType<JsonObject>().SingleOrDefault(p => p.S("id") == id) ?? throw new IOException("Choose a player from the list.");
     public static object Roster(JsonObject book) => book["players"]!.AsArray().Select((p, i) => new
@@ -63,7 +88,7 @@ static class Profiles
         next["name"] = existing.S("name");
         if (existing["face"] != null) next["face"] = existing["face"]!.DeepClone();
         if (next["log"] is JsonArray log) for (int i = log.Count - 1; i >= 0; i--)
-                if (log[i].S("owner") != "" && log[i].S("owner") != owner) log.RemoveAt(i);
+            if (log[i].S("owner") != "" && log[i].S("owner") != owner) log.RemoveAt(i);
         existing.ReplaceWith(next);
         Write(book);
         return One(next);

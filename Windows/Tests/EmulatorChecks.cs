@@ -1,6 +1,6 @@
 using System.Net.Http;
 using System.Net;
-static class EmulatorChecks
+static partial class EmulatorChecks
 {
     static void Check(bool ok, string label) { if (!ok) throw new Exception(label); Console.WriteLine("PASS " + label); }
     sealed class Reply(Func<Uri, Stream> open) : HttpMessageHandler
@@ -20,7 +20,7 @@ static class EmulatorChecks
         var builds = JsonSerializer.Deserialize<Catalog>(File.ReadAllText(Path.Combine(Env.Root, "ui", "emulators.json")))!.packages;
         var gb = lib.offers["Game Boy"];
         var dolphin = lib.offers["Wii"];
-        Check(gb.reuse == null && gb.component == "gambatte" && dolphin.Dolphin && lib.offers.Count == 23 && cfg.players.Count == 0, "clean system");
+        Check(gb.reuse == null && gb.component == "gambatte" && dolphin.Dolphin && lib.offers.Count == 55 && cfg.players.Count == 0, "clean system");
         try { await lib.Install("NES", gb.Key, default, _ => { }); throw new Exception("stale offer accepted"); } catch (IOException) { }
         using var bad = new HttpClient(new Reply(_ => new MemoryStream([1, 2, 3])));
         try { await EmulatorInstall.Install(gb, builds, default, _ => { }, bad); throw new Exception("bad size accepted"); } catch (IOException) { }
@@ -32,18 +32,19 @@ static class EmulatorChecks
         string settings = Path.Combine(folder, "retroarch.cfg");
         File.WriteAllText(settings, "libretro_directory = \":/custom\"");
         var dll = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "custom")).FullName, "gambatte_libretro.dll");
-        File.WriteAllText(dll, "fixture");
+        File.Copy(typeof(JsonSerializer).Assembly.Location, dll);
         var existing = new Player(exe, "--custom \"{rom}\"");
         cfg.players["Game Boy"] = existing;
         cfg.overrides["special"] = existing;
         lib.Recommend(cfg);
         Check(!lib.offers.ContainsKey("Game Boy") && lib.suggestions["Game Boy"][0].current && lib.suggestions["Game Boy"].Any(o => o.installed && o.recommended && o.status.Contains("unverified")), "existing local core, current custom choice");
         var nes = lib.offers["NES"];
-        Check(nes.reuse == exe && !lib.offers.ContainsKey("PlayStation 2"), "compatible app reuse and manual systems");
+        Check(nes.reuse == exe && lib.offers["PlayStation 2"].component == "PCSX2" && !lib.offers.ContainsKey("PlayStation 5"), "compatible app reuse and manual systems");
         using var cancel = new CancellationTokenSource();
         cancel.Cancel();
         try { await EmulatorInstall.Install(nes, builds, cancel.Token, _ => { }, bad); throw new Exception("cancel ignored"); } catch (OperationCanceledException) { }
-        if (args.Length == 0) return 0;
+        await CheckCare(cfg, builds);
+        if (args.Length == 0) { await CheckArchives(builds); return 0; }
         int requests = 0;
         using var client = new HttpClient(new Reply(url =>
         {
@@ -59,7 +60,7 @@ static class EmulatorChecks
         }));
         void Report(string message) { if (!message.Contains('%') || message.EndsWith(" 100%")) Console.WriteLine(message); }
         var reused = await EmulatorInstall.Install(nes, builds, default, Report, client);
-        Check(reused.exe == exe && Library.Available(reused) && requests == 1 && File.ReadAllText(dll) == "fixture" && File.ReadAllText(settings) == "libretro_directory = \":/custom\"", "core only, preserve local data");
+        Check(reused.exe == exe && Library.Available(reused) && requests == 1 && File.ReadAllBytes(dll).SequenceEqual(File.ReadAllBytes(typeof(JsonSerializer).Assembly.Location)) && File.ReadAllText(settings) == "libretro_directory = \":/custom\"", "core only, preserve local data");
         var installed = await EmulatorInstall.Install(gb, builds, default, Report, client);
         var standalone = await EmulatorInstall.Install(dolphin, builds, default, Report, client);
         var clean = new Library();

@@ -38,7 +38,7 @@ Use `./vibepad` for desktop controls. To install the archive for just your accou
 
 ## Update Hub and Pad
 
-Choose **Menu → Update**. Finish games and backups before installing. Portable copies restart from the same writable directory. A Debian installation in `/usr/share/vibe-pc` downloads a verified package. Choose **Open installer & quit** and complete installation in the desktop package manager. If it opens an archive viewer, use **Show folder** to locate the package and run `sudo apt install ./VibeHub-<version>-Linux-all.deb` from that directory with the downloaded filename. Restart VibeHub after installation.
+Choose **Update** in Vibe Pad or **Menu → Update** in VibeHub. Select a player if prompted. Hub and Pad check daily while an app is active. A four-second notice appears once per newer stable version. Finish games and backups before installing. Portable copies restart from the same writable directory. A Debian installation in `/usr/share/vibe-pc` downloads a verified package. Choose **Open installer & quit** and complete installation in the desktop package manager. If it opens an archive viewer, use **Show folder** to locate the package and run `sudo apt install ./VibeHub-<version>-Linux-all.deb` from that directory with the downloaded filename. Restart VibeHub after installation.
 
 The package stays in a private directory under `$XDG_CACHE_HOME/vibe-pc` or `~/.cache/vibe-pc`. Read the [update guide](../docs/guide-2.5.1.md) for details.
 
@@ -46,7 +46,7 @@ The package stays in a private directory under `$XDG_CACHE_HOME/vibe-pc` or `~/.
 
 1. Choose one or more game folders, including mounted drives. Select Steam or ES-DE only if you want those libraries. To migrate a Windows library, export a folder map from **Settings → Library** on Windows. Copy your files separately. Use **Import folder map** and match the folders on Linux, keeping names and subfolders unchanged. Import the player backup under **Settings → System** for favorites and history.
 2. Hub detects known emulators in selected game folders. Choose **Add emulator folders** to include one or more extra directories. Enable **Check installed commands** to look on your PATH. Choose trusted emulator folders to find portable programs and executable AppImages. Use **Add launcher** to pick a Linux executable or trusted .desktop entry. A Flatpak .desktop entry can open an app. Flatpak emulator command lines need a compatible executable wrapper with access to your game folders.
-3. Choose **Scan & review**, then **Options** beside each platform. Choose a native emulator, an installed RetroArch .so core, or your own program. Windows .exe programs, DLLs, launch arguments, saves and emulator binaries do not transfer through a folder map. Choose **Install & use** for supported downloads on x86-64. AppImages require a compatible desktop. See [Recommended emulators](../docs/guide-2.12.0.md).
+3. Choose **Scan & review**, then **Options** beside each platform. Choose a native emulator, an installed RetroArch .so core, or your own program. Windows .exe programs, DLLs, launch arguments, saves and emulator binaries do not transfer through a folder map. Choose **Install & use** for supported downloads on x86-64. Dolphin uses an AppImage and needs a compatible desktop. See [Recommended installs](../docs/recommended-installs.md).
 4. Finish setup. Reopen it in **Settings → Library → Setup**. In **Settings → System** choose full-screen launch and whether each app starts at desktop sign-in.
 
 ## Controller and desktop

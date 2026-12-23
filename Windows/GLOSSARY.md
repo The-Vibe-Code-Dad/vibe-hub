@@ -4,6 +4,10 @@ Players share one library on a Windows or Linux account. Each player keeps their
 
 ## Language
 
+**ROM folder**
+
+A system directory in a linked game library. Multiple folder names can share one system in Library. Each file keeps its path, game identity and player history.
+
 **Missing cover**  
 An available game with no cover chosen by this player and no usable local box art. A launcher icon alone does not count as a cover.
 
@@ -19,6 +23,10 @@ An optional Discord status showing the current game and platform to people allow
 **Launch setup**  
 The choice of a trusted installed emulator and, when needed, a core for the selected game. A player can save a platform default or repair a game-specific override.
 
+**Upscaler**
+
+A **Local player**’s choice of picture resolution for one emulated game. The player can follow their default, choose a target resolution or leave scaling to the emulator.
+
 **Full-screen launch**  
 A request to start RetroArch across the display. The Hub window has its own full-screen preference.
 
@@ -27,6 +35,10 @@ The games, installed launchers and linked locations available to every **Local p
 
 **Game folder**  
 A folder or drive the player chooses as a source of games for the shared library.
+
+**Unlink**
+
+Removing a **Game folder** from the shared scan list. An unplugged drive stays linked until someone removes it.
 
 **Emulator folder**  
 A trusted location where a player keeps programs for running games. A **Game folder** and an **Emulator folder** have separate purposes.
@@ -56,6 +68,9 @@ The actions Vibe Pad sends to desktop apps, such as moving the pointer and typin
 
 **Focused control**  
 The button, tile or field that will receive the next Select press. A highlighted tab shows the current page even when focus has moved into its content.
+
+**Home row**
+A horizontal strip on a local player’s Home screen. Hiding a row or tile keeps its games and apps available in Library or Media.
 
 **Quick launch**  
 The Home row for opening games, applications and launchers. A launcher may start a separate program with its own save and exit behavior.
@@ -175,3 +190,29 @@ The **Inset** location a **Local player** chooses for a display. A game can have
 
 **Audio output**  
 The playback device assigned to an application in Windows. Choosing None temporarily mutes a source.
+
+**ROM organiser**
+
+A tool for previewing and confirming moves or filename changes in the shared library. Other players keep their game history when the location changes.
+
+**Hide Hub in tray**
+
+Close the library window while the Guide and any active game or video stay available. Use the tray menu to reopen the library or exit.
+
+**Copy to emulator**
+A confirmed copy of one system file from the firmware library into the detected emulator’s folder. Existing files stay in place. Some system updates need a separate installer in the emulator.
+
+**EmuDeck import**
+A link to the ROM folder of an existing EmuDeck library. VibeHub shares the linked games across local players. EmuDeck keeps its own programs, settings and saves.
+
+**Automatic controller preset**
+A player's preference for VibeHub to supply controls for a supported system when the emulator starts. Existing custom mappings take priority.
+
+**Emulator repair**
+Installing a clean copy of a supported emulator for the selected system. The player can return to the previous selection. Other players keep their choices.
+
+**App control**
+The usual setting in Vibe Guide. The active app determines whether the controller navigates VibeHub, controls a player, moves the desktop pointer or stays with a game. A pop-up over an ordinary full-screen app can temporarily use the pointer inside its window. Move the left stick before clicking.
+
+**Mouse control**
+A temporary choice in Vibe Guide that lets the active controller move, scroll and click in apps and pop-ups. Protected games keep their controller input.

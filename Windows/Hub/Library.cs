@@ -1,10 +1,10 @@
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
 using System.Xml.Linq;
-record Title(string id, string name, string platform, string path, string kind, bool online, string art = "", string logo = "", string summary = "", string steam = "", string[]? shots = null, long added = 0);
+record Title(string id, string name, string platform, string path, string kind, bool online, string art = "", string logo = "", string summary = "", string steam = "", string[]? shots = null, long added = 0, string originalRom = "", string fingerprint = "");
 record Player(string exe, string args);
 record Source(string path, string platform = "", bool deep = true, string origin = "");
-class Setup
+partial class Setup
 {
     public Dictionary<string, Player> overrides { get; set; } = new();
     public string thumbnails { get; set; } = "";
@@ -31,13 +31,14 @@ partial class Library
     static readonly string[] images = [".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"];
     static readonly Lazy<Dictionary<string, string>> aliases = new(() => new(catalog.Value.aliases, Locations.Same));
     static Dictionary<string, string> systems => aliases.Value;
-    public static string[] Platforms => systems.Values.Distinct().Order().Append("Other").ToArray();
+    public static string[] Platforms => systems.Values.Union(RomFolders.Where(r => r.Value.formats.Length > 0).Select(r => r.Key)).Order().Append("Other").ToArray();
     static Dictionary<string, string> formats => catalog.Value.formats;
     public static Setup Initial() => new();
     public Dictionary<string, Title> games = new();
     readonly Dictionary<string, string> media = new();
     public string esPath = "";
     public List<string> warnings = [];
+    public bool incomplete;
     public static string Id(string path) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))[..20];
     public string Media(string path)
     {
@@ -61,9 +62,9 @@ partial class Library
         overrides = cfg.labels;
         ES = EsFolder(cfg);
         Steam = SteamFolder(cfg);
-        if (cfg.esde) try { ESGames(EsDirectory(cfg)); } catch (Exception e) when (e is not OperationCanceledException) { warnings.Add("ES-DE • " + e.Message); }
-        if (cfg.steam) try { SteamGames(); } catch (Exception e) when (e is not OperationCanceledException) { warnings.Add("Steam • " + e.Message); }
-        foreach (var src in cfg.sources) try { ScanDir(src); } catch (Exception e) when (e is not OperationCanceledException) { warnings.Add(e.Message); }
+        if (cfg.esde) try { ESGames(EsDirectory(cfg)); } catch (Exception e) when (e is not OperationCanceledException) { incomplete = true; warnings.Add("ES-DE • " + e.Message); }
+        if (cfg.steam) try { SteamGames(); } catch (Exception e) when (e is not OperationCanceledException) { incomplete = true; warnings.Add("Steam • " + e.Message); }
+        foreach (var src in cfg.sources) try { ScanDir(src); } catch (Exception e) when (e is not OperationCanceledException) { incomplete = true; warnings.Add(e.Message); }
         foreach (var path in cfg.launchers)
         {
             if (Ext(path) is not ("exe" or "lnk")) continue;
@@ -82,7 +83,7 @@ partial class Library
                 {
                     var id = Id(path); games.TryAdd(id, new(id, Clean(path), "PC", path, "pc", File.Exists(path), "", Media(path)));
                 }
-                else Inspect(path, "");
+                else Inspect(path, "", manual: true);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -96,8 +97,9 @@ partial class Library
         int hits = 0;
         foreach (var path in IndexFolder(s))
         {
-            if (!formats.ContainsKey(Ext(path)) && !Modern(path)) continue;
-            try { if (Inspect(path, s.platform)) hits++; } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            var ext = Ext(path);
+            if (!formats.ContainsKey(ext) && !folderFormats.Contains(ext) && !Modern(path)) continue;
+            try { if (Inspect(path, s.platform, layout: LayoutAt(s, path))) hits++; } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
         counts[s.path] = hits;
     }
@@ -109,9 +111,10 @@ partial class Library
     }
     void Rom(string path, string platform, string title = "", string desc = "", string sys = "", string mediaDir = "")
     {
-        string ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
-        if ((!formats.ContainsKey(ext) && !Modern(path)) || path.StartsWith(@"\\")) return;
-        if (ext == "bin" && File.Exists(Path.ChangeExtension(path, ".cue"))) return;
+        string ext = Ext(path);
+        if ((!formats.ContainsKey(ext) && !Modern(path) && RomFolders.GetValueOrDefault(platform)?.formats.Contains(ext) != true) || path.StartsWith(@"\\")) return;
+        if (ext == "bin" && File.Exists(Path.ChangeExtension(path, ".cue")) &&
+            !(platform == "PlayStation 2" && SinglePs2Track(path))) return;
         string id = GameId(path);
         if (games.TryGetValue(id, out var existing))
         {
@@ -122,12 +125,21 @@ partial class Library
         if (DolphinData(path, platform)) return;
         review.Remove(id);
         var stem = Path.GetFileNameWithoutExtension(path); string cover = ""; List<string> shots = [];
+        string oldName = originalRomNames.GetValueOrDefault(id, "");
+        if (!RomCovers.ValidOriginal(oldName)) oldName = "";
+        string oldStem = Path.GetFileNameWithoutExtension(oldName);
+        if (oldName != "" && sys == "" && esArtwork != "" && Under(path, esPath))
+        {
+            var systemFolder = Path.GetRelativePath(esPath, path).Split(Path.DirectorySeparatorChar)[0];
+            if (FolderKey(systemFolder) == platform) { sys = systemFolder; mediaDir = esArtwork; }
+        }
         bool found = File.Exists(path);
         if (sys != "" && mediaDir != "")
         {
             foreach (var dir in new[] { "covers", "3dboxes", "miximages", "screenshots", "fanart" })
             {
                 var img = LocalImage(Path.Combine(mediaDir, sys, dir), stem);
+                if (img == "" && oldStem != "") img = LocalImage(Path.Combine(mediaDir, sys, dir), oldStem);
                 if (img != "") { if (cover == "") cover = img; if (dir == "screenshots" || dir == "fanart") shots.Add(img); }
             }
         }
@@ -139,8 +151,12 @@ partial class Library
               ext == "bin" && Regular(Path.Combine(dir, "sce_sys")) ? ["sce_sys/icon0.png", "sce_sys/pic1.png"] : [];
             foreach (var part in files) if (Regular(Path.Combine(dir, part)) && (cover = Media(Path.Combine(dir, part))) != "") break;
         }
-        games[id] = new(id, title == "" ? Clean(path) : title, platform, path, "rom", found, cover, "", desc, "", shots.ToArray());
+        // Use the same title for a lookup before and after an optional rename.
+        // An explicit gamelist title still wins. The file on disk is untouched.
+        var shownName = title == "" ? Clean(RomFileName(Path.GetFileName(path), false)) : title;
+        games[id] = new(id, shownName, platform, path, "rom", found, cover, "", desc, "", shots.ToArray(), originalRom: oldName);
     }
+    string esArtwork = "";
     void ESGames(string overrideRoot)
     {
         string settings = Path.Combine(ES, @"settings\es_settings.xml"); if (!File.Exists(settings)) { warnings.Add("Choose the ES-DE folder containing settings and gamelists."); return; }
@@ -148,15 +164,33 @@ partial class Library
         string Setting(string key) => System.Net.WebUtility.HtmlDecode(Regex.Match(xml, "name=\"" + key + "\" value=\"([^\"]*)\"").Groups[1].Value).Replace("~", Env.Home);
         esPath = overrideRoot != "" ? overrideRoot : Setting("ROMDirectory"); var art = Setting("MediaDirectory");
         if (art == "") art = Path.Combine(ES, "downloaded_media");
+        esArtwork = art;
         if (!Path.IsPathFullyQualified(esPath) || esPath.StartsWith(@"\\")) { warnings.Add("Choose an ES-DE game directory."); return; }
-        var root = Path.Combine(ES, "gamelists"); if (!Directory.Exists(root)) { warnings.Add("ES-DE game lists not found. Add a game folder instead."); return; }
+        var root = Path.Combine(ES, "gamelists");
         bool online = Directory.Exists(esPath);
         if (!online) warnings.Add("ES-DE offline • " + esPath);
-        foreach (var d in Directory.GetDirectories(root))
+        // A new system can have games before ES-DE writes its first list.
+        // Keep offline metadata and only add recognized folders from the ROM root.
+        var folders = new HashSet<string>(Locations.Same);
+        if (Directory.Exists(root))
+            foreach (var d in Directory.GetDirectories(root)) folders.Add(Path.GetFileName(d));
+        if (online)
         {
-            string sys = Path.GetFileName(d); string list = Path.Combine(d, "gamelist.xml");
-            if (!systems.TryGetValue(sys, out string? platform)) continue;
+            var options = new EnumerationOptions { AttributesToSkip = FileAttributes.System | FileAttributes.ReparsePoint | FileAttributes.Offline };
+            foreach (var d in Directory.EnumerateDirectories(esPath, "*", options))
+            {
+                cancellation.ThrowIfCancellationRequested();
+                var name = Path.GetFileName(d);
+                if (FolderKey(name) != null) folders.Add(name);
+            }
+        }
+        foreach (var sys in folders)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (FolderKey(sys) is not string platform) continue;
+            string list = Path.Combine(root, sys, "gamelist.xml");
             string folder = Path.GetFullPath(Path.Combine(esPath, sys));
+            if (online && Directory.Exists(folder) && (!Regular(folder) || File.Exists(Path.Combine(folder, ".vibehubignore")))) continue;
             if (File.Exists(list)) try
                 {
                     var items = XDocument.Load(list).Descendants("game").ToArray();
@@ -168,7 +202,14 @@ partial class Library
                         if (rel == "" || Path.IsPathRooted(rel) || (rel.EndsWith(".bin", StringComparison.OrdinalIgnoreCase) && paths.Contains(Path.ChangeExtension(rel, ".cue")))) continue;
                         string p = Path.GetFullPath(Path.Combine(folder, rel));
                         if (!p.StartsWith(folder + "\\", StringComparison.OrdinalIgnoreCase)) continue;
-                        Rom(p, platform, item.Element("name")?.Value ?? "", item.Element("desc")?.Value ?? "", sys, art);
+                        var title = item.Element("name")?.Value ?? "";
+                        var desc = item.Element("desc")?.Value ?? "";
+                        if (!File.Exists(p))
+                        {
+                            // ES-DE may still list an old path after a confirmed move.
+                            if (!movedIds.Contains(LocationId(p))) Rom(p, platform, title, desc, sys, art);
+                        }
+                        else if (Regular(p)) Inspect(p, platform, layout: platform, title: title, desc: desc, sys: sys, art: art);
                     }
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { warnings.Add("Unreadable list • " + sys); }

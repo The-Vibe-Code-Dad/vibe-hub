@@ -1,4 +1,16 @@
-# VibeHub and Vibe Pad 2.14.16
+# VibeHub and Vibe Pad
+
+## Unreleased
+
+- Both platforms add Home customization, library cover layouts, per-game scaling, clearer scan results and update notices.
+- Windows adds a tray Guide, optional picture-in-picture shortcuts, more reliable player and controller settings recovery, a controller pointer, cached startup, ROM organization, local firmware checks and offline credits. The Windows source now targets .NET 10.
+- On both platforms, search by system abbreviation, recognize single-track PS2 disc images and keep player history when unlinking a drive with one matching replacement.
+- Optional setup covers 55 systems. Review the source and size before confirming a download. Windows can also link an EmuDeck library, review a batch, repair a selection and offer controller presets.
+- Windows can copy a user-supplied system file to a supported emulator after confirmation. Vibe Pad handles utility pop-ups over full-screen apps, releases drags on focus loss and waits for fresh input.
+
+See the [Windows](Windows/docs/patch-review.md) and [Linux](Linux/docs/patch-review.md) checks and limitations.
+
+## 2.14.16
 
 Highlights since the 2.4.3 source on GitHub. See the [Windows history](Windows/CHANGELOG.md) and [Linux history](Linux/CHANGELOG.md) for individual changes and platform availability.
 

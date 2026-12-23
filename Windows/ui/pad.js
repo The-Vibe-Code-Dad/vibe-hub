@@ -68,7 +68,9 @@ function guide(showKeys = keyGuide) {
           `<div class="row between"><kbd data-k="${bits}">${esc(fmt(k))}</kbd>${esc(txt)}</div>`
       )
       .join('') +
-    (keyGuide === true ? '<small>Caps affects letters on this keyboard until you close it.</small>' : '');
+    (keyGuide === true
+      ? '<small>Caps affects letters on this keyboard until you close it.</small>'
+      : '');
   $('#tryHint').textContent = fmt('Select with A or RT, or press X.');
 }
 $('#mediaGuide').onclick = () => guide('media');
@@ -146,23 +148,59 @@ function connectionState(d) {
             'Waiting for controller',
             'Turn on a paired controller. Pad listens even with Hub closed.',
           ]
-        : d.media
+        : d.route === 'Popup'
           ? [
-              'media',
-              'Media controls',
-              'Use the Media guide for playback shortcuts. Press both sticks to return to Hub.',
+              'game',
+              'Pop-up over full screen',
+              'Open Vibe Guide and choose Mouse control to use this pop-up.',
             ]
-          : game
+          : d.route === 'Fullscreen'
             ? [
                 'game',
-                'Game mode',
-                'Open Vibe Guide to return to the Hub or quit a game. Both stick clicks stay in the game.',
+                'Full-screen window',
+                'For an app, choose Mouse control in Vibe Guide. Games keep their controls.',
               ]
-            : [
-                'connected',
-                model + ' connected',
-                'Move the left stick to control your cursor. Release held buttons when switching controllers.',
-              ];
+            : d.route === 'Reserved'
+              ? ['game', 'Game has control', 'Choose the player in Vibe Guide to switch controls.']
+              : d.route === 'NoWindow'
+                ? [
+                    'waiting',
+                    'Waiting for a window',
+                    'Switch to the app, release the buttons and center the sticks.',
+                  ]
+                : d.route === 'Mouse' && !d.mouseControl
+                  ? [
+                      'connected',
+                      'Pop-up controls',
+                      padGuide.label(
+                        'Move the left stick first, then press A to click inside the pop-up. App control stays on.'
+                      ),
+                    ]
+                  : d.mouseControl && !game
+                    ? [
+                        'connected',
+                        'Mouse control',
+                        padGuide.label(
+                          'Left stick moves, A clicks and B right-clicks. Choose App control in Vibe Guide to switch back.'
+                        ),
+                      ]
+                    : d.media
+                      ? [
+                          'media',
+                          'Media controls',
+                          'Use the Media guide for playback shortcuts. Press both sticks to return to Hub.',
+                        ]
+                      : game
+                        ? [
+                            'game',
+                            'Game mode',
+                            'Open Vibe Guide to return to the Hub or quit a game. Both stick clicks stay in the game.',
+                          ]
+                        : [
+                            'connected',
+                            model + ' connected',
+                            'Move the left stick to control your cursor. Release held buttons when switching controllers.',
+                          ];
   document.body.dataset.mode = state;
   tell('#mode', heading);
   tell('#hint', hint);
@@ -174,7 +212,9 @@ function connectionState(d) {
   $('#kbd').disabled = !!paused;
   tell(
     '#tryHint',
-    paused ? 'Resume controls to use the keyboard.' : padGuide.label('Select with A or RT, or press X.')
+    paused
+      ? 'Resume controls to use the keyboard.'
+      : padGuide.label('Select with A or RT, or press X.')
   );
 }
 window.receive = (d) => {
@@ -190,7 +230,10 @@ window.receive = (d) => {
     guide(wasTyping);
   }
   connectionState(d);
-  tell('#state', connected ? (d.device || padGuide.title()) + ' · ' + Number(d.slot || 1) : 'No device');
+  tell(
+    '#state',
+    connected ? (d.device || padGuide.title()) + ' · ' + Number(d.slot || 1) : 'No device'
+  );
   $('#state').title = d.device || '';
   if ($('#detected'))
     $('#detected').textContent = connected
@@ -239,13 +282,76 @@ api('init').then(({ settings, startup, version, guideKey, gameBar, pauseGames })
       'Open on a controller click in a text field. Mouse clicks stay separate.',
     ],
     ['guard', 'Game mode', 'Pause mappings for emulators and games launched in Vibe.'],
-    ['fullscreen', 'Protect full-screen apps', 'Extend game mode to borderless full-screen windows.'],
+    [
+      'fullscreen',
+      'Protect full-screen apps',
+      'Extend game mode to borderless full-screen windows.',
+    ],
     ['speed', 'Pointer speed', 'Pixels per second at full tilt.', 300, 2800, 50],
     ['dead', 'Stick dead zone', 'Increase if the pointer drifts.', 8, 45, 1],
     ['scroll', 'Scroll speed', 'Wheel steps per second.', 3, 35, 1],
     ['size', 'Keyboard size', 'Percentage of the standard width.', 80, 125, 5],
-    ['startup', 'Start with Windows', 'Detect controllers in the background, even with Hub closed.'],
+    [
+      'startup',
+      'Start with Windows',
+      'Detect controllers in the background, even with Hub closed.',
+    ],
   ];
+  // The bridge writes the whole settings object. Build each request from the
+  // last acknowledged values so a failed edit cannot leak into a later save.
+  let writes = Promise.resolve();
+  const pending = new WeakSet();
+  const refreshControls = [];
+  function enqueue(work) {
+    writes = writes.then(work).catch((err) => toast(err.message));
+    return writes;
+  }
+  function bindButton(button, work) {
+    button.onclick = () => {
+      if (pending.has(button)) return;
+      pending.add(button);
+      button.setAttribute('aria-busy', 'true');
+      return enqueue(async () => {
+        try {
+          await work();
+        } finally {
+          pending.delete(button);
+          button.setAttribute('aria-busy', 'false');
+        }
+      });
+    };
+  }
+  async function saveField(id, value) {
+    await api('save', { v: { ...s, [id]: value } });
+    s[id] = value;
+  }
+  function bindValue(id, range = false) {
+    const el = $('#' + id);
+    let revision = 0;
+    function render() {
+      el.value = s[id];
+      if (range) el.nextSibling.textContent = el.value;
+    }
+    render();
+    refreshControls.push(render);
+    if (range)
+      el.oninput = () => {
+        revision++;
+        el.nextSibling.textContent = el.value;
+      };
+    el.onchange = () => {
+      const value = range ? +el.value : el.value,
+        edit = ++revision;
+      return enqueue(async () => {
+        try {
+          await saveField(id, value);
+        } finally {
+          if (edit === revision) render();
+        }
+        if (id === 'family' && value !== 'auto') layout(value);
+      });
+    };
+  }
   function draw() {
     $('.settings').innerHTML =
       `<div class="row"><div class="grow"><h3>Controller labels</h3><small id="detected">Detecting your controller…</small><small>Choose a layout if an adapter hides the model. Button positions stay the same.</small></div><select id="family" aria-label="Controller labels"><option value="auto">Automatic</option><option value="xbox">Xbox</option><option value="ps">PlayStation</option><option value="switch">Nintendo Switch</option></select></div>` +
@@ -268,16 +374,7 @@ api('init').then(({ settings, startup, version, guideKey, gameBar, pauseGames })
       ['y', 'View + Y'],
       ['off', 'Off'],
     ]
-      .map(
-        ([k, t]) =>
-          ' <option value="' +
-          k +
-          '" data-padkey="' +
-          esc(t) +
-          '">' +
-          esc(padGuide.label(t)) +
-          '</option>'
-      )
+      .map(([k, t]) => ' <option value="' + k + '" data-padkey="' + esc(t) + '">' + esc(padGuide.label(t)) + '</option>')
       .join('')}</select></div>`
       );
       $('#logoToggle')
@@ -296,28 +393,25 @@ api('init').then(({ settings, startup, version, guideKey, gameBar, pauseGames })
         bar.disabled = value === 'unknown';
         tell(
           '#barStatus',
-          { on: 'On', off: 'Off', default: 'Windows default · On', unknown: 'Check Windows settings' }[
-            value
-          ]
+          {
+            on: 'On',
+            off: 'Off',
+            default: 'Windows default · On',
+            unknown: 'Check Windows settings',
+          }[value]
         );
       }
       renderBar(gameBar);
       $('#barSettings').onclick = () => api('gameBarSettings');
-      bar.onclick = async () => {
-        bar.disabled = true;
-        try {
-          renderBar(await api('gameBar', { mode: gameBar === 'off' ? 'on' : 'off' }));
-          toast('Saved. If the Xbox button hasn’t changed, sign out and back in.');
-        } catch (err) {
-          toast(err.message);
-          renderBar(gameBar);
-        }
-      };
+      bindButton(bar, async () => {
+        renderBar(await api('gameBar', { mode: gameBar === 'off' ? 'on' : 'off' }));
+        toast('Saved. If the Xbox button hasn’t changed, sign out and back in.');
+      });
       bar
         .closest('.row')
         .insertAdjacentHTML(
           'afterend',
-          `<div class="row"><div class="grow"><h3>Pause game in Guide</h3><small>Pause RetroArch, Dolphin and mGBA when they lose focus. Changes apply at next launch. Turn off before online play. Other games may require a manual pause.</small></div><button id="pauseGames" role="switch" aria-label="Pause game in Guide" class="switch"></button></div>`
+          `<div class="row"><div class="grow"><h3>Pause game in Guide</h3><small>Pause supported offline emulator sessions in the Guide and while controlling a full-screen or corner player on Windows 11. Choose Control game to resume. Turn off before online play. RetroArch, Dolphin and mGBA apply this setting at next launch.</small></div><button id="pauseGames" role="switch" aria-label="Pause game in Guide" class="switch"></button></div>`
         );
       const hold = $('#pauseGames');
       function renderPause(value) {
@@ -326,21 +420,14 @@ api('init').then(({ settings, startup, version, guideKey, gameBar, pauseGames })
         hold.setAttribute('aria-checked', String(pauseGames));
       }
       renderPause(pauseGames);
-      hold.onclick = async () => {
-        hold.disabled = true;
-        try {
-          renderPause(await api('pauseGames', { enabled: !pauseGames }));
-          toast(
-            pauseGames
-              ? 'Automatic pause on for supported games.'
-              : 'Automatic pause off for the next Guide or emulator launch.'
-          );
-        } catch (err) {
-          toast(err.message);
-        } finally {
-          hold.disabled = false;
-        }
-      };
+      bindButton(hold, async () => {
+        renderPause(await api('pauseGames', { enabled: !pauseGames }));
+        toast(
+          pauseGames
+            ? 'Automatic pause on for supported games.'
+            : 'Automatic pause off for the next Guide or emulator launch.'
+        );
+      });
       const logo = $('#logoToggle');
       function renderLogo(value) {
         if (!logo.isConnected) return;
@@ -350,73 +437,52 @@ api('init').then(({ settings, startup, version, guideKey, gameBar, pauseGames })
         tell('#logoStatus', s.guideLogo ? 'On' : 'Off');
       }
       renderLogo(s.guideLogo);
-      window.onfocus = async () => {
-        if (bar.isConnected)
-          try {
-            const prefs = await api('buttons');
-            if (!bar.disabled || gameBar === 'unknown') renderBar(prefs.gameBar);
-            if (!logo.disabled) renderLogo(prefs.guideLogo);
-            if (!hold.disabled) renderPause(await api('pauseGamesState'));
-          } catch {}
-      };
+      refreshControls.push(() => renderLogo(s.guideLogo));
+      window.onfocus = () =>
+        enqueue(async () => {
+          const [prefs, pause] = await Promise.all([api('buttons'), api('pauseGamesState')]);
+          renderBar(prefs.gameBar);
+          renderLogo(prefs.guideLogo);
+          renderPause(pause);
+        });
       $('#testLogo').onclick = () => {
         api('testGuide');
         toast('Press the controller logo or hold the fallback within 10 seconds.');
       };
-      logo.onclick = async () => {
-        logo.disabled = true;
-        try {
-          renderLogo(await api('guideLogo', { enabled: !s.guideLogo }));
-        } catch (err) {
-          toast(err.message);
-        } finally {
-          logo.disabled = false;
-        }
-      };
-      $('#guideCombo').value = s.guideCombo;
-      $('#guideCombo').onchange = (e) => {
-        s.guideCombo = e.target.value;
-        api('save', { v: s });
-      };
+      bindButton(logo, async () => renderLogo(await api('guideLogo', { enabled: !s.guideLogo })));
+      bindValue('guideCombo');
     }
-    $('#family').value = s.family;
-    $('#family').onchange = async () => {
-      s.family = $('#family').value;
-      await api('save', { v: s });
-      if (s.family !== 'auto') layout(s.family);
-    };
-    for (let [id, , , min] of options) {
-      let el = $('#' + id);
+    bindValue('family');
+    for (const [id, , , min] of options) {
       if (min) {
-        el.oninput = () => {
-          s[id] = +el.value;
-          el.nextSibling.textContent = el.value;
-        };
-        el.onchange = () => api('save', { v: s });
-      } else {
-        el.setAttribute('role', 'switch');
-        el.setAttribute('aria-checked', el.classList.contains('on'));
-        el.onclick = async () => {
-          if (id == 'startup') {
-            await api('startup', { v: !startup });
-            startup = !startup;
-          } else {
-            s[id] = !s[id];
-            await api('save', { v: s });
-          }
-          el.setAttribute('aria-checked', el.classList.toggle('on'));
-        };
+        bindValue(id, true);
+        continue;
       }
+      const el = $('#' + id);
+      el.setAttribute('role', 'switch');
+      function render() {
+        const value = id === 'startup' ? startup : s[id];
+        el.classList.toggle('on', value);
+        el.setAttribute('aria-checked', String(value));
+      }
+      render();
+      refreshControls.push(render);
+      bindButton(el, async () => {
+        const value = id === 'startup' ? !startup : !s[id];
+        if (id === 'startup') {
+          await api('startup', { v: value });
+          startup = value;
+        } else await saveField(id, value);
+        render();
+      });
     }
-    $('#reset').onclick = async () => {
-      try {
-        await api('save', { v: defaults, reset: true });
-        s = { ...defaults };
-        draw();
-      } catch (err) {
-        toast(err.message);
-      }
-    };
+    const reset = $('#reset');
+    bindButton(reset, async () => {
+      await api('save', { v: defaults, reset: true });
+      // Keep focused nodes and any queued edits alive through a slow reset.
+      s = { ...defaults };
+      refreshControls.forEach((render) => render());
+    });
   }
   draw();
 });

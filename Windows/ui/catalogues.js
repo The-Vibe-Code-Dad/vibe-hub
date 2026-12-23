@@ -119,22 +119,64 @@ const catalogues = (() => {
       .replace(/[&*/:"<>?\\|]/g, '_');
   const normal = (s) =>
     String(s || '')
+      .replace(/[™®©]/g, '')
       .normalize('NFKD')
       .replace(/\p{M}/gu, '')
       .toLowerCase()
-      .replace(/[™®©]/g, '')
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim();
   const cleaned = (s) =>
     normal(
       String(s)
         .replace(
-          /\[[^\]]+\]|\((?:USA|U|Europe|Japan|World|En|Rev |CGB|SGB|Germany|France|Australia|Canada|UK|Asia|Korea|Brazil|Spain|Italy|Disc |Disk |v\d)[^)]*\)/gi,
+          /\[[^\]]+\]|\((?:(?:USA|U|Europe|Japan|World|En|Rev|CGB|SGB|Germany|France|Australia|Canada|UK|Asia|Korea|Brazil|Spain|Italy|Disc|Disk)\b|v\d)[^)]*\)/gi,
           ''
         )
         .trim()
-        .replace(/^(.+),\s*(The|A)$/i, '$2 $1')
+        .replace(/^(.+?),\s*(The|A)(?= - |$)/i, '$2 $1')
     );
+  // Match locally. A player's edited search takes precedence over file hints.
+  function exactLabel(map, g, term) {
+    if (term !== g.name) return;
+    const stems = [g.originalRom && stem({ path: g.originalRom }), stem(g)].filter(Boolean);
+    for (const raw of stems) {
+      const label = raw.replace(/(?:[ _-]ap[ _-]?(?:fix|patched)|\s+\(AP Fix\))$/i, '').trim();
+      const options = map.get(cleaned(label)) || [];
+      const exact = options.find((n) => n.toLowerCase() === label.toLowerCase());
+      if (exact) return exact;
+      // An initial version may have no version suffix in the catalogue.
+      const base = label.replace(/\s+\(v1\.0+\)$/i, '');
+      if (base !== label) {
+        const first = options.find((n) => n.toLowerCase() === base.toLowerCase());
+        if (first) return first;
+      }
+    }
+  }
+  const revision = (s) => s.match(/\(Rev\.?\s*([a-z0-9]+)\)/i)?.[1].toLowerCase() || '';
+  const region = (s) =>
+    s
+      .match(
+        /\((USA|Europe|Japan|World|Australia|Canada|Asia|Korea|Brazil|Italy|Germany|France|UK|Spain|China|Taiwan)[,)]/i
+      )?.[1]
+      .toLowerCase() || '';
+  const version = (s) => s.match(/\((v\d+(?:\.\d+)*)\)/i)?.[1].toLowerCase() || '';
+  function compatible(names, g) {
+    const current = stem(g),
+      original = g.originalRom ? stem({ path: g.originalRom }) : '';
+    const area = region(original) || region(current),
+      rev = revision(original) || revision(current);
+    const release = version(original) || version(current);
+    if (!area && !rev && !release) return names;
+    return names.filter(
+      (n) =>
+        revision(n) === rev &&
+        version(n) === release &&
+        (!area ||
+          [...n.matchAll(/\(([^()]*)\)/g)].some((tag) =>
+            tag[1].toLowerCase().split(/,\s*/).includes(area)
+          ))
+    );
+  }
   const indexCache = new Map();
   const sources = (g, saved, slot = 'art') => [
     ...(slot === 'art' && repository(g) ? ['libretro'] : []),
@@ -165,32 +207,43 @@ const catalogues = (() => {
     return indexCache.get(repo);
   }
   async function matches(source, g, term, request, auto = false) {
+    if (source !== 'libretro' && term === g.name && g.kind === 'rom') {
+      term = term
+        .replace(
+          /(?:\s+\((?:v\d+(?:\.\d+)*(?:\+\d+DLC)?|AP Fix|Patched|NDSi Enhanced|SGB Enhanced|CGB\+SGB Enhanced|GB Compatible)\))+$/i,
+          ''
+        )
+        .trim();
+      if (source === 'steam') term = term.replace(/\s+-\s+/g, ' ');
+    }
     const key = normal(term);
     if (!key || /^(?:[A-Za-z]:[\\/]|[\\/]{1,2})/.test(term.trim())) return [];
     if (source === 'libretro') {
       const repo = repository(g),
         map = await index(repo, request),
-        label = stem(g),
         target = cleaned(term);
       if (!target) return [];
       let names = [...(map.get(target) || [])];
-      if (auto && term === g.name) {
-        const exact = (map.get(cleaned(label)) || []).filter(
-          (n) => n.toLowerCase() === label.toLowerCase()
-        );
-        if (exact.length === 1) names = exact;
+      if (
+        !names.length &&
+        term === g.name &&
+        g.platform === 'Game Boy Advance' &&
+        /^pokemon (?:firered|leafgreen|ruby|sapphire|emerald)$/.test(target)
+      )
+        names = [...(map.get(target + ' version') || [])];
+      const exact = exactLabel(map, g, term);
+      if (exact) names = auto ? [exact] : [exact, ...names.filter((n) => n !== exact)];
+      else if (term === g.name) {
+        const selected = compatible(names, g);
+        if (auto) names = selected;
+        else if (selected.length === 1)
+          names = [selected[0], ...names.filter((n) => n !== selected[0])];
       }
       if (!auto && names.length < 12)
         for (const [k, items] of map) {
           if (k !== target && k.includes(target)) names.push(...items);
           if (names.length >= 12) break;
         }
-      if (auto && names.length > 1) {
-        // Region variants with the same base title. Do not pick between incompatible editions.
-        const region = label.match(/\((USA|Europe|Japan|World)[,)]/i)?.[1]?.toLowerCase();
-        const selected = names.filter((n) => region && n.toLowerCase().includes('(' + region));
-        if (selected.length === 1) names = selected;
-      }
       return (auto && names.length !== 1 ? [] : names.slice(0, 18)).map((name) => ({
         name,
         repo,
@@ -199,11 +252,14 @@ const catalogues = (() => {
     }
     if (source === 'steam' && g.steam && /^[0-9]+$/.test(g.steam) && auto)
       return [{ id: String(g.steam), name: g.name, source }];
-    const system = source === 'screen' ? String(/\.wsc$/i.test(g.path) ? 46 : ids[g.platform] || '') : '';
+    const system =
+      source === 'screen' ? String(/\.wsc$/i.test(g.path) ? 46 : ids[g.platform] || '') : '';
     const rows = await request(source, { term, value: system });
     let options = Array.isArray(rows)
       ? rows
-          .filter((r) => r?.name && /^[0-9]+$/.test(r.id) && (!system || String(r.system) === system))
+          .filter(
+            (r) => r?.name && /^[0-9]+$/.test(r.id) && (!system || String(r.system) === system)
+          )
           .map((r) => ({ ...r, id: String(r.id), source }))
       : [];
     if (!auto) return options.slice(0, 16);
@@ -239,14 +295,17 @@ const catalogues = (() => {
         banner: ['fanart', 'ss', 'sstitle'],
         logo: ['wheel-hd', 'wheel', 'marquee'],
       }[slot];
-      const rank = (m) => types.indexOf(m.type) * 10 + ({ us: 0, wor: 1, eu: 2, jp: 3 }[m.region] ?? 4);
+      const rank = (m) =>
+        types.indexOf(m.type) * 10 + ({ us: 0, wor: 1, eu: 2, jp: 3 }[m.region] ?? 4);
       return (row.media || [])
         .filter((m) => types.includes(m.type))
         .sort((a, b) => rank(a) - rank(b))
         .slice(0, 10)
         .map((m) => ({ source, value, url: m.type + (m.region ? '-' + m.region : ''), desc }));
     }
-    const entries = await request({ art: 'grids', banner: 'heroes', logo: 'logos' }[slot], { value });
+    const entries = await request({ art: 'grids', banner: 'heroes', logo: 'logos' }[slot], {
+      value,
+    });
     return entries
       .filter((r) => r.url && !r.nsfw && !r.epilepsy && !r.humor)
       .slice(0, 12)

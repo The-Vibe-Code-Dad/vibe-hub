@@ -803,7 +803,7 @@ nav button.active .icon {
     box-shadow 0.18s ease,
     filter 0.16s ease;
 }
-.landing .tile .cover {
+.landing .tile .cover:where(:not(.stream-art)) {
   aspect-ratio: auto;
   height: clamp(92px, min(12.6vh, 7.35vw), 225px);
   background:
@@ -831,12 +831,6 @@ nav button.active .icon {
 }
 .landing .tile .cover img.logo {
   height: 55%;
-}
-.console-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  column-gap: 1.02rem;
-  row-gap: 1.55rem;
 }
 .platform {
   background: none;
@@ -953,56 +947,21 @@ nav button.active .icon {
   color: #fff;
   font-weight: 660;
 }
-@media (max-width: 1260px) {
-  .console-grid {
-    gap: 0.85rem;
-  }
-  .landing .tile .cover {
-    height: clamp(78px, 12vh, 13vw);
-  }
-  .face {
-    height: clamp(120px, 20.5vh, 14vw);
-  }
-}
 @media (max-width: 1000px) {
-  .landing .section {
-    margin-bottom: 0.57rem;
-  }
   .platform small {
     font-size: 0.77rem;
   }
-  .face {
-    height: clamp(108px, 19vh, 15vw);
-  }
   .wordmark {
     width: 81%;
-  }
-  .console-grid {
-    gap: 0.8rem;
   }
   .at-home footer > .row {
     gap: 0.8rem;
   }
 }
 @media (max-height: 720px) {
-  .landing {
-    gap: 2vh;
-  }
-  .landing .section h2 {
-    font-size: 1.38rem;
-  }
-  .landing .section {
-    margin-bottom: 0.5rem;
-  }
   .at-home footer {
     height: 3.4rem;
     padding-bottom: 0.75rem;
-  }
-  .landing .tile .cover {
-    height: max(70px, 12vh);
-  }
-  .face {
-    height: max(100px, 20.4vh);
   }
 }
 @media (min-aspect-ratio: 2/1) {
@@ -1010,12 +969,6 @@ nav button.active .icon {
     background-position:
       center,
       55% 21%;
-  }
-  .landing .tile .cover {
-    height: 13.5vh;
-  }
-  .face {
-    height: 22vh;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1688,40 +1641,13 @@ header .brand span {
 .landing .resume-card:active {
   transform: scale(0.985);
 }
-.has-resumes {
-  gap: clamp(12px, 2.35vh, 35px);
-  padding-top: 0.35rem;
-}
-.has-resumes .section {
-  margin-bottom: 0.68rem;
-}
-.has-resumes .tile .cover {
-  height: clamp(70px, min(11vh, 6.8vw), 220px);
-}
-.has-resumes .face {
-  height: clamp(105px, min(18.25vh, 11.2vw), 310px);
-}
 @media (max-height: 850px) {
-  .landing {
-    gap: 1.8vh;
-    padding-top: 0.2rem;
-  }
-  .landing .section {
-    margin-bottom: 0.52rem;
-  }
-  .landing .section h2 {
-    font-size: 1.3rem;
-  }
   .at-home header {
     height: 4.7rem;
   }
   .at-home footer {
     height: 3.35rem;
     padding-bottom: 0.5rem;
-  }
-  .has-resumes .tile b,
-  .has-resumes .platform small {
-    margin-top: 0.42rem;
   }
   .resume-copy {
     gap: 0.33em;
@@ -1751,21 +1677,6 @@ header .brand span {
   }
 }
 @media (max-height: 645px) {
-  .landing .resume-card {
-    min-height: 95px;
-  }
-  .has-resumes .section {
-    margin-bottom: 0.32rem;
-  }
-  .has-resumes .face {
-    height: 95px;
-  }
-  .has-resumes .tile .cover {
-    height: 61px;
-  }
-  .landing .section h2 {
-    font-size: 1.2rem;
-  }
   .resume-empty {
     padding: 0.45rem 0.7rem;
   }
@@ -1781,78 +1692,11 @@ header .brand span {
   transform-origin: 45% 52%;
 }
 
-@media (min-width: 1160px) {
-  .console-grid:has(.platform:nth-child(6)) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .console-grid:has(.platform:nth-child(6)) .face {
-    height: min(17.6vh, 10vw);
-  }
-}
-
-/* Keep the gamepads above the first row and the TV clear of the header controls. */
+/* Use the full room at its natural aspect ratio, independent of the visible rows. */
 .at-home.lounge {
-  --scene-width: min(clamp(123vh, 100vw, 145vh), calc(var(--table-y) * 4.5));
-  --table-y: max(27vh, var(--table-edge, 36vh));
-  isolation: isolate;
-  background: radial-gradient(ellipse at 40% 0%, #52225a 0%, #2e102f 37%, #190923 62%, #0f0918 88%);
-}
-.at-home.lounge:before,
-.at-home.lounge:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-}
-.at-home.lounge:before {
-  width: var(--scene-width);
-  left: 50%;
-  right: auto;
-  transform: translateX(-53%);
-  background: var(--wallpaper) center
-    min(0px, calc(var(--table-y) - var(--scene-width) * 0.255 - 0.16rem)) / 100% auto no-repeat;
-  mask-image:
-    linear-gradient(to right, transparent, black 12%, black 88%, transparent),
-    linear-gradient(
-      black 0%,
-      black calc(var(--table-y) - 1.1rem),
-      transparent
-        min(calc(var(--table-y) + var(--scene-width) * 0.076 - 0.16rem), calc(var(--scene-width) / 3))
-    );
-  mask-composite: intersect;
-}
-.at-home.lounge:after {
-  background: linear-gradient(
-    180deg,
-    #0c0519d9 0%,
-    #0f061f7a 7%,
-    transparent 14%,
-    transparent 25%,
-    #18071e2e 37%,
-    #18071d68 54%,
-    #0c08170a 94%
-  );
-}
-.at-home.lounge .landing {
-  gap: 1.6vh;
-  padding-top: max(1rem, calc(27vh - 5.55rem));
-}
-.at-home.lounge .landing .section {
-  min-height: 0;
-  margin-bottom: 0.48rem;
-}
-.at-home.lounge .landing .section button {
-  padding-block: 0.25rem;
-}
-.at-home.lounge .landing .tile .cover {
-  height: clamp(65px, 10vh, 210px);
-}
-.at-home.lounge .landing .face {
-  height: clamp(100px, 16.8vh, 320px);
-}
-.at-home.lounge .landing .resume-card {
-  min-height: clamp(101px, 13.2vh, 235px);
+  background:
+    linear-gradient(180deg, #0b061bbf, #160d3121 13%, #170e2554 22%, #170b268c 42%, #1d0e2ac4 62%, #170c26 78%, #100a1c),
+    var(--wallpaper) center top -22vh / cover no-repeat, #170d24;
 }
 .at-home.lounge .landing .tile b,
 .at-home.lounge .platform small {
@@ -1869,18 +1713,6 @@ header .brand span {
 }
 .at-home.lounge .resume-empty svg {
   color: #edbafe;
-}
-@media (max-height: 850px) {
-  .at-home.lounge .landing {
-    padding-top: max(0.4rem, calc(24.5vh - 4.7rem));
-    gap: 1.25vh;
-  }
-  .at-home.lounge .landing .resume-card {
-    min-height: clamp(92px, 13vh, 110px);
-  }
-  .at-home.lounge .landing .section {
-    margin-bottom: 0.35rem;
-  }
 }
 /* Library setup */
 #overlay:has(.su-wizard) {
@@ -2334,4 +2166,122 @@ main button[data-a='resume'] {
   .strip {
     scroll-behavior: auto !important;
   }
+}
+\n.rom-organiser {
+  overflow-wrap: anywhere;
+}
+.rom-organiser .opt {
+  width: 100%;
+  gap: 0.9rem;
+}
+.rom-organiser .grow {
+  min-width: 0;
+}
+.rom-organiser .rom-path {
+  color: var(--ac);
+  font-weight: 600;
+}
+.rom-organiser .rom-locations {
+  display: grid;
+  gap: 0.55rem;
+}
+.rom-organiser .rom-list {
+  display: grid;
+  gap: 0.42rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rom-organiser .rom-list .opt {
+  padding: 0.62rem 0.85rem;
+}
+.rom-organiser .rom-list .opt[aria-pressed='false'] {
+  opacity: 0.76;
+}
+.rom-organiser .rom-check {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--muted);
+  width: 1.28rem;
+  height: 1.28rem;
+  border-radius: 0.35rem;
+  flex-shrink: 0;
+}
+.rom-organiser [aria-pressed='true'] .rom-check {
+  background: var(--ac);
+  border-color: var(--ac);
+  color: var(--ink);
+}
+.rom-organiser .rom-issue {
+  padding: 0.62rem 0.85rem;
+  border-left: 3px solid var(--line);
+}
+.rom-organiser .rom-issue small {
+  display: block;
+  margin-top: 0.18rem;
+}
+.rom-organiser .rom-actions {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+.rom-organiser .rom-error {
+  color: #ffc39e;
+}
+.rom-organiser button.active {
+  background: var(--faint);
+  color: var(--ac);
+  border-color: var(--ac);
+}
+.fw-panel .fw-path {
+  color: var(--ac);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.fw-panel .fw-system {
+  padding: 0.95rem 0;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.35rem;
+}
+.fw-panel .fw-system p {
+  margin: 0 0 0.25rem;
+}
+.fw-panel .fw-files {
+  display: grid;
+  gap: 0.24rem;
+}
+.fw-panel .fw-file {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.15rem 1rem;
+  padding: 0.48rem 0.72rem;
+  background: var(--faint);
+  border-radius: 0.5rem;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.fw-panel .fw-found {
+  color: var(--ac);
+  font-weight: 600;
+}
+.fw-panel .fw-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.fw-panel .fw-system .row {
+  flex-wrap: wrap;
+}
+.fw-panel .fw-error {
+  overflow-wrap: anywhere;
+}
+.fw-panel button.active {
+  border-color: var(--ac);
+  color: var(--ac);
+  background: var(--faint);
+}
+.fw-panel .fw-files small {
+  font-size: 0.85rem;
 }

@@ -1,3 +1,156 @@
+// Per-title overrides live with the player's other game preferences. Only launch
+// requests carry the resolved target, so changing it never changes a checkpoint ID.
+const gameUpscaler = (() => {
+  const targets = ['720', '1080', '1440', '2160'];
+  const label = (v) => (v === '2160' ? '4K' : v + 'p');
+  const current = (g) => {
+    const value = P.meta[g.id]?.upscaleTarget;
+    return value === 'off' || targets.includes(value) ? value : 'default';
+  };
+  function launch(g) {
+    const value = g.kind === 'rom' ? current(g) : 'default';
+    if (targets.includes(value) && !support(g).pending)
+      return { emulatorUpscaling: true, upscaleTarget: value };
+    return { emulatorUpscaling: value !== 'off' && P.emulatorUpscaling !== false };
+  }
+
+  function support(g) {
+    const player = extraTools.handler(g);
+    if (!player) return { pending: 'Choose an emulator to use this preset.' };
+    const exe = player.exe
+      .split(/[\\/]/)
+      .pop()
+      .toLowerCase()
+      .replace(/\.exe$/, '');
+    const args = player.args || '';
+    const custom = { pending: 'Custom launch settings take priority over this preset.' };
+    if (/^retroarch(?:[._-].*appimage)?$/.test(exe)) {
+      if (/(?:^|\s)(?:-c|--config)(?:\s|=)/.test(args)) return custom;
+      if (/mupen64plus_next_libretro\.(dll|so)/i.test(args))
+        return {
+          note: 'Mupen64Plus-Next uses the selected height with GLideN64. Core overrides take priority.',
+          n64: true,
+        };
+      if (args.includes('--set-shader')) return custom;
+      return {
+        note: 'RetroArch uses installed shaders and keeps the game’s proportions. Custom shaders or missing shader files can prevent scaling.',
+      };
+    }
+    if (/^dolphin(?:-emu(?:-qt)?|[._-].*appimage)?$/.test(exe))
+      return /InternalResolution=/i.test(args)
+        ? custom
+        : {
+            note: 'Dolphin adjusts its internal resolution in whole steps.',
+            factors: [2, 3, 4, 6],
+          };
+    if (/^ppsspp(?:windows(?:64)?|sdl|qt|[._-].*appimage)?$/.test(exe))
+      return args.includes('--resolution-scale')
+        ? custom
+        : {
+            note: 'PPSSPP 2.0.1 uses the closest PSP resolution for each target.',
+            factors: [3, 4, 5, 8],
+          };
+    if (/^mgba(?:-qt|[._-].*appimage)?$/.test(exe) && g.platform === 'Game Boy Advance')
+      return /videoScale=|hwaccelVideo=0/.test(args)
+        ? custom
+        : {
+            note: 'mGBA needs OpenGL hardware rendering for Game Boy Advance scaling.',
+            factors: [5, 7, 9, 14],
+          };
+    return {
+      pending:
+        'This emulator controls its own resolution. Presets work with RetroArch, Dolphin, PPSSPP and mGBA for Game Boy Advance.',
+    };
+  }
+
+  function controls(g) {
+    const emulator = emulatorPicks.gameButton(g);
+    if (g.kind !== 'rom') return emulator;
+    const value = current(g);
+    const text = value === 'default' ? 'Player default' : value === 'off' ? 'Off' : label(value);
+    const status = targets.includes(value) && support(g).pending ? ' · Inactive' : '';
+    return (
+      '<div class="options">' +
+      emulator +
+      option('upscaler', g.id, 'scaling', 'Upscaler', text + status) +
+      '</div>'
+    );
+  }
+
+  function restore(g) {
+    if (!byID[g.id]) return close();
+    details(g.id, gameTab);
+    const button = dialog.querySelector('[data-a=upscaler]');
+    if (button) focusItem(button);
+  }
+
+  function open(g) {
+    if (modal !== 'details' || g?.kind !== 'rom' || g.id !== context) return;
+    const { note, factors, pending, n64 } = support(g);
+    const selected = current(g);
+    const choice = (v, title, sub) => {
+      const on = selected === v;
+      return `<button ${data('setUpscale', v)} class="opt ${on ? 'active' : ''}" aria-pressed="${on}">
+        ${icon(on ? 'circle-check' : 'circle', 22)}<div class="grow">${q(title)}<small>${q(sub)}</small></div></button>`;
+    };
+    const when = pending
+      ? 'You can save a preset for a compatible emulator.'
+      : active[g.id]
+        ? 'Save and close the game, then launch it again to apply changes.'
+        : 'Applies on the next launch of this game.';
+    const items =
+      choice('default', 'Player default', P.emulatorUpscaling === false ? 'Off' : 'Auto') +
+      choice('off', 'Off', 'Use emulator settings') +
+      targets
+        .map((v, i) => {
+          const size = (n64 ? (v * 4) / 3 + ' × ' + v + ' or ' : '') + (v * 16) / 9 + ' × ' + v;
+          return choice(v, label(v), factors ? factors[i] + '× native' : size);
+        })
+        .join('');
+    show(
+      'upscaler',
+      'Upscaler',
+      `<div class="stack">
+      <div><b>${q(nm(g))}</b><p>${q(P.name)} · ${when}</p></div>
+      <div class="options" role="group" aria-label="Resolution">${items}</div>
+      <small>${q(pending ? 'Presets are inactive. ' + pending : note)}</small></div>`,
+      () => {
+        if (!dialog.querySelector('[role=group][aria-busy=true]')) restore(g);
+      }
+    );
+    focusItem(dialog.querySelector('[aria-pressed=true]'));
+  }
+
+  async function select(value) {
+    const g = byID[context],
+      owner = P;
+    if (
+      modal !== 'upscaler' ||
+      g?.kind !== 'rom' ||
+      dialog.querySelector('[role=group][aria-busy=true]') ||
+      !['default', 'off', ...targets].includes(value)
+    )
+      return;
+    if (current(g) === value) return restore(g);
+    const next = { ...owner.meta[g.id] };
+    if (value === 'default') delete next.upscaleTarget;
+    else next.upscaleTarget = value;
+    const group = dialog.querySelector('[role=group]');
+    group.setAttribute('aria-busy', 'true');
+    try {
+      await api('save', { v: { ...owner, meta: { ...owner.meta, [g.id]: next } } });
+      if (P !== owner) return;
+      owner.meta[g.id] = next;
+      if (group.isConnected) restore(g);
+    } catch (error) {
+      if (group.isConnected) toast('Upscaler was not saved. ' + error.message);
+    } finally {
+      group.removeAttribute('aria-busy');
+    }
+  }
+  return { controls, open, select, launch };
+})();
+
 // Shared controller surfaces. Program paths are local, API credentials live only in the request.
 const extraTools = (() => {
   const request = (cmd, args = {}) => api('extras', { cmd, ...args });
@@ -8,7 +161,7 @@ const extraTools = (() => {
       k = (k * 31 + c.charCodeAt(0)) | 0;
     return String(k);
   };
-  const modern = (g) => ['PlayStation 4', 'PlayStation 5', 'Xbox Series X|S'].includes(g.platform);
+  const modern = (g) => ['PlayStation 5', 'Xbox One', 'Xbox Series X|S'].includes(g.platform);
   const playerName = (id) => db.players.find((p) => p.id === id)?.name || 'Another player';
   function checkCore(g) {
     const p = handler(g);
@@ -24,23 +177,27 @@ const extraTools = (() => {
     if (types && !types.includes(ext) && !['ZIP', '7Z', 'M3U'].includes(ext)) return 'Check format';
     return '';
   }
-  const health = (g) =>
-    displayTools.addon(g)
-      ? 'Switch add-on'
-      : !g.online
-        ? 'Offline'
-        : g.kind != 'rom'
-          ? 'Ready'
-          : !handler(g)
-            ? modern(g)
-              ? 'Catalog only'
-              : 'Needs setup'
-            : !lib.checks?.[lib.cfg.overrides?.[g.id] ? g.id : g.platform]
-              ? 'Program or core missing'
-              : /retroarch/i.test(handler(g).exe) && !/(?:^|\s)(-L|--libretro)\s/.test(handler(g).args)
-                ? 'Choose a core'
-                : checkCore(g) ||
-                  (modern(g) && P.meta[g.id]?.verified !== signature(g) ? 'Catalog only' : 'Ready');
+  function health(g) {
+    if (displayTools.addon(g)) return 'Switch add-on';
+    if (!g.online) return 'Offline';
+    if (g.kind !== 'rom') return 'Ready';
+    const p = handler(g);
+    if (!p) return modern(g) ? 'Catalog only' : 'Needs setup';
+    if (
+      !lib.refreshing &&
+      !lib.checkOnLaunch &&
+      !lib.checks?.[lib.cfg.overrides?.[g.id] ? g.id : g.platform]
+    )
+      return 'Program or core missing';
+    if (/retroarch/i.test(p.exe) && !/(?:^|\s)(-L|--libretro)\s/.test(p.args))
+      return 'Choose a core';
+    if (lib.refreshing) return 'Checking emulator…';
+    if (lib.checkOnLaunch) return 'Check on launch';
+    return (
+      checkCore(g) ||
+      (modern(g) && P.meta[g.id]?.verified !== signature(g) ? 'Catalog only' : 'Ready')
+    );
+  }
   const entry = (cmd, v, ic, label, more = '', on = false) =>
     option('extra-' + cmd, v, ic, label, more, on);
   const button = (cmd, v, ic, label, cl = '') => btn('extra-' + cmd, v, ic, label, cl);
@@ -143,7 +300,11 @@ const extraTools = (() => {
   const jobs = new Map(),
     failed = new Set();
   function liveSettings() {
-    if (!Object.values(active).some((s) => s.owner === P.id && (s.managed || byID[s.id]?.kind === 'rom')))
+    if (
+      !Object.values(active).some(
+        (s) => s.owner === P.id && (s.managed || byID[s.id]?.kind === 'rom')
+      )
+    )
       return false;
     show(
       'liveSettings',
@@ -224,7 +385,9 @@ const extraTools = (() => {
   function setupLaunch(g, resume = false, error = '') {
     context = g.id;
     const offer = (lib.suggestions[g.platform] || []).find((o) => o.install);
-    const options = (lib.suggestions[g.platform] || []).filter((o) => o.installed && usable(o.player));
+    const options = emulatorPicks
+      .ordered(g.platform, [g])
+      .filter((o) => o.installed && usable(o.player));
     const custom = !!lib.cfg.overrides?.[g.id];
     const scope = custom ? 'this game only' : g.platform + ' games';
     const reason = !handler(g)
@@ -256,9 +419,9 @@ const extraTools = (() => {
       'Set up ' + g.platform,
       `<div class="stack launch-setup">
    <b>${q(nm(g))}</b>${error ? '<p role="alert">' + q(error) + '</p>' : ''}
-   <p>${q(reason)} ${options.length || offer ? 'Hub will use it for ' + q(scope) + ' in ' + q(P.name) + '’s profile.' : 'No matching emulator is ready. Add an emulator folder or choose a program in settings.'}</p>
-   ${offer ? setupFlow.card(offer, false, 'game') : ''}
+   <p>${lib.refreshing ? 'Checking installed emulators…' : q(reason) + ' ' + (options.length || offer ? 'Hub will use it for ' + q(scope) + ' in ' + q(P.name) + '’s profile.' : q(emulatorPicks.summary(g.platform, [g]).label) + '. Open Platform settings to choose a program.')}</p>
    ${choices}
+   ${offer ? setupFlow.card(offer, false, 'game') : ''}
    <div class="row wrap">${btn('setup-find', '', 'folder-search', 'Find emulators', options.length ? '' : 'primary') + btn('playerConfig', g.platform, 'settings-2', 'Platform settings') + btn('back', '', 'x', 'Cancel')}</div>
   </div>`,
       () => details(g.id)
@@ -275,7 +438,13 @@ const extraTools = (() => {
   async function chooseLaunch(index) {
     const intent = setupIntent,
       choice = intent?.options[index];
-    if (inFlight || modal !== 'launchSetup' || !choice || intent.who !== P.id || context !== intent.id)
+    if (
+      inFlight ||
+      modal !== 'launchSetup' ||
+      !choice ||
+      intent.who !== P.id ||
+      context !== intent.id
+    )
       return;
     const g = byID[intent.id],
       token = dialog.querySelector('.launch-setup');
@@ -405,7 +574,9 @@ const extraTools = (() => {
       const sharedDolphin =
         g.kind === 'rom' &&
         /^dolphin(?:[.]exe)?$/i.test(name(handler(g)?.exe)) &&
-        Object.values(active).some((session) => session.owner === P.id && session.engine === 'dolphin');
+        Object.values(active).some(
+          (session) => session.owner === P.id && session.engine === 'dolphin'
+        );
       pending = { target: g.id, resume, who: P.id, session: other.key, game: other.id };
       return show(
         'handoff',
@@ -455,7 +626,7 @@ const extraTools = (() => {
       await api('play', {
         game: g.id,
         owner: who,
-        emulatorUpscaling: P.emulatorUpscaling !== false,
+        ...gameUpscaler.launch(g),
         retroFullscreen: P.retroFullscreen !== false,
         resume: resume && !P.hardcore,
         capture: P.previews !== false,
@@ -486,6 +657,16 @@ const extraTools = (() => {
     recordBackup,
     liveSettings,
     acknowledge: () => failed.clear(),
+    refreshLaunchSetup() {
+      if (setupIntent?.who === P.id && setupIntent.id === context && !inFlight) {
+        const g = byID[context];
+        if (g) setupLaunch(g, setupIntent.resume);
+        else {
+          close();
+          toast('This game is no longer in the library.');
+        }
+      }
+    },
     async finishBackups() {
       await Promise.all([...jobs.values()].map((j) => j.wait));
       if (failed.size) throw Error('A backup failed. Check Save & backup before continuing.');
@@ -527,7 +708,12 @@ const extraTools = (() => {
       if (cmd === 'loadMine' || cmd === 'startFresh')
         return launch(byID[v], cmd === 'loadMine', false, 0, true);
       if (cmd === 'fresh' || cmd === 'approved' || cmd === 'return')
-        return launch(byID[v], cmd == 'approved', true, cmd === 'approved' ? checkpoints[v]?.save : 0);
+        return launch(
+          byID[v],
+          cmd == 'approved',
+          true,
+          cmd === 'approved' ? checkpoints[v]?.save : 0
+        );
       if (cmd === 'parallel' || cmd === 'handoff') {
         let hand = pending;
         if (!hand || P.id !== hand.who || inFlight) return;
@@ -583,7 +769,9 @@ const extraTools = (() => {
           addonMenu
         );
       if (cmd === 'ra' && integrations.configured('retro'))
-        return show('sync', 'RetroAchievements', integrations.sync(v), () => details(v, 'Achievements'));
+        return show('sync', 'RetroAchievements', integrations.sync(v), () =>
+          details(v, 'Achievements')
+        );
       if (cmd === 'ra')
         return show(
           'sync',

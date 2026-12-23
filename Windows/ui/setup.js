@@ -1,4 +1,91 @@
 // One shared library per Windows account. The host keeps the unsaved draft.
+// Rank only native suggestions. No assignment or download happens during discovery.
+const emulatorPicks = (() => {
+  const types = (games) => [
+    ...new Set(games.filter((g) => g.online).map((g) => g.path.split('.').pop().toUpperCase())),
+  ];
+  function caution(option, extensions) {
+    const note = option.note || '';
+    if (option.title === 'xemu' && extensions.some((ext) => ['XBE', 'ISO'].includes(ext)))
+      return 'Check XISO';
+    if (
+      option.title === 'Vita3K' &&
+      extensions.some((ext) => ['ZIP', 'VPK', 'PKG', 'VCI'].includes(ext))
+    )
+      return 'Install in Vita3K first';
+    if (['RPCS3', 'shadPS4'].includes(option.title) && extensions.includes('PKG'))
+      return 'Check package setup';
+    const supported = note
+      .match(/Supported formats · ([^\r\n]+)/)?.[1]
+      .toUpperCase()
+      .split('|');
+    if (
+      supported &&
+      extensions.some((ext) => !['ZIP', '7Z', 'M3U'].includes(ext) && !supported.includes(ext))
+    )
+      return 'Check format';
+    if (extensions.some((ext) => ['NSZ', 'XCZ', 'NCZ', 'NUP'].includes(ext))) return 'Check format';
+    return /Check required firmware|Check the regional BIOS/.test(note) ? 'Check firmware' : '';
+  }
+  function ordered(system, games) {
+    const extensions = types(games);
+    function rank(o) {
+      if (!o.installed || !o.player) return o.install ? 4 : 5;
+      if (o.current) return 0;
+      if (caution(o, extensions)) return 3;
+      return o.recommended ? 1 : 2;
+    }
+    return [...(lib.suggestions[system] || [])].sort((a, b) => rank(a) - rank(b));
+  }
+  function summary(system, games) {
+    const choice = ordered(system, games).find(
+      (o) => !['catalog', 'custom'].includes(o.key) || o.installed
+    );
+    if (!choice || choice.title === 'Custom launcher')
+      return { label: 'No verified emulator · Choose a program', icon: 'settings-2' };
+    if (choice.key === 'example' && ['PlayStation 5', 'Xbox One'].includes(system))
+      return { label: 'Catalog only · ' + choice.title, icon: 'info', catalog: true };
+    const active = choice.current && choice.installed;
+    const warning = choice.install ? '' : caution(choice, types(games));
+    const status = active
+      ? 'Selected'
+      : choice.installed
+        ? 'Installed'
+        : choice.install
+          ? 'Install available'
+          : choice.key === 'example' || choice.note?.startsWith('Manual setup')
+            ? 'Manual setup'
+            : 'Not detected';
+    return {
+      label: [choice.title, status, warning].filter(Boolean).join(' · '),
+      icon: active && !warning ? 'circle-check' : 'cpu',
+      active,
+    };
+  }
+  function gameButton(g) {
+    if (g.kind !== 'rom' || !g.online) return '';
+    const custom = lib.cfg.overrides?.[g.id];
+    if (custom)
+      return option(
+        'extra-health',
+        g.id,
+        'cpu',
+        'Game override',
+        custom.exe.split(/[\\/]/).pop() + ' · ' + extraTools.health(g)
+      );
+    const pick = summary(g.platform, [g]);
+    const title = pick.catalog
+      ? 'Compatibility'
+      : pick.active
+        ? 'System emulator'
+        : pick.icon === 'settings-2'
+          ? 'Emulator setup'
+          : 'Suggested emulator';
+    return option('playerConfig', g.platform, pick.icon, title, pick.label);
+  }
+  return { ordered, summary, gameButton };
+})();
+
 const setupFlow = (() => {
   let page = 0,
     model,
@@ -7,7 +94,8 @@ const setupFlow = (() => {
     detail = '',
     index = -1,
     usedPrevious = false;
-  const button = (cmd, label, ic = '', cl = '', value = '') => btn('setup-' + cmd, value, ic, label, cl);
+  const button = (cmd, label, ic = '', cl = '', value = '') =>
+    btn('setup-' + cmd, value, ic, label, cl);
   const sub = (title, caption, items, ic = '') =>
     `<div class="su-row">${ic ? icon(ic, 24) : ''}<div class="grow"><b>${q(title)}</b><small>${q(caption)}</small></div>${items}</div>`;
   const toggle = (cmd, on) =>
@@ -124,7 +212,8 @@ const setupFlow = (() => {
       ? emus.length + ' emulator' + (emus.length === 1 ? '' : 's') + ' detected'
       : 'No emulators detected';
     const note = names.length
-      ? names.slice(0, 5).join(' · ') + (names.length > 5 ? ' and ' + (names.length - 5) + ' more' : '')
+      ? names.slice(0, 5).join(' · ') +
+        (names.length > 5 ? ' and ' + (names.length - 5) + ' more' : '')
       : 'Add separate emulator folders if your programs are stored elsewhere.';
     return `<div class="su-detected" role="status">${sub(label, note, action, emus.length ? 'cpu' : 'folder-search')}</div>`;
   }
@@ -151,7 +240,8 @@ const setupFlow = (() => {
         sub(
           s.path,
           'From folder map · ' + (s.platform || 'Auto-detect'),
-          button('mapRow', 'Link folder', 'folder-open', '', i) + button('ignore', 'Skip', '', '', i)
+          button('mapRow', 'Link folder', 'folder-open', '', i) +
+            button('ignore', 'Skip', '', '', i)
         )
       )
       .join('');
@@ -163,6 +253,13 @@ const setupFlow = (() => {
    ${imported ? '<h3>Match each folder to this PC</h3>' + imported : ''}
    ${rows ? '<h3>Game folders · ' + c.sources.length + '</h3>' + rows : ''}
    <h3>Other libraries</h3>
+   ${sub(
+     'EmuDeck',
+     model.deck || 'Link the Emulation or roms folder. EmuDeck settings and saves stay in place.',
+     (model.deck ? button('deck', 'Link ROMs', 'folder-plus') : '') +
+       button('deckBrowse', 'Browse', 'folder-open'),
+     'gamepad-2'
+   )}
    ${sub('Steam', hasSteam ? steam : 'Choose the folder containing steamapps.', button('steamHome', 'Browse') + toggle('steam', c.steam), 'gamepad-2')}
    ${sub('ES-DE', hasEs ? es : 'Choose the folder containing settings and gamelists.', button('esHome', 'Browse') + toggle('esde', c.esde), 'library')}
    ${c.esde && hasEs ? sub('ES-DE games', esRoms || 'Choose a game directory.', button('esRoms', 'Relink', 'folder-open')) : ''}`;
@@ -213,6 +310,7 @@ const setupFlow = (() => {
     let count = matches.reduce((n, m) => n + m.count, 0),
       online = matches.reduce((n, m) => n + m.online, 0);
     return `<div class="su-copy"><h2>Review your library</h2><p>${count ? online + ' available · ' + (count - online) + ' offline · ' + unknown + ' to review' : 'No games matched yet. Go back to add a folder or finish with an empty library.'}</p></div>
+   ${matches.some((m) => m.rom && m.online && !c.players[m.system]) ? sub('Set up missing emulators', 'Review recommended downloads and verified local copies.', button('careDraft', 'Review setup', 'cpu')) : ''}
    ${(warnings || []).map((w) => `<small class="su-warn">${q(w)}</small>`).join('')}
    ${unknown ? '<p>Uncertain files stay out of the library. Select Review files after setup to identify them.</p>' : ''}
    ${matches
@@ -221,7 +319,7 @@ const setupFlow = (() => {
          list = (m.choices || []).filter((o) => o.key !== 'custom' || p),
          found = list.find((o) => selected(o, p));
        const suggestion =
-         found || list.find((o) => o.recommended) || list.find((o) => o.installed) || list[0];
+         found || list.find((o) => o.installed) || list.find((o) => o.recommended) || list[0];
        let note = !m.rom
          ? 'Uses the existing launcher'
          : found
@@ -232,8 +330,17 @@ const setupFlow = (() => {
                ? (suggestion.installed ? 'Detected · ' : 'Suggested · ') + suggestion.title
                : 'Choose a compatible launcher';
        if (!m.online) note = 'Offline · Reconnect or relink';
-       else if (['PlayStation 4', 'PlayStation 5', 'Xbox Series X|S'].includes(m.system))
-         note = 'Catalog only · Test compatibility in Details';
+       else if (['PlayStation 5', 'Xbox One', 'Xbox Series X|S'].includes(m.system))
+         note =
+           'Catalog only · ' +
+           (suggestion && suggestion.key !== 'catalog' ? suggestion.title : 'Check compatibility');
+       else if (
+         m.rom &&
+         m.system === 'Switch 2' &&
+         !found &&
+         (!suggestion || suggestion.title === 'Custom launcher')
+       )
+         note = 'No verified emulator · Choose a program';
        else if (m.rom && !found) note = 'Needs setup · ' + note;
        else if (m.rom) note = 'Ready to test · ' + found.title;
        return sub(
@@ -244,7 +351,7 @@ const setupFlow = (() => {
        );
      })
      .join('')}
-   <small>Only selected programs will be used. Some games need firmware or extra setup. Downloads start only when you choose Install &amp; use.</small>`;
+   <small>Only selected programs will be used. Some games need firmware or extra setup. Review downloads before starting setup.</small>`;
   }
   function paint(focus = '', val = '') {
     let body = [locations, programs, review][page]();
@@ -288,7 +395,349 @@ const setupFlow = (() => {
     if (!first) return run('cancel');
     return dialog.querySelector('[data-a="setup-skip"]')?.focus();
   }
+
+  // Reuse the same host plan in Settings and in the unsaved library wizard.
+  let care = null;
+  const careButton = (action, label, ic = 'settings-2', cl = '') =>
+    btn('setup-careAction', action, ic, label, cl);
+  function focusCare(action) {
+    const item = [...dialog.querySelectorAll('button')].find(
+      (b) => b.dataset.a === action || b.dataset.v === action
+    );
+    if (item) focusItem(item);
+  }
+  function leaveCare() {
+    const { system, wizard } = care;
+    care = null;
+    if (wizard)
+      return paint(
+        model.matches.some((m) => m.rom && m.online && !model.cfg.players[m.system])
+          ? 'careDraft'
+          : 'finish'
+      );
+    if (system) {
+      config(system);
+      focusCare('setup-careSystem');
+    } else {
+      settings('Emulators');
+      focusCare('setup-careAll');
+    }
+  }
+  function careSummary() {
+    const { plan: p, system, wizard } = care;
+    const header = system ? system + ' · Emulator settings' : 'Set up missing emulators';
+    const selected = p.items.filter((i) => !care.skip.has(i.system));
+    const downloads = (items) =>
+      new Map(items.filter((i) => !i.reuse).map((i) => [i.component, i.size || 0]));
+    const costOf = (items) => [...downloads(items).values()].reduce((a, b) => a + b, 0);
+    const shared = p.bytes - costOf(p.items);
+    const mb = Math.ceil(
+      (care.skip.size
+        ? costOf(selected) + (selected.some((i) => i.core && !i.reuse) ? shared : 0)
+        : p.bytes) / 1e6
+    );
+    const sources = [...new Set(selected.filter((i) => !i.reuse).map((i) => i.source))];
+    const cost = mb ? 'Up to ' + mb + ' MB from ' + sources.join(', ') : 'No download needed';
+    let html = '';
+    if (!system) {
+      const count = selected.length;
+      html +=
+        '<p>' +
+        q(P.name) +
+        ' · ' +
+        (count
+          ? count + ' system' + (count === 1 ? '' : 's') + ' ready for setup.'
+          : p.items.length
+            ? 'Select at least one system.'
+            : 'No missing recommendations for available games.') +
+        ' Existing selections and per-game overrides stay in place.</p>';
+      if (p.items.length) {
+        if (count)
+          html +=
+            '<div class="su-detected">' +
+            sub(
+              'Recommended setup',
+              cost +
+                '\n' +
+                (wizard
+                  ? 'Downloads start now. Finish setup saves your choices.'
+                  : 'Downloads and selections apply to this player now.'),
+              careButton(
+                'setup',
+                'Set up ' + count + ' system' + (count === 1 ? '' : 's'),
+                'download',
+                'primary'
+              ),
+              'cpu'
+            ) +
+            '</div>' +
+            '<small>VibeHub verifies downloads and enables supported controller presets. Some games still need firmware or configuration. Cancelling keeps completed downloads on disk.</small>';
+        const groups = new Map();
+        for (const i of p.items) {
+          const key = i.component + '|' + (i.reuse?.exe || '');
+          if (!groups.has(key)) groups.set(key, { item: i, names: [] });
+          groups.get(key).names.push(i.system);
+        }
+        for (const { item: i, names } of groups.values()) {
+          const from = i.reuse ? 'Use verified copy · ' + i.reuse.exe : 'Install · ' + i.source;
+          const on = !care.skip.has(i.system);
+          const select = button(
+            'careGroup',
+            on ? 'Included' : 'Skipped',
+            on ? 'circle-check' : 'circle',
+            on ? 'chosen' : '',
+            i.system
+          );
+          html += sub(
+            i.title + ' · ' + i.version,
+            names.join(', ') + '\n' + from + (i.note ? '\n' + i.note : ''),
+            select,
+            i.reuse ? 'circle-check' : 'download'
+          );
+        }
+        if (count && groups.size > 4)
+          html += careButton(
+            'setup',
+            'Set up ' + count + ' system' + (count === 1 ? '' : 's'),
+            'download',
+            'primary'
+          );
+      }
+      if (p.manual.length)
+        html += sub(
+          'Manual setup',
+          p.manual.join(', ') + '\nChoose an installed program in system options.',
+          '',
+          'info'
+        );
+      html += btn('back', '', 'arrow-left', wizard ? 'Back to review' : 'Back to emulators');
+    } else {
+      const i = p.items[0],
+        name = p.current?.exe.split(/[\\/]/).pop();
+      html += sub(
+        name || 'No emulator selected',
+        p.current
+          ? (p.available ? 'Selected' : 'Program or core missing') + ' · ' + p.current.exe
+          : 'Choose a program to get started.',
+        '',
+        'cpu'
+      );
+      if (p.supported) {
+        const note = /dolphin/i.test(name)
+          ? 'Create a missing XInput layout at launch. Dolphin keeps existing and edited layouts, even when turned off.'
+          : /ppsspp/i.test(name)
+            ? 'Use a separate PPSSPP controller profile for this player.'
+            : 'Map a single XInput controller at launch. Custom driver and player bindings take priority.';
+        html += sub(
+          'Automatic controller preset',
+          note,
+          careButton(
+            'controls',
+            p.automatic ? 'On' : 'Off',
+            p.automatic ? 'circle-check' : 'circle',
+            p.automatic ? 'chosen' : ''
+          ),
+          'gamepad-2'
+        );
+      } else if (p.current)
+        html += sub(
+          'Controller setup',
+          'Use this emulator’s own controller settings.',
+          '',
+          'gamepad-2'
+        );
+      if (i) {
+        const label = !p.current
+          ? 'Install'
+          : !p.sameProgram
+            ? 'Switch emulator'
+            : i.rolling
+              ? 'Update'
+              : p.matches
+                ? 'Catalog version verified'
+                : 'Update to catalog version';
+        const action =
+          (!p.matches || i.rolling ? careButton('update', label, 'download') : '') +
+          (p.sameProgram ? careButton('repair', 'Repair', 'refresh-cw') : '');
+        html += sub(
+          i.title + ' · ' + i.version,
+          (p.matches && !i.rolling ? label + '\n' : '') + cost + (i.note ? '\n' + i.note : ''),
+          action,
+          'download'
+        );
+      }
+      if (p.defaults)
+        html += sub(
+          'Reset launch settings',
+          'Restore the recommended arguments and controller preference for this system.',
+          careButton('reset', 'Reset'),
+          'sliders-horizontal'
+        );
+      if (p.previous)
+        html += sub(
+          'Previous selection',
+          p.previous.player.exe,
+          careButton('undo', 'Restore', 'history'),
+          'history'
+        );
+      html +=
+        '<small>Updates use the VibeHub catalog. Your games, saves, original installation and per-game overrides stay in place.</small>';
+    }
+    show('care', header, '<div class="stack">' + html + '</div>', leaveCare);
+    if (!dialog.contains(document.activeElement))
+      dialog.querySelector('.stack button,button')?.focus();
+  }
+  function confirmCare(cmd) {
+    const p = care.plan,
+      i = p.items[0];
+    const titles = {
+      update: p.current ? 'Use the catalog build?' : 'Install emulator?',
+      repair: 'Repair with a clean copy?',
+      reset: 'Reset launch settings?',
+      undo: 'Restore previous selection?',
+    };
+    const message =
+      cmd === 'undo'
+        ? 'Return to ' + p.previous.player.exe + '. This replaces the current selection.'
+        : cmd === 'reset'
+          ? 'Restore ' +
+            p.defaults.args +
+            ' and the default controller preference. This only changes VibeHub settings for ' +
+            P.name +
+            '.'
+          : 'Install ' +
+            i.title +
+            ' ' +
+            i.version +
+            ' in a separate folder and ' +
+            (cmd === 'update' && p.sameProgram
+              ? 'keep launch arguments'
+              : 'use default launch arguments') +
+            ' for ' +
+            P.name +
+            '. Up to ' +
+            Math.ceil(p.bytes / 1e6) +
+            ' MB from ' +
+            i.source +
+            '. Original files stay in place. Portable saves may need relinking and checkpoints may require the old version.';
+    const label = { update: 'Install & use', repair: 'Repair', reset: 'Reset', undo: 'Restore' }[
+      cmd
+    ];
+    show(
+      'careConfirm',
+      titles[cmd],
+      '<div class="stack"><p style="overflow-wrap:anywhere">' +
+        q(message) +
+        '</p>' +
+        btn('back', '', '', 'Cancel') +
+        btn('setup-careApply', cmd, 'check', label, 'primary') +
+        '</div>',
+      () => {
+        careSummary();
+        focusCare(cmd);
+      }
+    );
+    dialog.querySelector('.stack [data-a=back]').focus();
+  }
+  async function requestCare(cmd) {
+    if (!care || care.pending) return;
+    const state = care;
+    state.pending = true;
+    const { system, wizard, key, owner } = state;
+    const stop = () => api('setup', { cmd: 'stopScan' }).catch((e) => toast(e.message));
+    show(
+      'careBusy',
+      cmd === 'review' ? 'Checking emulators' : 'Emulator setup',
+      '<div class="stack"><b role="status" data-emu-progress>Checking files…</b><progress></progress>' +
+        btn('back', '', 'x', 'Cancel') +
+        '</div>',
+      stop
+    );
+    dialog.querySelector('.stack button').focus();
+    try {
+      const data = await api('emulatorCare', { cmd, system, wizard, key, skip: [...state.skip] });
+      if (care !== state || P?.id !== owner || modal !== 'careBusy') return;
+      if (!data) {
+        if (!state.plan) return leaveCare();
+        careSummary();
+        focusCare(cmd);
+        return toast('Cancelled. Your selections are unchanged.');
+      }
+      if (cmd === 'review') {
+        state.skip.clear();
+        Object.assign(state, data);
+        return careSummary();
+      }
+      if (wizard) {
+        model.cfg = data.cfg;
+        model.apps = data.apps;
+        for (const m of model.matches) m.choices = data.suggestions[m.system] || m.choices;
+      } else {
+        setLib(data);
+        refreshResume();
+        render();
+      }
+      if (cmd === 'setup') {
+        const count = state.plan.items.length;
+        leaveCare();
+        return toast(
+          count +
+            ' system' +
+            (count === 1 ? '' : 's') +
+            ' selected.' +
+            (wizard ? ' Finish setup to save.' : '')
+        );
+      }
+      state.pending = false;
+      state.plan = null;
+      await requestCare('review');
+      if (modal === 'care') focusCare(cmd);
+      toast(cmd === 'controls' ? 'Controller preference saved' : 'Emulator settings saved');
+    } catch (e) {
+      if (care !== state || P?.id !== owner || modal !== 'careBusy') return;
+      show(
+        'careError',
+        'Couldn’t finish setup',
+        '<div class="stack"><p role="alert">' +
+          q(e.message) +
+          '</p>' +
+          btn('back', '', 'arrow-left', 'Back') +
+          btn('setup-careApply', 'review', 'refresh-cw', 'Review again') +
+          '</div>',
+        leaveCare
+      );
+    } finally {
+      state.pending = false;
+    }
+  }
   async function run(cmd, v = '') {
+    if (['careAll', 'careSystem', 'careDraft'].includes(cmd)) {
+      if (busy || care?.pending) return;
+      care = {
+        skip: new Set(),
+        system: cmd === 'careSystem' ? v : '',
+        wizard: cmd === 'careDraft',
+        owner: P?.id,
+      };
+      return requestCare('review');
+    }
+    if (cmd === 'careGroup' && care && modal === 'care') {
+      const items = care.plan.items,
+        group = items.find((i) => i.system === v);
+      const add = care.skip.has(v);
+      for (const i of items)
+        if (i.component === group.component && i.reuse?.exe === group.reuse?.exe)
+          add ? care.skip.delete(i.system) : care.skip.add(i.system);
+      careSummary();
+      focusCare(v);
+      return;
+    }
+    if (cmd === 'careAction' && care && modal === 'care')
+      return ['controls', 'setup'].includes(v) ? requestCare(v) : confirmCare(v);
+    if (cmd === 'careApply' && care && ['careError', 'careConfirm'].includes(modal))
+      return requestCare(v);
+    const ownerAtStart = P?.id,
+      screenAtStart = modal;
     if (busy) {
       if (cmd === 'stop' && dialog.querySelector('.su-busy [data-a="setup-stop"]'))
         await api('setup', { cmd: 'stopScan' });
@@ -338,6 +787,7 @@ const setupFlow = (() => {
     if (cmd === 'apps' && model?.pending?.length)
       return toast('Link or skip each imported folder before continuing.');
     let args = { cmd, index: v };
+    if (cmd === 'deck') args.expected = model.deck;
     if (cmd === 'browse') args.cmd = 'add';
     if (cmd === 'add' || cmd === 'edit')
       Object.assign(args, {
@@ -356,6 +806,8 @@ const setupFlow = (() => {
         'install',
         'review',
         'finish',
+        'deck',
+        'deckBrowse',
         'shortcuts',
         'apps',
         'programs',
@@ -402,14 +854,19 @@ const setupFlow = (() => {
         if (cmd === 'finish') integrations.scan();
         if (cmd === 'cancel') settings('Library');
         else if (cmd === 'finish' && pending) scanResults();
-        else toast(cmd === 'skip' ? 'Open Setup from Settings → Library anytime.' : 'Library saved');
+        else
+          toast(cmd === 'skip' ? 'Open Setup from Settings → Library anytime.' : 'Library saved');
         model = null;
         return;
       }
-      if (model && ['browse', 'add', 'programs'].includes(cmd)) {
+      if (model && ['browse', 'add', 'programs', 'deck', 'deckBrowse'].includes(cmd)) {
         const key = cmd === 'programs' ? 'programFolders' : 'sources';
-        if (data.cfg[key].length === model.cfg[key].length) toast('These folders are already linked.');
+        if (data.cfg[key].length === model.cfg[key].length)
+          toast('These folders are already linked.');
+        else if (cmd === 'deck' || cmd === 'deckBrowse')
+          toast('EmuDeck linked for review. Finish setup to save.');
       }
+      if (cmd !== 'start') data.deck = model?.deck;
       model = data;
       if (cmd === 'previous') usedPrevious = true;
       if (cmd === 'apps') page = 1;
@@ -422,7 +879,15 @@ const setupFlow = (() => {
       }
       paint(cmd, v);
     } catch (e) {
-      toast(e.message);
+      if (ownerAtStart !== P?.id || screenAtStart !== modal) return;
+      storageIssue(
+        cmd === 'install' ? 'Emulator installation failed' : 'Couldn’t finish this setup step',
+        e,
+        cmd === 'install'
+          ? 'Check the connection and available disk space before trying this download again.'
+          : 'Check that the selected folders are available. Review your settings before trying again.',
+        () => (model ? paint() : settings('Library'))
+      );
     } finally {
       busy = false;
       if (progress?.isConnected) {

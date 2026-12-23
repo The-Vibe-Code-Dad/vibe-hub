@@ -4,6 +4,10 @@ Players share one library on a Windows or Linux account. Each player keeps their
 
 ## Language
 
+**ROM folder**
+
+A system directory in a linked game library. Multiple folder names can share one system in Library. Each file keeps its path, game identity and player history.
+
 **Missing cover**  
 An available game with no cover chosen by this player and no usable local box art. A launcher icon alone does not count as a cover.
 
@@ -19,6 +23,10 @@ An optional Discord status showing the current game and platform to people allow
 **Launch setup**  
 The choice of a trusted installed emulator and, when needed, a core for the selected game. A player can save a platform default or repair a game-specific override.
 
+**Upscaler**
+
+A **Local player**’s choice of picture resolution for one emulated game. The player can follow their default, choose a target resolution or leave scaling to the emulator.
+
 **Full-screen launch**  
 A request to start RetroArch across the display. The Hub window has its own full-screen preference.
 
@@ -27,6 +35,10 @@ The games, installed launchers and linked locations available to every **Local p
 
 **Game folder**  
 A folder or drive the player chooses as a source of games for the shared library.
+
+**Unlink**
+
+Removing a **Game folder** from the shared scan list. An unplugged drive stays linked until someone removes it.
 
 **Emulator folder**  
 A trusted location where a player keeps programs for running games. A **Game folder** and an **Emulator folder** have separate purposes.
@@ -56,6 +68,9 @@ The actions Vibe Pad sends to desktop apps, such as moving the pointer and typin
 
 **Focused control**  
 The button, tile or field that will receive the next Select press. A highlighted tab shows the current page even when focus has moved into its content.
+
+**Home row**
+A horizontal strip on a local player’s Home screen. Hiding a row or tile keeps its games and apps available in Library or Media.
 
 **Quick launch**  
 The Home row for opening games, applications and launchers. A launcher may start a separate program with its own save and exit behavior.

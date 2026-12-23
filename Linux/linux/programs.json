@@ -223,5 +223,17 @@
       "Nintendo 64"
     ],
     "args": "\"{rom}\""
+  },
+  {
+    "name": "Xenia",
+    "files": [
+      "xenia",
+      "xenia_canary",
+      "xenia-canary"
+    ],
+    "systems": [
+      "Xbox 360"
+    ],
+    "args": "\"{rom}\""
   }
 ]

@@ -2,11 +2,11 @@
 
 VibeHub opens a shared game library with a personal Home screen for each player. Vibe Pad gives a controller desktop mouse and keyboard controls. Either application can run on its own.
 
-[What changed in 2.14.16](docs/guide-2.14.16.md) · [Code and flow review](docs/review-2.14.16.md) · [Version history](CHANGELOG.md)
+[Latest changes](docs/patch-review.md) · [Earlier development changes](docs/source-update.md) · [What changed in 2.14.16](docs/guide-2.14.16.md) · [Code and flow review](docs/review-2.14.16.md) · [Version history](CHANGELOG.md)
 
 ## Build on Windows 10 version 2004 or newer, x64
 
-Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) and the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/). From a PowerShell window in this source directory run `.\Build.ps1` or use these commands.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/). From a PowerShell window in this source directory run `.\Build.ps1` or use these commands.
 
 ```powershell
 ./Get-SDL.ps1
@@ -16,7 +16,7 @@ dotnet publish Pad -c Release -o Release\local
 
 Get-SDL.ps1 retrieves the SDL2 x64 runtime from the official release, checks the pinned SHA-256 digest and stages the library and notice for the build. Build.ps1 calls it automatically. Keep SDL2.dll and README-SDL.txt beside the applications. A build without SDL is limited to XInput on Windows.
 
-Build.ps1 writes to `Release\<version>`. The direct commands write to `Release\local`. Keep both executables, the ui folder and the runtime files together. A prebuilt copy needs the .NET 8 Desktop Runtime for x64 and WebView2. Run VibeHub.exe to open the library and VibePad.exe to show desktop control settings.
+Build.ps1 writes to `Release\<version>`. The direct commands write to `Release\local`. Keep both executables, the ui folder and the runtime files together. A prebuilt copy needs the .NET 10 Desktop Runtime for x64 and WebView2. Run VibeHub.exe to open the library and VibePad.exe to show desktop control settings.
 
 ### Verify the build
 
@@ -24,19 +24,36 @@ Run `./Tests/Run.ps1` in PowerShell 7 for the native checks. Each run uses a tem
 
 ## Set up a library
 
+Open **Library → ROM folders** to browse by system. Choose **More systems** to see empty folders, accepted names and formats. Link the parent of the system folders once with subfolders enabled. For example, `genesis`, `Sega gen` and `megadrivejp` all appear under **Sega Genesis (Mega Drive)**. Use **Apps and launchers** for systems that need a program. See the [scanner review](docs/scan-review.md#rom-folder-layout).
+
 On a fresh install, choose your avatar, then open **Library setup**. Reopen it at **Settings → Library → Setup**. The setup is shared across the current Windows user's player profiles. A clean install starts with no linked locations, launchers, platform handlers or enabled integrations. A previously saved library remains in place. A local upgrade snapshot, if available, appears as **Use previous**.
 
 1. **Game folders** opens the Windows folder picker. Select one or more folders or drives together. Choose **Add more folders** to include another location. Use **Scan options** to specify a platform or exclude subfolders. Optionally enable Steam or ES-DE and browse to their data folders. Use **Relink** if the game directory moved.
 2. **Emulators & apps** shows known emulators detected in your game folders. Use **Add emulator folders** for additional program locations. You can opt into checking desktop and Start menu shortcuts. Choose **Add** next to an app for Quick launch. These checks do not launch programs.
 3. **Scan & review** shows game counts and choices for the platforms found. Select **Options** to check an executable or RetroArch core and choose one. A program that exists on disk may still need firmware or other setup. Finish saves the shared library. Skip leaves a fresh library empty. B returns to the previous step.
 
+**Changing drives.** Scan the original drive while it is connected. In **Settings → Library**, choose **Unlink** to remove its games from the shared list. Files stay on disk. Unplugging a drive keeps it listed offline. Your profile can [keep its game history](docs/scan-drive-review.md) on a matching copy in another scanned folder once you unlink the original drive.
+
 For a new PC, choose **Settings → Library → Export map**. Copy the games separately, then select **Import folder map** in setup and link each row to its new folder. A private `.vibefolders` file contains paths and scan options for game folders only. Import a player backup separately for favorites and history. Keep the folder structure and filenames intact. Separate save links may need to be updated. Steam and ES-DE are separate integrations.
 
 The packaged [catalog](ui/emulators.json) defines folder aliases, recognized extensions, executable names, arguments and core suggestions without machine paths. Player choices and detected paths stay in local settings. See the [setup decisions](docs/setup.md), [glossary](GLOSSARY.md) and [folder identity decision](docs/adr/0001-portable-game-folders.md).
 
+## Setup and controller tips
+
+- In **Settings → Emulators**, choose **Review setup** to see missing choices, skip groups and confirm the total. Choose a configured system and **Manage emulator** to repair it or restore your previous selection.
+- Use **Library setup** to link the ROMs folder from an existing EmuDeck installation. Choose **Finish** to keep the link or **Cancel** to discard it.
+- In **Firmware, BIOS & keys**, choose a file you supplied, check the destination and confirm the copy. Existing files stay in place. System updates still need installation in the emulator.
+- With **App control** selected, center both sticks and move the left stick inside a utility pop-up to enable a click. To switch manually, open Vibe Guide with the controller logo or Ctrl + Alt + G, choose **Mouse control**, then release the buttons. Switch back with **App control**. Games and reserved media keep priority.
+
+## Per-game resolution
+
+Open an emulated game's **Title details → Upscaler** beside the emulator. Select **720p**, **1080p**, **1440p** or **4K** for the next launch. Choose **Player default** to remove the override. See [supported emulators and checks](docs/game-upscaler.md).
+
 ## Controller support
 
 Open Vibe Pad’s Keyboard guide to see shortcuts for Xbox, PlayStation and Switch. Change Controller labels in Settings for an adapter. See the [shortcut table](docs/guide-2.4.3.md#controller-shortcuts). The examples below use Xbox labels.
+
+On a PC without a mouse, Vibe Pad can [show the pointer with VibeHub closed](docs/controller-pointer.md). Move the left stick to bring the arrow back after eight seconds of inactivity.
 
 ## Start playing
 
@@ -47,7 +64,11 @@ Open Vibe Pad’s Keyboard guide to see shortcuts for Xbox, PlayStation and Swit
 - In Hub, A opens a selection, B goes back, X toggles a favorite, Y shows details, LB and RB switch tabs and Menu opens quick controls. Use A or LT and RT to change a focused dropdown.
 - On the desktop, the left stick moves the pointer, A clicks, B right-clicks, the right stick scrolls and X opens QWERTY. Automatic typing follows a controller click in a text field. Hold View and Menu to pause or resume. Press both sticks to return to Hub.
 
-The default Purple Lounge wallpaper looks over the couch toward a coffee table with two controllers and an entertainment center with three consoles. The Home menu keeps the TV and controllers visible above the first row. Choose a custom background under **Settings → Appearance → Home wallpaper**. Reset restores Purple Lounge for the active player.
+The default Purple Lounge wallpaper looks over the couch toward a coffee table with two controllers and an entertainment center with three consoles. The room extends behind the Home rows and fades toward the bottom of the screen. Choose a custom background under **Settings → Appearance → Home wallpaper**. Reset restores Purple Lounge for the active player.
+
+## Customize Home
+
+Choose **Customize Home** next to the first row or from the Quick panel. Move or hide rows, platforms and media apps for the current player. Scroll right for more systems and apps. See [Home controls and checks](docs/home-layout.md).
 
 ## Resume game
 
@@ -104,7 +125,7 @@ Find [Crunchyroll and HIDIVE](docs/guide-2.14.12.md) together under **Media → 
 
 ## Version 2.14.10
 
-Open **Media → Choose apps** to customize the four starter tiles. **TV mode** opens Grayjay on the linked player’s chosen section. See [Media apps and TV mode](docs/guide-2.14.10.md) for controller shortcuts, supported sources and browser options.
+Open **Media → Choose apps** to select services. For linked players the **Grayjay** tile opens the chosen TV section by default. See [Media apps and TV mode](docs/guide-2.14.10.md) for controller shortcuts, supported sources and browser options.
 
 ## Version 2.14.9
 
@@ -176,7 +197,7 @@ Use the [controller in file and folder windows](docs/guide-2.13.2.md) to move th
 
 ## Version 2.12.0
 
-Open **Settings → Emulators → Configure** to use an installed emulator or download missing files for the current player. See [Recommended emulators](docs/guide-2.12.0.md) for the 23 systems, build checks and download sizes.
+Open **Settings → Emulators → Recommended installs** for available downloads. See [Recommended installs](docs/recommended-installs.md) for 55 system recommendations, package sources and requirements.
 
 ## Version 2.11.11
 
@@ -238,7 +259,9 @@ Choose a player before Home opens. On Windows and Linux, use Manage players to s
 
 Vibe Pad can start by itself at sign-in. Turn on a paired controller whenever you’re ready, let the sticks center and release the buttons. Pad keeps looking for controllers while Hub is closed. See [background controls](docs/guide-2.5.1.md#use-pad-with-hub-closed).
 
-Use **Menu → Update** or **Settings → System → Update** to check for a newer stable [GitHub release](https://github.com/The-Vibe-Code-Dad/vibe-hub/releases). Review the version and size, then confirm the download. See the [update guide](docs/guide-2.5.1.md) for installation and recovery and [packaging instructions](docs/releases.md) for release maintainers.
+Hub and Pad share a daily check for new versions. The same popup used for low battery shows **Update available** once per release. After a game exits unexpectedly, let go of the buttons and center both sticks before moving the pointer again. See the [recovery and update review](docs/controller-recovery-and-updates.md).
+
+Use **Update** in Pad, **Check for updates…** in its tray menu, or **Menu → Update** or **Settings → System → Update** in Hub to check for a newer stable [GitHub release](https://github.com/The-Vibe-Code-Dad/vibe-hub/releases). Review the version and size, then confirm the download. See the [update guide](docs/guide-2.5.1.md) for installation and recovery and [packaging instructions](docs/releases.md) for release maintainers.
 
 Open **Menu → What’s new** for patch notes. See the [release guide](docs/guide-2.9.0.md) and [Save & switch decisions](docs/handoff.md) for handoffs, clean exit backups, private saves, display presets and the test limits. The guide describes the optional Ludusavi Windows companion. A source build can point to a separate installation.
 

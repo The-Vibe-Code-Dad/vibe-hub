@@ -3,15 +3,16 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 record Package(long size, string sha256, string exe = "");
-record CoreBuild(string name, string sha256);
-record Builds(Package retroarch, Package dolphin, Package bundle, Dictionary<string, CoreBuild> cores);
-record InstallPlan(string system, string component, string? reuse, bool cached, bool hasCore)
+record CoreBuild(string name, string sha256, bool loadTested = true);
+record Builds(Package retroarch, Package dolphin, Package bundle, Dictionary<string, CoreBuild> cores,
+    Dictionary<string, PortableBuild> portable);
+record InstallPlan(string system, string component, string? reuse, bool cached, bool hasCore, string release = "")
 {
     public bool Dolphin => component == "Dolphin";
-    public string Key => "install-" + Library.Id(system + "|" + component + "|" + reuse + "|" + cached + "|" + hasCore);
+    public string Key => "install-" + Library.Id(system + "|" + component + "|" + reuse + "|" + cached + "|" + hasCore + "|" + release);
 }
 
-static class EmulatorInstall
+static partial class EmulatorInstall
 {
     const string Stable = "https://buildbot.libretro.com/stable/1.22.2/windows/x86_64/";
     const string DolphinURL = "https://dl.dolphin-emu.org/releases/2609b/dolphin-2609b-x64.7z";
@@ -45,21 +46,34 @@ static class EmulatorInstall
     }
     public static string Description(InstallPlan p, Builds b, bool tested)
     {
+        if (b.portable.TryGetValue(p.component, out var app)) return app.Description;
         long bytes = p.Dolphin ? b.dolphin.size : (p.reuse == null ? b.retroarch.size : 0) + (p.cached || p.hasCore ? 0 : b.bundle.size);
         string source = p.Dolphin ? "Dolphin 2609b · dolphin-emu.org · Requires VC++ x64" :
          (p.reuse == null ? "RetroArch 1.22.2" : "Reuse RetroArch" + (tested ? " 1.22.2" : "") + " · " + p.reuse) +
          (p.hasCore ? "\nLocal core" : p.cached ? "\nCached core pack 1.22.2" : "\nLibretro 1.22.2 core pack · Cached after download");
         return source + "\n" + (bytes > 0 ? $"{Math.Ceiling(bytes / 1e6)} MB · " : "Local · ") + "SHA-256 checked before use";
     }
+    internal static string CoreForApp(string name, string exe)
+    {
+        // Side-by-side repairs keep their own verified cores under the same build directory.
+        var parent = Directory.GetParent(exe)?.Parent;
+        if (parent?.Parent != null && Locations.Same.Equals(parent.Parent.FullName, Root) &&
+            parent.Name.StartsWith("Build-", StringComparison.Ordinal) &&
+            Guid.TryParseExact(parent.Name[6..], "N", out _) && Locations.Same.Equals(exe, AtRoot(App(false), parent.FullName)))
+        {
+            string sibling = AtRoot(Core(name), parent.FullName);
+            if (File.Exists(sibling)) return sibling;
+        }
+        return Core(name);
+    }
+    static string AtRoot(string file, string root) => Path.Combine(root, Path.GetRelativePath(Root, file));
     static void DirectorySafe(string path)
     {
         if (Directory.CreateDirectory(path).Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Choose a local emulator folder without links.");
     }
     internal static async Task Fetch(HttpClient client, string url, Package pkg, string file, CancellationToken stop, Action<string> progress)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.UserAgent.ParseAdd("VibeHub/" + Env.Version);
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stop);
+        using var response = await Download(client, new Uri(url), stop);
         if (response.StatusCode != System.Net.HttpStatusCode.OK || response.Content.Headers.ContentLength is long total && total != pkg.size)
             throw new IOException("Download unavailable or changed. Retry or check for a VibeHub update.");
         using var input = await response.Content.ReadAsStreamAsync(stop);
@@ -92,13 +106,14 @@ static class EmulatorInstall
         using var process = Process.Start(psi) ?? throw new IOException("Cannot open the emulator archive.");
         try { await process.WaitForExitAsync(stop); }
         catch (OperationCanceledException) { if (!process.HasExited) process.Kill(); await process.WaitForExitAsync(); throw; }
-        if (process.ExitCode != 0) throw new IOException("Could not unpack the verified 7z file. Check free space and Windows tar support.");
+        if (process.ExitCode != 0) throw new IOException("Could not unpack the verified archive. Check free space and Windows tar support.");
     }
-    public static async Task<Player> Install(InstallPlan plan, Builds builds, CancellationToken cancel, Action<string> progress, HttpClient? transport = null)
+    public static async Task<Player> Install(InstallPlan plan, Builds builds, CancellationToken cancel, Action<string> progress, HttpClient? transport = null, Guid? copy = null)
     {
         bool dolphin = plan.Dolphin;
         string core = plan.component;
-        if (!dolphin && (!builds.cores.ContainsKey(core) || !Regex.IsMatch(core, @"\A[a-z0-9_]+\z"))) throw new IOException("Unknown core.");
+        builds.portable.TryGetValue(core, out var portable);
+        if (!dolphin && portable == null && (!builds.cores.ContainsKey(core) || !Regex.IsMatch(core, @"\A[a-z0-9_]+\z"))) throw new IOException("Unknown core.");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(TimeSpan.FromMinutes(15));
         var stop = timeout.Token;
@@ -107,10 +122,13 @@ static class EmulatorInstall
         DirectorySafe(Root);
         using (var marker = new FileStream(Path.Combine(Root, ".vibehubignore"), FileMode.OpenOrCreate, FileAccess.Write)) { }
         string stage = Directory.CreateDirectory(Path.Combine(Root, ".stage-" + Guid.NewGuid().ToString("N"))).FullName;
-        string exe = plan.reuse ?? App(dolphin), target = Core(core);
+        string root = copy == null ? Root : Path.Combine(Root, "Build-" + copy.Value.ToString("N"));
+        string exe = plan.reuse ?? AtRoot(App(dolphin), root), target = AtRoot(Core(core), root);
         string? extracted = null;
         try
         {
+            DirectorySafe(root);
+            if (portable != null) return await InstallPortable(plan, portable, client, stage, root, stop, progress);
             if (plan.reuse != null && !X64(exe)) throw new IOException("RetroArch changed. Scan again.");
             if (!dolphin)
             {
@@ -126,8 +144,8 @@ static class EmulatorInstall
                     {
                         if (plan.cached)
                         {
-                            File.Delete(Cache);
-                            throw new IOException("Cached core pack failed verification. Rescan and try again.");
+                            if (File.Exists(Cache)) File.Move(Cache, Cache + ".rejected-" + Guid.NewGuid().ToString("N"));
+                            throw new IOException("Cached core pack failed verification. Rescan to review the full download.");
                         }
                         archive = Path.Combine(stage, "cores.7z");
                         await Fetch(client, Stable + "RetroArch_cores.7z", builds.bundle, archive, stop, progress);

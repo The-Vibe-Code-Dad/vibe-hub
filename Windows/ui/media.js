@@ -104,7 +104,13 @@ const media = (() => {
   const pluginSites = new Map(
     groups.at(-1)[1].map(([name, site]) => [new URL('https://' + site).href, name])
   );
-  const make = ([name = '', site = '', color = '#6554be', symbol = 'globe', keys = 'Standard'] = []) => ({
+  const make = ([
+    name = '',
+    site = '',
+    color = '#6554be',
+    symbol = 'globe',
+    keys = 'Standard',
+  ] = []) => ({
     name,
     url: site ? 'https://' + site : '',
     color,
@@ -183,9 +189,12 @@ const media = (() => {
     )
       return '';
     return (
-      { 'youtube.com': 'YouTube', 'twitch.tv': 'Twitch', 'kick.com': 'Kick', 'grayjay.app': 'Grayjay' }[
-        url.hostname.replace(/^www[.]/, '')
-      ] || ''
+      {
+        'youtube.com': 'YouTube',
+        'twitch.tv': 'Twitch',
+        'kick.com': 'Kick',
+        'grayjay.app': 'Grayjay',
+      }[url.hostname.replace(/^www[.]/, '')] || ''
     );
   }
   const opensTV = (s) =>
@@ -245,7 +254,9 @@ const media = (() => {
         : !latest
           ? 'Update service unavailable. Try again later.'
           : latest > installed
-            ? 'Version ' + latest + ' is available. Reopen Grayjay and choose Install when prompted.'
+            ? 'Version ' +
+              latest +
+              ' is available. Reopen Grayjay and choose Install when prompted.'
             : 'Up to date. Grayjay checks for updates at startup. Sources manage their own updates.';
     } catch {
       if (line.isConnected) line.textContent = 'Couldn’t check for updates. Try again later.';
@@ -275,8 +286,8 @@ const media = (() => {
     // player setups, pins, site choices and artwork intact.
     if (!P.mediaSelection) {
       const former = ['Netflix', 'Disney+', 'Prime Video', 'Kick', 'Grayjay'];
-      const stock = ['Netflix', 'YouTube', 'Disney+', 'Prime Video', 'Spotify', 'Twitch'].every((n) =>
-        P.services.some((s) => matches(s, preset(n)))
+      const stock = ['Netflix', 'YouTube', 'Disney+', 'Prime Video', 'Spotify', 'Twitch'].every(
+        (n) => P.services.some((s) => matches(s, preset(n)))
       );
       if (stock && (linked() || P.services.length === 6)) {
         const old = P.services.filter(
@@ -294,6 +305,16 @@ const media = (() => {
       }
       P.mediaSelection = 1;
     }
+    // Replace the old TV shortcut once. Keep the existing tile's ID, pins and artwork.
+    if (linked() && !P.grayjayTileAdded) {
+      const isGrayjay = (s) => matches(s, preset('Grayjay'));
+      if (!P.services.some(isGrayjay)) {
+        const saved = P.inactiveServices.find(isGrayjay);
+        if (saved) P.inactiveServices.splice(P.inactiveServices.indexOf(saved), 1);
+        P.services.push(saved || make(preset('Grayjay')));
+      }
+      P.grayjayTileAdded = true;
+    }
     if (linked()) readSources();
     onlyStars = false;
     nowPlaying = null;
@@ -301,7 +322,7 @@ const media = (() => {
   }
   function cover(s) {
     const art = img(s.art),
-      symbol = Object.hasOwn(glyphs, s.symbol) ? s.symbol : 'globe';
+      symbol = iconNames.has(s.symbol) ? s.symbol : 'globe';
     return `<div class="cover stream-art" style="--tone:${color(s)}">${
       art
         ? `<img class="art" src="${art}" alt="">`
@@ -309,7 +330,9 @@ const media = (() => {
     }
    ${s.star ? `<span class="badge fav">${icon('star', 14)}</span>` : ''}</div>`;
   }
-  const featured = ['Netflix', 'Disney+', 'Prime Video', 'YouTube', 'Spotify', 'Twitch'].map(preset);
+  const featured = ['Netflix', 'Disney+', 'Prime Video', 'YouTube', 'Spotify', 'Twitch'].map(
+    preset
+  );
   // Honor artwork, renames, custom colors and custom websites.
   function appFace(s) {
     if (img(s.art)) return cover(s);
@@ -328,10 +351,14 @@ const media = (() => {
       Crunchyroll: 'crunchyroll',
       HIDIVE: 'hidive',
     };
-    if (Object.hasOwn(special, s.name) && matches(s, preset(s.name)) && preset(s.name)[2] === s.color)
+    if (
+      Object.hasOwn(special, s.name) &&
+      matches(s, preset(s.name)) &&
+      preset(s.name)[2] === s.color
+    )
       return `<div class="cover stream-art app-${special[s.name]}"><span class="app-name">${q(s.name)}</span></div>`;
     const symbol = featured.find((d) => d[2] === s.color && d[0] === s.name && matches(s, d))?.[3];
-    if (!symbol || !Object.hasOwn(glyphs, symbol)) return cover(s);
+    if (!symbol || !iconNames.has(symbol)) return cover(s);
     return `<div class="cover stream-art app-${symbol}"><span class="app-name">${icon(symbol, 32)}${q(s.name)}</span></div>`;
   }
   function tile(s, compact = false) {
@@ -393,7 +420,9 @@ const media = (() => {
     ];
     categories[1].rows.unshift(at('Crunchyroll'));
     categories[1].rows.push(at('Curiosity Stream'));
-    categories[3].rows.push(...['Apple Podcasts', 'Mixcloud', 'Radio Browser', 'SoundCloud'].map(at));
+    categories[3].rows.push(
+      ...['Apple Podcasts', 'Mixcloud', 'Radio Browser', 'SoundCloud'].map(at)
+    );
     const custom = rows.filter((r) => !r.def);
     if (custom.length) categories.push({ name: 'Custom', rows: custom });
     const parent =
@@ -437,7 +466,8 @@ const media = (() => {
       b.setAttribute('aria-checked', String(r.on));
       b.querySelector('small').textContent = choiceLabel(r);
     }
-    dialog.querySelector('.choice-count').textContent = rows.filter((r) => r.on).length + ' selected';
+    dialog.querySelector('.choice-count').textContent =
+      rows.filter((r) => r.on).length + ' selected';
   }
   function showCategory(i) {
     const group = choices.categories[i];
@@ -453,7 +483,7 @@ const media = (() => {
         const name = r.item?.name || r.def[0],
           symbol = r.item?.symbol || r.def?.[3],
           tone = r.item ? color(r.item) : r.def[2];
-        const mark = icon(Object.hasOwn(glyphs, symbol) ? symbol : 'globe', 21);
+        const mark = icon(iconNames.has(symbol) ? symbol : 'globe', 21);
         return `<button ${data('media-choice', choices.rows.indexOf(r))} role="checkbox" aria-label="${q(name)}" class="media-choice">
     <span class="choice-icon" style="--tone:${tone}">${mark}</span>
     <span class="choice-label"><b>${q(name)}</b><small></small></span>
@@ -538,10 +568,7 @@ const media = (() => {
   }
   function page() {
     const list = visibleApps();
-    const tv = linked()
-      ? btn('media-tvOpen', '', 'tv-minimal-play', 'TV mode', '', 'Open Grayjay TV')
-      : '';
-    return `<div class="stream-page"><div class="media-board${list.length === 4 ? ' four' : ''}"><div class="row between media-bar"><h2>${onlyStars ? 'Favorites' : 'Media'}</h2><div class="row">${tv + btn('media-choices', '', 'layout-grid', 'Choose apps') + btn('media-manage', '', 'settings-2', '', '', 'Media options')}</div></div><section class="stream-grid${list.length > 6 ? ' many' : list.length && list.length < 3 ? ' few' : ''}" aria-label="${onlyStars ? 'Favorite apps' : 'Media apps'}">
+    return `<div class="stream-page"><div class="media-board${list.length === 4 ? ' four' : ''}"><div class="row between media-bar"><h2>${onlyStars ? 'Favorites' : 'Media'}</h2><div class="row">${btn('media-choices', '', 'layout-grid', 'Choose apps') + btn('media-manage', '', 'settings-2', '', '', 'Media options')}</div></div><section class="stream-grid${list.length > 6 ? ' many' : list.length && list.length < 3 ? ' few' : ''}" aria-label="${onlyStars ? 'Favorite apps' : 'Media apps'}">
     ${
       list.length
         ? list.map((s) => tile(s)).join('')
@@ -562,7 +589,11 @@ const media = (() => {
         : '';
     let others = catalog
       .map(([name, site, , symbol], i) => {
-        if (name === 'Jellyfin' || !allowed(catalog[i]) || P.services.some((s) => matches(s, catalog[i])))
+        if (
+          name === 'Jellyfin' ||
+          !allowed(catalog[i]) ||
+          P.services.some((s) => matches(s, catalog[i]))
+        )
           return '';
         return option('media-preset', i, symbol, name, site);
       })
@@ -674,7 +705,8 @@ const media = (() => {
       const tv = $('#launchMode').value === 'Grayjay';
       $('#streamBrowser').disabled = $('#streamKeys').disabled = tv;
       if (tv)
-        $('#key-help').textContent = 'D-pad to move, A to watch, B to return and X for the keyboard.';
+        $('#key-help').textContent =
+          'D-pad to move, A to watch, B to return and X for the keyboard.';
       else help();
     };
     $('#launchMode').onchange = modeHelp;
@@ -754,7 +786,14 @@ const media = (() => {
         'openMedia',
         player
           ? { mode: 'Jellyfin', owner }
-          : { url: s.url, ...route, toolbar, keys: native ? 'Video' : s.keys, owner, serviceName: s.name }
+          : {
+              url: s.url,
+              ...route,
+              toolbar,
+              keys: native ? 'Video' : s.keys,
+              owner,
+              serviceName: s.name,
+            }
       );
       if (P?.id !== owner) return;
       if (player && result.missing) return playerPanel(s, true);
@@ -820,6 +859,10 @@ const media = (() => {
     }
   }
   function event(d) {
+    if (d.mediaEvent === 'hideMenu') {
+      if (modal === 'mediaControls') close();
+      return;
+    }
     if (d.mediaEvent === 'parked' && P?.id === d.player) {
       pairedId = d.game;
       go('Library');
@@ -867,12 +910,15 @@ const media = (() => {
       case 'starter':
         if (modal !== 'mediaChoices' || choices.saving) return;
         choices.reset = true;
-        choices.rows.forEach((r) => (r.on = starter.includes(r.def?.[0])));
+        choices.rows.forEach(
+          (r) => (r.on = starter.includes(r.def?.[0]) || (linked() && r.def?.[0] === 'Grayjay'))
+        );
         return showCategory(0);
       case 'apply':
         return applyChoices();
       case 'resumePair':
-        if (pairedId && byID[pairedId] && active[pairedId]) return extraTools.launch(byID[pairedId]);
+        if (pairedId && byID[pairedId] && active[pairedId])
+          return extraTools.launch(byID[pairedId]);
         return toast('The game closed. Choose it again from your library.');
       case 'inputs':
         return chooseInput();
@@ -1068,7 +1114,8 @@ const media = (() => {
           name,
           url: url.href,
           mode: $('#launchMode').value,
-          browser: $('#streamBrowser').value === 'Player default' ? 'Any' : $('#streamBrowser').value,
+          browser:
+            $('#streamBrowser').value === 'Player default' ? 'Any' : $('#streamBrowser').value,
           keys: $('#streamKeys').value,
         });
         const changes = {
@@ -1098,6 +1145,7 @@ const media = (() => {
   }
   return {
     navigateChoices,
+    homeAction: () => btn('media-choices', '', 'layout-grid', 'Choose apps', 'ghost'),
     parked: () => pairedId,
     init,
     find,

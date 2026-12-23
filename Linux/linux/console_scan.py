@@ -116,7 +116,7 @@ def inspect_console(path, folder, preset, override):
                 system, title = PS5, ps_title(meta / "param.json") or title
                 art = next((p for p in (meta / "icon0.png", meta / "pic1.png") if regular(p)), None)
             elif not meta.is_symlink() and regular(meta / "param.sfo"):
-                system = PS4
+                system = "PS Vita" if folder == "PS Vita" else PS4
             elif directory.name.upper() == "USRDIR" and directory.parent.name.upper() == "PS3_GAME":
                 system, title = PS3, directory.parent.parent.name
         system = system or ps_label(path.name)

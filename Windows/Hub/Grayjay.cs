@@ -321,7 +321,7 @@ partial class Hub
         guideService = service; mediaHost = source == "All" ? "Grayjay TV" : GrayjayCatalog.Known(source) ? service : source;
         mediaControlsOpen = false;
         if (!PlayingPair && parkedVideo == "") FillGrayjay(win);
-        FocusGrayjay(win);
+        FocusGrayjay(win); CheckPlayerPause();
         return new { engine = "Grayjay", note = "", reused = true };
     }
     void ReleaseGrayjay()
@@ -355,10 +355,10 @@ partial class Hub
         if (!GrayjayView.Linked(currentPlayer) || GrayjayView.Source(url) is not { } source)
             throw new IOException("Grayjay is available only for this player’s linked services.");
         foreach (var p in Process.GetProcessesByName("Grayjay")) using (p)
-            {
-                if (!p.HasExited && string.Equals(p.MainModule?.FileName, GrayjayView.App, StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("Close the open Grayjay window before launching it from VibeHub.");
-            }
+        {
+            if (!p.HasExited && string.Equals(p.MainModule?.FileName, GrayjayView.App, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Close the open Grayjay window before launching it from VibeHub.");
+        }
         try
         {
             grayjay = new GrayjayView(source, currentPlayer, Profiles.Get(Profiles.Read(), currentPlayer)["grayjayOptions"]);

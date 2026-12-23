@@ -82,12 +82,12 @@ partial class Hub
     static (string name, string exe)? LocateBrowser(string choice)
     {
         (string name, string path)[] options = [
-         ("Edge", @"Microsoft\Edge\Application\msedge.exe"),
-            ("Chrome", @"Google\Chrome\Application\chrome.exe"),
-            ("Chromium", @"Chromium\Application\chrome.exe"),
-            ("Brave", @"BraveSoftware\Brave-Browser\Application\brave.exe"),
-            ("Firefox", @"Mozilla Firefox\firefox.exe"),
-            ("Vivaldi", @"Vivaldi\Application\vivaldi.exe")];
+         ("Edge",@"Microsoft\Edge\Application\msedge.exe"),
+   ("Chrome",@"Google\Chrome\Application\chrome.exe"),
+   ("Chromium",@"Chromium\Application\chrome.exe"),
+   ("Brave",@"BraveSoftware\Brave-Browser\Application\brave.exe"),
+   ("Firefox",@"Mozilla Firefox\firefox.exe"),
+   ("Vivaldi",@"Vivaldi\Application\vivaldi.exe")];
         foreach (var opt in options.Where(o => choice == "Any" || choice == o.name))
             foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Env.Local })
             {
@@ -100,7 +100,12 @@ partial class Hub
     {
         if (win == IntPtr.Zero || win == mediaHwnd) return;
         mediaMarker?.Dispose(); mediaHwnd = win;
+        RefreshMediaGuard();
         mediaMarker = new(true, EventResetMode.ManualReset, Env.Name(MediaKeys.Marker(win, scheme)));
+        if (guideGame != null && PauseCandidate(guideGame))
+        {
+            DiscoverVideo(); CheckPlayerPause();
+        }
     }
     // Edge can relaunch itself under a second PID before creating the player.
     // Accept only a new visible descendant of the process just started here.
@@ -144,6 +149,7 @@ partial class Hub
         mediaLoading = true; closingMedia = false;
         try
         {
+            if (pair) PrepareMediaPause();
             Env.Signal("HideBoard"); Env.Companion("Pad", true);
             if (mode == "Grayjay") return await OpenGrayjay(url, pair);
             features = new StreamExtras(folder, d["extras"], url); await features.Prepare();
@@ -216,36 +222,39 @@ partial class Hub
         finally
         {
             mediaLoading = false;
+            if (!HasMedia && mediaTransfer != null) ReleaseOfflinePause();
         }
     }
     void EndMedia()
     {
         mediaControlsOpen = false;
+        if (mediaTransfer != null || playerPause != null) ReleaseOfflinePause();
         ClearPark();
         mediaOwner = "";
         bool returnGame = GuideMediaEnded();
         mediaMarker?.Dispose(); mediaMarker = null; mediaHwnd = IntPtr.Zero;
+        ClearMediaGuard();
         browser?.Dispose(); browser = null; jellyfinWindow = null; ReleaseGrayjay(); features = null; closingMedia = false;
         Env.Signal("HideBoard");
-        if (!Disposing && !IsDisposed && Visible) { if (!returnGame && sessions.Count == 0) Open(); Send(new { mediaEvent = "closed" }); }
+        if (!Disposing && !IsDisposed)
+        {
+            if (Visible && !returnGame && sessions.Count == 0) Open();
+            Send(new { mediaEvent = "closed" });
+        }
     }
-    bool mediaControlsOpen;
-    bool PlayingFull => (picture == "none" || guideSuspended) && HasMedia && !closingMedia &&
-        !switching && !installing && mediaOwner != "" && mediaOwner == currentPlayer &&
-        mediaHwnd != 0 && mediaHwnd == guideVideo?.H;
-    bool PlayingPair => picture is "video" or "game" && !guideSuspended && !switching && !installing &&
-        guideOwner != "" && guideOwner == currentPlayer;
     (string game, string video, string mode)? menuPair;
     void ShowMediaMenu()
     {
         if (mediaHwnd == IntPtr.Zero || IsDisposed) return;
         playerFocusRequest++;
         Env.Signal("HideBoard");
+        bool preserve = PlayingFull && playerPause != null;
         if (PlayingPair && guideGame is { Valid: true } game && guideVideo is { } video && OwnVideo(video))
             menuPair = (game.Key, video.Key, picture);
         else if (!mediaControlsOpen) menuPair = null;
         mediaControlsOpen = true;
-        Open();
+        if (preserve) base.Open(); else Open();
+        CheckPlayerPause();
         var host = stream?.Browser.Source?.Host ?? mediaHost;
         Send(new { mediaEvent = "menu", host });
     }
@@ -315,7 +324,7 @@ partial class Hub
         }
         else Native.Restore(target);
         stream?.Browser.Focus(); tvSurface?.FocusContent();
-        mediaControlsOpen = false;
+        mediaControlsOpen = false; CheckPlayerPause();
         if (command == "resume" || shield != null) return true;
         if (grayjay != null && command == "play") { await TogglePlayback(); return true; }
         await Task.Delay(125);

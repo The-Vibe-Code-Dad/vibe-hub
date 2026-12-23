@@ -34,11 +34,53 @@ function sound(k, label) {
       : `<input type="range" data-action="level:${k}" aria-label="${q(label)} level" min="0" max="100" step="1" value="${t.level}"><b>${t.mixed ? 'Mixed' : t.muted ? 'Muted' : t.level + '%'}</b>`
   }</div>`;
 }
+function inputModes() {
+  if (typeof s.mouseControl !== 'boolean') return '';
+  const reason = {
+    Disconnected: 'Connect a controller, then center both sticks.',
+    Paused: 'Desktop controls are paused. Resume in Vibe Pad.',
+    NoWindow: 'Windows is switching apps. Release the controls.',
+    Game: 'Game input is protected. Switch to the pop-up first.',
+    Reserved: 'The game has control. Select the player to switch.',
+    Fullscreen: 'Full screen detected. Use mouse control for an app.',
+    Popup: 'Pop-up over full screen. Use mouse control to click it.',
+    Neutral: 'Release all buttons and center both sticks.',
+    Keyboard: 'The on-screen keyboard had control.',
+    Picker: 'The file picker has its own controls.',
+    MoveFailed: 'Windows refused pointer movement. Check the active window.',
+    Hub: 'VibeHub navigation',
+    Media: 'Media controls',
+    Desktop: 'Desktop pointer',
+    Mouse: s.mouseControl
+      ? 'Left stick moves · ' +
+        (padGuide.label?.('A') || 'A') +
+        ' clicks · ' +
+        (padGuide.label?.('B') || 'B') +
+        ' right-clicks'
+      : 'Move the left stick first, then press ' +
+        (padGuide.label?.('A') || 'A') +
+        ' to click in the pop-up.',
+  };
+  const info = reason[s.padRoute] || 'Waiting for Vibe Pad';
+  return group(
+    'inputModes',
+    group(
+      'grid',
+      button('controls:app', 'App control', 'gamepad-2', '', !s.mouseControl),
+      button('controls:mouse', 'Mouse control', 'mouse-pointer-2', '', s.mouseControl)
+    ),
+    '<p class="sub" role="status">' + q(info) + '</p>'
+  );
+}
 function home() {
   const windowControls = group(
     'flex block window-controls',
     s.active && !s.game ? button('home', 'VibeHub', 'house') : '',
-    button('minimizeHub', 'Minimize Hub', 'minus')
+    s.trayHidden === undefined
+      ? button('minimizeHub', 'Minimize Hub', 'minus')
+      : s.trayHidden
+        ? ''
+        : button('trayHub', 'Hide Hub in tray', 'minus')
   );
   if (!s.active)
     return (
@@ -61,7 +103,15 @@ function home() {
   const v = s.videoName || 'Media',
     name = s.mediaName === 'Video' ? 'Media' : s.mediaName;
   const preset =
-    can && !g.mixed && !m.mixed ? (g.muted ? (m.muted ? '' : 'media') : m.muted ? 'game' : 'both') : '';
+    can && !g.mixed && !m.mixed
+      ? g.muted
+        ? m.muted
+          ? ''
+          : 'media'
+        : m.muted
+          ? 'game'
+          : 'both'
+      : '';
   const paired = video && s.game && s.video && !s.parked;
   const action = paired ? 'swap' : s.video ? 'pinVideo' : 'services';
   const control = paired
@@ -87,16 +137,30 @@ function home() {
           s.picture === 'video' ? 'Corner' : 'Main screen'
         )
       ) +
-          (!s.checkpoint
-              ? text(
-                  'If the game still responds in the background, pause in-game before controlling the player.'
-                )
-              : '')
+      (s.emulatorPause && s.gamePaused && s.pauseForVideo
+        ? text(
+            'The emulator stays paused while you control ' + v + '. Choose Control game to resume.'
+          )
+        : s.emulatorPause && !s.gamePaused
+          ? text(
+              'The emulator can still read your controller. Pause it before controlling ' + v + '.'
+            )
+          : !s.emulatorPause && !s.checkpoint
+                  ? text(
+                      'If the game still responds in the background, pause in-game before controlling the player.'
+                    )
+                  : '')
     : '';
   let content = group(
     'trio',
     button(s.video ? 'videoOptions' : 'services', s.video ? v : 'Video', 'monitor-play', '', video),
-    button('discordOptions', 'Discord', 'headphones', '', s.picture === 'chat' || s.picture === 'voice'),
+    button(
+      'discordOptions',
+      'Discord',
+      'headphones',
+      '',
+      s.picture === 'chat' || s.picture === 'voice'
+    ),
     button('music', 'Music', 'music', '', s.picture === 'music')
   );
   content += group(
@@ -129,7 +193,11 @@ function home() {
   if (s.game && s.video) {
     const unavailable = s.grayjayState === 'idle' || s.grayjayState === 'unknown';
     const pause = s.grayjayState === 'playing' || s.grayjayState === 'waiting';
-    const label = pause ? 'Pause video' : s.grayjayState === 'paused' ? 'Play video' : 'Play / pause';
+    const label = pause
+      ? 'Pause video'
+      : s.grayjayState === 'paused'
+        ? 'Play video'
+        : 'Play / pause';
     content +=
       heading('Play and watch', s.pref ? 'Saved for this game' : 'This display') +
       group(
@@ -156,9 +224,11 @@ function home() {
         ? text('Open a video in Grayjay to use playback controls.')
         : s.tracked
           ? text(
-              s.input
-                ? 'Hold the right stick button. Tilt left to move, right to resize or down to hide. Use the Shield remote for playback.'
-                : 'Hold the right stick button. Tilt left to move, right to resize, up to play or pause, down to hide or show.'
+              !s.stickShortcuts
+                ? 'Use the Guide to change the picture. Both sticks stay with the game.'
+                : s.input
+                  ? 'Hold the right stick button. Tilt left to move, right to resize or down to hide. Use the Shield remote for playback.'
+                  : 'Hold the right stick button. Tilt left to move, right to resize, up to play or pause, down to hide or show.'
             )
           : '') +
       (video && s.managed && s.tracked
@@ -186,7 +256,11 @@ function home() {
         s.game ? 'Control game' : s.video ? 'Play a game' : 'Select game',
         'gamepad-2'
       ),
-      button(s.video ? 'video' : 'services', s.video ? 'Control ' + v : 'Open media', 'monitor-play')
+      button(
+        s.video ? 'video' : 'services',
+        s.video ? 'Control ' + v : 'Open media',
+        'monitor-play'
+      )
     );
   content +=
     group(
@@ -195,7 +269,7 @@ function home() {
       button('more', 'More', 'settings-2')
     ) + windowControls;
   const session = s.game
-    ? heading(s.gameName || 'Game', '') +
+    ? heading(s.gameName || 'Game', s.gamePaused ? 'Paused' : '') +
       row('home', 'Return to Hub', 'house', 'Leave the game running') +
       row(
         'askGame',
@@ -269,9 +343,16 @@ function routes() {
       const expected = t.saved ? match : def;
       if (expected && t.actual && expected.name !== t.actual && !isOff)
         part += tip('Waiting for the app to switch. Resume playback or reopen the app if needed.');
-      part += option('default', 'Windows default', def?.name || 'Follow Windows', !isOff && !t.saved);
+      part += option(
+        'default',
+        'Windows default',
+        def?.name || 'Follow Windows',
+        !isOff && !t.saved
+      );
       part += devices
-        .map((d) => option(d.id, d.name, d.primary ? 'Current system output' : '', !isOff && match === d))
+        .map((d) =>
+          option(d.id, d.name, d.primary ? 'Current system output' : '', !isOff && match === d)
+        )
         .join('');
     }
     part += option('none', 'None', 'Mute this source', isOff, !a.available);
@@ -284,7 +365,9 @@ function routes() {
     ) +
     section('game', 'Game') +
     section('media', s.mediaName || 'Media') +
-    (s.chat || s.audio.discord.available || s.picture === 'voice' ? section('discord', 'Discord') : '') +
+    (s.chat || s.audio.discord.available || s.picture === 'voice'
+      ? section('discord', 'Discord')
+      : '') +
     heading('Troubleshooting') +
     row('mixer', 'Windows mixer', 'settings-2', 'For apps that manage their own output')
   );
@@ -308,9 +391,12 @@ function subPage() {
           button('pauseGames:off', 'Off', '', '', !s.pauseGames),
           button('pauseGames:on', 'On', '', '', s.pauseGames)
         ) +
+        text(
+          'On Windows 11, VibeHub pauses supported offline emulator sessions in the Guide and while you control a video. Choose Control game to resume.'
+        ) +
         tip('Turn off before online play. Pausing can cause stutter or disconnects.') +
         text(
-          'VibeHub applies this setting at launch for RetroArch, Dolphin and mGBA. They pause whenever they lose focus. Other games may need a manual pause.'
+          'RetroArch, Dolphin and mGBA also read this setting at launch. In RetroArch with an Xbox controller, use F1 for Quick Menu when the logo opens Vibe Guide.'
         );
       break;
     case 'xboxOptions': {
@@ -359,7 +445,12 @@ function subPage() {
         ) +
         (s.managed
           ? ''
-          : row('pickVideo', 'Select video window', 'monitor-play', s.video ? v : 'Use an open player')) +
+          : row(
+              'pickVideo',
+              'Select video window',
+              'monitor-play',
+              s.video ? v : 'Use an open player'
+            )) +
         row(
           'xboxOptions',
           'Xbox button',
@@ -375,6 +466,16 @@ function subPage() {
           'pause',
           s.pauseGames ? 'On · Supported offline games' : 'Off'
         ) +
+        (s.stickShortcuts === undefined
+          ? ''
+          : row(
+              'stickShortcuts',
+              'In-game PiP shortcuts',
+              'gamepad-2',
+              s.stickShortcuts
+                ? 'On · Hold and tilt the right stick'
+                : 'Off · Use the Guide for playback and layout'
+            )) +
         row(
           'outputs',
           'Audio outputs',
@@ -396,7 +497,9 @@ function subPage() {
     case 'services':
       title = 'Add picture';
       content =
-        text('Choose a service. Select what to watch, then open Guide again and choose Play in corner.') +
+        text(
+          'Choose a service. Select what to watch, then open Guide again and choose Play in corner.'
+        ) +
         row('pickVideo', 'Choose an open window', 'monitor-play') +
         items
           .map((a) =>
@@ -412,15 +515,35 @@ function subPage() {
     case 'videoOptions':
       title = v;
       content =
-        row('pinVideo', 'Play in corner', 'picture-in-picture-2', 'Return control to the game', 'cta') +
+        row(
+          'pinVideo',
+          'Play in corner',
+          'picture-in-picture-2',
+          s.game ? 'Return control to the game' : 'Keep watching over other apps',
+          'cta'
+        ) +
+        (s.managed && !s.input
+          ? row('togglePlayback', 'Play / pause', 'play', 'Keep the Guide open')
+          : '') +
+        (s.canSeek
+          ? group(
+              'flex block',
+              button('seek:back', 'Back 10s', 'rewind'),
+              button('seek:next', 'Forward 10s', 'fast-forward')
+            )
+          : '') +
         row('video', 'Control ' + v, 'monitor-play') +
-        (s.game ? row('large', 'Make video large', 'maximize', 'Play the game in the corner') : '') +
+        (s.game
+          ? row('large', 'Make video large', 'maximize', 'Play the game in the corner')
+          : '') +
         (s.managed
           ? row(
               'serviceControls',
               'Media controls',
               'play',
-              s.input ? 'Return to the Shield or close the input' : 'Play, seek and browser controls'
+              s.input
+                ? 'Return to the Shield or close the input'
+                : 'Play, seek and browser controls'
             )
           : row('pickVideo', 'Choose another window', 'monitor-play')) +
         row('askVideo', 'Close ' + v, 'x', '', 'danger');
@@ -491,7 +614,11 @@ function subPage() {
     case 'pickGame':
     case 'pickVideo':
       title =
-        page === 'pickGame' ? 'Game window' : page === 'pickVideo' ? 'Video window' : 'Discord window';
+        page === 'pickGame'
+          ? 'Game window'
+          : page === 'pickVideo'
+            ? 'Video window'
+            : 'Discord window';
       content =
         text('Select the exact window to use. Its position and size may change.') +
         items.map((w) => row('window:' + w.key, w.name, 'monitor-play', w.title)).join('') +
@@ -533,12 +660,22 @@ function subPage() {
           ? row('park', 'Keep running & return', 'house', 'Resume later while the game stays open')
           : '') +
         (snapshot && s.dolphin
-          ? row('askDolphinQuit', 'Quit without a checkpoint', 'x', 'Save in the game first', 'danger')
+          ? row(
+              'askDolphinQuit',
+              'Quit without a checkpoint',
+              'x',
+              'Save in the game first',
+              'danger'
+            )
           : '') +
         (!snapshot
           ? row(
               game ? 'closeGame' : 'closeVideo',
-              game ? (paired ? 'I saved · Quit game' : 'I saved · Quit & return to Hub') : 'Close ' + v,
+              game
+                ? paired
+                  ? 'I saved · Quit game'
+                  : 'I saved · Quit & return to Hub'
+                : 'Close ' + v,
               'x',
               game
                 ? paired
@@ -553,7 +690,9 @@ function subPage() {
       break;
     }
   }
-  return `<h2>${button('back', 'Back', 'arrow-left')}<span class="cut">${q(title)}</span></h2>` + content;
+  return (
+    `<h2>${button('back', 'Back', 'arrow-left')}<span class="cut">${q(title)}</span></h2>` + content
+  );
 }
 function renderPower(level) {
   const el = $('#padPower');
@@ -621,16 +760,19 @@ function paint(reset = false, restore = null) {
   if (!s || typing) return;
   padGuide.set(s.family);
   renderPower(s.power);
-  let html = (s.warning ? tip(s.warning) : '') + (page === 'main' ? home() : subPage());
+  let html =
+    (s.warning ? tip(s.warning) : '') + (page === 'main' ? inputModes() + home() : subPage());
   const close =
-    page === 'main' && s.active && s.video
-      ? button('askVideo', 'Close ' + s.videoName, 'x')
-      : '';
+    page === 'main' && s.active && s.video ? button('askVideo', 'Close ' + s.videoName, 'x') : '';
   const footer =
     ctrl('A', 'Select') +
     ctrl('B', 'Back') +
     '<span class="cut">' +
-    ('Return to ' + q(s.target)) +
+    (s.emulatorPause
+      ? s.gamePaused
+        ? 'Emulator paused'
+        : 'Emulator running'
+      : 'Return to ' + q(s.target)) +
     '</span>';
   if (!reset && html + close + footer === prevMarkup) return;
   prevMarkup = html + close + footer;
@@ -646,9 +788,17 @@ function paint(reset = false, restore = null) {
   body.scrollTop = y;
   if (!reset && old.id === 'dismiss') return;
   const anchors = $$('[data-action]').filter((b) => b.dataset.action === anchor && !b.disabled);
+  const mode =
+    page === 'main' &&
+    (s.mouseControl
+      ? 'app'
+      : ['Popup', 'Fullscreen', 'MoveFailed'].includes(s.padRoute)
+        ? 'mouse'
+        : '');
   const target =
     anchors[index] ||
     anchors[0] ||
+    (mode && $('main button[data-action="controls:' + mode + '"]')) ||
     (page === 'main' &&
       s.game &&
       ($('main .controlPair button[aria-pressed=true]') ||
@@ -686,7 +836,16 @@ async function act(a) {
       await request('dismiss');
       return;
     }
-    if (a === 'minimizeHub') {
+    if (a === 'stickShortcuts') {
+      s = await request(a, s.stickShortcuts ? 'off' : 'on');
+      paint();
+      return;
+    }
+    if (kind === 'controls') {
+      await request(kind, k);
+      return;
+    }
+    if (a === 'minimizeHub' || a === 'trayHub') {
       await request(a);
       return;
     }
@@ -760,7 +919,7 @@ async function act(a) {
   } catch (e) {
     if (opened === generation) {
       toast(e.message);
-      paint(true);
+      paint(true, kind === 'controls' ? locationInGuide(a) : null);
     }
   } finally {
     if (opened === generation) {

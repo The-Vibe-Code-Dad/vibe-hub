@@ -100,7 +100,8 @@
       "files": [
         "duckstation-qt-x64-ReleaseLTCG.exe",
         "duckstation-qt-x64-Release.exe",
-        "duckstation-qt.exe"
+        "duckstation-qt.exe",
+        "duckstation.exe"
       ],
       "systems": [
         "PlayStation"
@@ -111,7 +112,8 @@
       "name": "PPSSPP",
       "files": [
         "PPSSPPWindows64.exe",
-        "PPSSPPWindows.exe"
+        "PPSSPPWindows.exe",
+        "PPSSPP.exe"
       ],
       "systems": [
         "PSP"
@@ -152,7 +154,8 @@
       "name": "Xenia",
       "files": [
         "xenia.exe",
-        "xenia_canary.exe"
+        "xenia_canary.exe",
+        "xenia-canary.exe"
       ],
       "systems": [
         "Xbox 360"
@@ -369,9 +372,225 @@
     ],
     "Intellivision": [
       "freeintv"
+    ],
+    "3DO": [
+      "opera"
+    ],
+    "Amstrad CPC": [
+      "cap32",
+      "crocods"
+    ],
+    "Amstrad GX4000": [
+      "cap32",
+      "crocods"
+    ],
+    "Arduboy": [
+      "arduous"
+    ],
+    "Atari 800": [
+      "atari800"
+    ],
+    "Atari ST": [
+      "hatari"
+    ],
+    "Atari XE": [
+      "atari800"
+    ],
+    "WonderSwan Color": [
+      "mednafen_wswan"
+    ],
+    "Capcom Play System (CPS)": [
+      "fbneo",
+      "mame"
+    ],
+    "Capcom Play System I": [
+      "fbneo",
+      "mame"
+    ],
+    "Capcom Play System II": [
+      "fbneo",
+      "mame"
+    ],
+    "Capcom Play System III": [
+      "fbneo",
+      "mame"
+    ],
+    "ChaiLove Game Engine": [
+      "chailove"
+    ],
+    "Commodore Amiga 1200": [
+      "puae",
+      "puae2021"
+    ],
+    "Commodore Amiga 600": [
+      "puae",
+      "puae2021"
+    ],
+    "Commodore Amiga CD32": [
+      "puae",
+      "puae2021"
+    ],
+    "Commodore CDTV": [
+      "puae",
+      "puae2021"
+    ],
+    "Commodore Plus/4": [
+      "vice_xplus4"
+    ],
+    "Commodore VIC-20": [
+      "vice_xvic"
+    ],
+    "EasyRPG": [
+      "easyrpg"
+    ],
+    "Channel F": [
+      "freechaf"
+    ],
+    "Java ME (J2ME)": [
+      "squirreljme"
+    ],
+    "LCD Handheld Games": [
+      "gw"
+    ],
+    "LowRes NX Fantasy Console": [
+      "lowresnx"
+    ],
+    "Lutro Game Engine": [
+      "lutro"
+    ],
+    "Magnavox Odyssey² (Philips Videopac G7000)": [
+      "o2em"
+    ],
+    "Mega Duck": [
+      "sameduck"
+    ],
+    "MSX (MSX1)": [
+      "bluemsx",
+      "fmsx"
+    ],
+    "MSX Turbo R": [
+      "bluemsx"
+    ],
+    "MSX2": [
+      "bluemsx",
+      "fmsx"
+    ],
+    "Multi Emulator Super System": [
+      "mess2015"
+    ],
+    "NEC PC Engine CD (TurboGrafx-CD)": [
+      "mednafen_pce_fast",
+      "mednafen_pce"
+    ],
+    "NEC PC-8800 Series": [
+      "quasi88"
+    ],
+    "NEC PC-9800 Series": [
+      "np2kai",
+      "nekop2"
+    ],
+    "NEC PC-FX": [
+      "mednafen_pcfx"
+    ],
+    "NEC SuperGrafx": [
+      "mednafen_supergrafx",
+      "mednafen_pce"
+    ],
+    "Nintendo 64DD": [
+      "parallel_n64",
+      "mupen64plus_next"
+    ],
+    "Nintendo Famicom Disk System": [
+      "mesen",
+      "nestopia"
+    ],
+    "Nintendo Game & Watch": [
+      "gw"
+    ],
+    "Nintendo Pokémon Mini": [
+      "pokemini"
+    ],
+    "Othello Multivision": [
+      "gearsystem"
+    ],
+    "Palm OS": [
+      "mu"
+    ],
+    "Philips CD-i": [
+      "same_cdi"
+    ],
+    "PICO-8": [
+      "retro8"
+    ],
+    "Sammy Atomiswave": [
+      "flycast"
+    ],
+    "ScummVM": [
+      "scummvm"
+    ],
+    "Sega NAOMI": [
+      "flycast"
+    ],
+    "Sega NAOMI 2": [
+      "flycast"
+    ],
+    "Sega NAOMI GD-ROM": [
+      "flycast"
+    ],
+    "Sega SG-1000": [
+      "genesis_plus_gx",
+      "genesis_plus_gx_wide"
+    ],
+    "Sega Titan Video Game System": [
+      "kronos"
+    ],
+    "Sharp X1": [
+      "x1"
+    ],
+    "Sharp X68000": [
+      "px68k"
+    ],
+    "Sinclair ZX81": [
+      "81"
+    ],
+    "SNK Neo Geo CD": [
+      "neocd"
+    ],
+    "Neo Geo Pocket Color": [
+      "mednafen_ngp",
+      "race"
+    ],
+    "Spectravideo": [
+      "bluemsx"
+    ],
+    "Thomson MO/TO Series": [
+      "theodore"
+    ],
+    "Thomson TO8": [
+      "theodore"
+    ],
+    "TIC-80": [
+      "tic80"
+    ],
+    "Uzebox Open Source Console": [
+      "uzem"
+    ],
+    "Vectrex": [
+      "vecx"
+    ],
+    "WASM-4": [
+      "wasm4"
+    ],
+    "Watara Supervision": [
+      "potator"
     ]
   },
   "aliases": {
+    "original xbox": "Xbox",
+    "xbox 360": "Xbox 360",
+    "xbox one": "Xbox One",
+    "playstation vita": "PS Vita",
+    "ps vita": "PS Vita",
     "ps4": "PlayStation 4",
     "playstation4": "PlayStation 4",
     "ps5": "PlayStation 5",
@@ -427,7 +646,10 @@
     "ps3": "PlayStation 3",
     "psp": "PSP",
     "genesis": "Genesis",
+    "sega gen": "Genesis",
+    "mega drive": "Genesis",
     "megadrive": "Genesis",
+    "megadrivejp": "Genesis",
     "mastersystem": "Master System",
     "gamegear": "Game Gear",
     "dreamcast": "Dreamcast",
@@ -613,7 +835,39 @@
     "Commodore 64": "vice_x64",
     "ZX Spectrum": "fuse",
     "GameCube": "Dolphin",
-    "Wii": "Dolphin"
+    "Wii": "Dolphin",
+    "PSP": "PPSSPP",
+    "PlayStation": "DuckStation",
+    "PS Vita": "Vita3K",
+    "PlayStation 2": "PCSX2",
+    "PlayStation 3": "RPCS3",
+    "PlayStation 4": "shadPS4",
+    "Xbox": "xemu",
+    "Xbox 360": "Xenia",
+    "Dreamcast": "Flycast",
+    "Nintendo 3DS": "Azahar",
+    "Sega CD": "genesis_plus_gx",
+    "Saturn": "mednafen_saturn",
+    "Arcade": "mame",
+    "Neo Geo": "fbneo",
+    "Atari 5200": "atari800",
+    "Atari Lynx": "handy",
+    "Amiga": "puae",
+    "Atari 800": "atari800",
+    "Atari XE": "atari800",
+    "Capcom Play System (CPS)": "fbneo",
+    "Capcom Play System I": "fbneo",
+    "Capcom Play System II": "fbneo",
+    "Capcom Play System III": "fbneo",
+    "Commodore Amiga 1200": "puae",
+    "Commodore Amiga 600": "puae",
+    "Commodore Amiga CD32": "puae",
+    "Commodore CDTV": "puae",
+    "Sammy Atomiswave": "flycast",
+    "Sega NAOMI": "flycast",
+    "Sega NAOMI 2": "flycast",
+    "Sega NAOMI GD-ROM": "flycast",
+    "Sega SG-1000": "genesis_plus_gx"
   },
   "packages": {
     "retroarch": {
@@ -702,6 +956,144 @@
       "fuse": {
         "name": "Fuse",
         "sha256": "52b2f78004fc7bd62b79857ccb150a879ec17163a813ba26ece8a1884d52255f"
+      },
+      "mednafen_saturn": {
+        "name": "Beetle Saturn",
+        "sha256": "7c97688d1c7c09e66ba7cfd894dc2b69f19489246e41704260115c80693634c3",
+        "loadTested": false
+      },
+      "mame": {
+        "name": "MAME",
+        "sha256": "6dc0631555dd2e12463abaeac08b733b40c21664dfba5fac8f428820f227face",
+        "loadTested": false
+      },
+      "fbneo": {
+        "name": "FinalBurn Neo",
+        "sha256": "b03c2ab6465c8cf5d6101d85abe871dafb9a74a437a58956414699e965b0d76e",
+        "loadTested": false
+      },
+      "handy": {
+        "name": "Handy",
+        "sha256": "848727cae966f5a721eb4b4ad5cd9757d8630ea39c658438045203459ed15ea3",
+        "loadTested": false
+      },
+      "atari800": {
+        "name": "Atari800",
+        "sha256": "f6e065b350056296cb871f76f8388cc0eb4b65d99510496b162e9ad93e661dfd",
+        "loadTested": false
+      },
+      "puae": {
+        "name": "PUAE",
+        "sha256": "fba8b0794ff7079aec1f693a146eeeb87712a971c6736c0019ba49bb7c63e8c3",
+        "loadTested": false
+      },
+      "flycast": {
+        "name": "Flycast",
+        "sha256": "781b508420b709a51bd0633271b95b1cb6031f84aa8ac28a549f29e0bd8e4d2b",
+        "loadTested": false
+      }
+    },
+    "portable": {
+      "PPSSPP": {
+        "repo": "hrydgard/ppsspp",
+        "tag": "v2.0.1",
+        "asset": "PPSSPP-v2.0.1-Windows-x64.zip",
+        "size": 20702743,
+        "sha256": "99cf39eb734f3815cbaa777478f4f72b1c3c689a28dd37af11f77b6b4b010157",
+        "member": "PPSSPPWindows64.exe",
+        "exe": "0f896554c1bc4b69ac3aea20f19bc474204f18ea1b8ef29575025ac36dee1b27",
+        "note": "For PSP disc images."
+      },
+      "DuckStation": {
+        "repo": "stenzek/duckstation",
+        "tag": "v0.1-13173",
+        "asset": "duckstation-windows-x64-release.zip",
+        "size": 77624629,
+        "sha256": "a412ad40640b2797ae8411971bbe90ea683de685bc8d2956947fe1540a768104",
+        "member": "duckstation-qt-x64-ReleaseLTCG.exe",
+        "exe": "4c444e51047ff861e6d5229efda3c98e5b1f33570310097a0aeec2c1689c472b",
+        "note": "Provide your own regional PS1 BIOS."
+      },
+      "Vita3K": {
+        "repo": "Vita3K/Vita3K",
+        "tag": "continuous",
+        "asset": "windows-latest.7z",
+        "size": 24961122,
+        "sha256": "33577adef745a81f06ad74a1c0785b7f282d5bc8892a7449f081ffdb9c70a022",
+        "member": "Vita3K.exe",
+        "exe": "8e11821a6fbc54a41b76fd6be0dbc67986581f2ed71b28351fe6264eb1391ed9",
+        "rolling": true,
+        "note": "Experimental. Set up firmware and install compatible games in Vita3K first."
+      },
+      "PCSX2": {
+        "repo": "PCSX2/pcsx2",
+        "tag": "v2.8.2",
+        "asset": "pcsx2-v2.8.2-windows-x64-Qt.7z",
+        "size": 25670075,
+        "sha256": "7dfc829ca1994cc1045ac49f05e39b6cf968b72e6a374c40e05c2a2b4ac200b4",
+        "member": "pcsx2-qt.exe",
+        "exe": "982c7c62600a999cf15a25c18349426166c785e7867b2fcc5018d733245b71a3",
+        "note": "Provide your own PS2 BIOS."
+      },
+      "RPCS3": {
+        "repo": "RPCS3/rpcs3-binaries-win",
+        "tag": "build-291ceaf049480e54ccd23936c05811ef90934062",
+        "asset": "rpcs3-v0.0.44-20781-291ceaf0_win64_msvc.7z",
+        "size": 36633538,
+        "sha256": "6af34aa43982e2cec53a07141a5a2ecb29cd1da5af4b5d9459b18564c3bcf4f0",
+        "member": "rpcs3.exe",
+        "exe": "a7d6fd7bae4fd5da6a94b2b2fa7cc6944b7fe2abd96879c69060ac99a1aa2580",
+        "note": "Install PS3 firmware in RPCS3. Some packages require separate setup."
+      },
+      "shadPS4": {
+        "repo": "shadps4-emu/shadPS4",
+        "tag": "v.0.21.0",
+        "asset": "shadps4-win64-sdl-0.21.0.zip",
+        "size": 31725856,
+        "sha256": "95295b8f109663f70c2dac685e6232aa97be1353f6ed0a5d5e0c5dd24a797d88",
+        "member": "shadPS4.exe",
+        "exe": "a2ed2e18ec5998d23b72a627815f42575c6cb40402e61b2be4641c3a638a4324",
+        "note": "Experimental SDL build. Check compatibility and launch a supported executable."
+      },
+      "xemu": {
+        "repo": "xemu-project/xemu",
+        "tag": "v0.8.141",
+        "asset": "xemu-0.8.141-windows-x86_64.zip",
+        "size": 11553261,
+        "sha256": "41e17e305b5b3e80d3a6d4336000077b362a2e38689684fd682a87090682a1c5",
+        "member": "xemu.exe",
+        "exe": "241f6b01ffd14abca90773d2b3a49b4a38474880e3b0d83b6ffad362ab9326f3",
+        "note": "Requires your own Xbox system files, disk setup and XISO games."
+      },
+      "Xenia": {
+        "repo": "xenia-canary/xenia-canary",
+        "tag": "1abdb0b",
+        "asset": "xenia_canary_windows.7z",
+        "size": 4056052,
+        "sha256": "43204eb2fcf12c8e0ffaca3c2fa9f399f4f00bc8ef689b8c30f1d4d5ab18c3b3",
+        "member": "xenia_canary.exe",
+        "exe": "fd1ac9eb2a1983008d824617da137fb4a7396e59befa62b95a27ef12d8b14691",
+        "note": "Xenia Canary is experimental. Check individual game compatibility."
+      },
+      "Flycast": {
+        "repo": "flyinghead/flycast",
+        "tag": "v2.7",
+        "asset": "flycast-win64-2.7.zip",
+        "size": 9885102,
+        "sha256": "7edf489ba6b3053703a18ce8233767eb71a2d89e4bda0421b312c2167a739161",
+        "member": "flycast.exe",
+        "exe": "f41c1a4243274caf9a183114bd610407835521a011a48b18326e5e957e6f4e6b",
+        "note": "Check game and BIOS requirements in Flycast."
+      },
+      "Azahar": {
+        "repo": "azahar-emu/azahar",
+        "tag": "2127.1.1",
+        "asset": "azahar-windows-msvc-2127.1.1.zip",
+        "size": 53744422,
+        "sha256": "8112649fa70d582d3df3659991b369b50278c37782cd2881d52cc462fbad22d1",
+        "member": "azahar-windows-msvc-2127.1.1/azahar.exe",
+        "exe": "909c77444f3d76fa47d507fe79d68d08e81b922521231512b2429928d3098255",
+        "note": "Requires a compatible game dump. Check system file requirements in Azahar."
       }
     }
   }

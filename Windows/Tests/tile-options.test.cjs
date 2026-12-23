@@ -16,10 +16,10 @@ const browserPath = process.env.EDGE_EXE ||
 const origin = 'https://vibe-test.invalid';
 const files = new Map();
 for (const name of fs.readdirSync(path.join(root,'ui'))) {
-  if (/^[\w.-]+\.(?:js|css|woff2)$|^(?:guide|hub)\.html$/.test(name))
+  if (/^[\w.-]+\.(?:js|css|svg|woff2)$|^(?:guide|hub)\.html$/.test(name))
     files.set('/'+name, fs.readFileSync(path.join(root,'ui',name)));
 }
-const types = {html:'text/html', js:'text/javascript', css:'text/css', woff2:'font/woff2'};
+const types = {html:'text/html', js:'text/javascript', css:'text/css', woff2:'font/woff2', svg:'image/svg+xml'};
 const {owner,id,platform,candidate,library,guideState,installBridge}=require('./bridge.cjs');
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:browserPath,args:['--disable-background-networking','--disable-extensions','--no-first-run','--disable-gpu']});

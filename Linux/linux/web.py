@@ -47,7 +47,7 @@ LABELS = {
 
 def content(path):
     raw = path.read_bytes()
-    if path.suffix not in (".js", ".html") or path.name == "icons.js":
+    if path.suffix not in (".js", ".html"):
         return raw
     text = raw.decode("utf-8-sig")
     for a, b in LABELS.items():

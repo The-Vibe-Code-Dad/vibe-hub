@@ -1,3 +1,5 @@
+using System.ComponentModel;
+
 // Manage only the nominated windows. Never inject into, capture, or reparent a game.
 sealed class GuideWindow
 {
@@ -218,8 +220,10 @@ sealed class GuideWindow
 // A nonactivating companion for players that publish Windows media controls.
 sealed class GuideCard : Form
 {
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Action? Clicked { get; set; }
     public string Header = "", Track = "", Detail = "";
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Image? Artwork { get; set; }
     public GuideCard()
     {

@@ -1,0 +1,461 @@
+{
+  "vibe": {
+    "name": "The Vibe Code Dad",
+    "site": "https://thevibecodedad.com/",
+    "donate": "https://thevibecodedad.com/donate"
+  },
+  "lucide": {
+    "group": "bundled",
+    "icon": "shapes",
+    "name": "Lucide",
+    "by": "Lucide contributors",
+    "use": "Provides the icons in VibeHub and Vibe Pad. Some icons are based on Feather.",
+    "license": "ISC with MIT portions",
+    "site": "https://lucide.dev/",
+    "terms": "https://lucide.dev/license",
+    "donate": "https://lucide.dev/sponsor",
+    "notices": [
+      "ui/Lucide-LICENSE.txt",
+      "ui/Feather-LICENSE.txt"
+    ]
+  },
+  "feather": {
+    "group": "bundled",
+    "icon": "feather",
+    "name": "Feather",
+    "by": "Cole Bemis and Feather contributors",
+    "use": "Original icon designs used in the Lucide set.",
+    "license": "MIT",
+    "site": "https://feathericons.com/",
+    "terms": "https://github.com/feathericons/feather/blob/main/LICENSE",
+    "notices": [
+      "ui/Feather-LICENSE.txt"
+    ]
+  },
+  "roboto": {
+    "group": "bundled",
+    "icon": "type",
+    "name": "Roboto",
+    "by": "The Roboto Project Authors",
+    "use": "The typeface for the library, menus and media controls.",
+    "license": "SIL Open Font License 1.1",
+    "site": "https://fonts.google.com/specimen/Roboto",
+    "terms": "https://github.com/google/fonts/blob/main/ofl/roboto/OFL.txt",
+    "notices": [
+      "ui/Roboto-LICENSE.txt"
+    ]
+  },
+  "linear": {
+    "group": "bundled",
+    "icon": "images",
+    "name": "Linear for ES-DE",
+    "by": "Northwestern Software AB, Leon Styhre and Weestuarty",
+    "use": "Supplies platform artwork in builds with the Linear theme assets. Based on ESonline, with carousel icons by Szymon Kulak adapted by ES-DE.",
+    "license": "MIT",
+    "site": "https://gitlab.com/es-de/emulationstation-de/-/tree/master/themes/linear-es-de",
+    "terms": "https://gitlab.com/es-de/emulationstation-de/-/blob/master/themes/linear-es-de/LICENSE",
+    "notices": [
+      "ui/platforms/Linear-LICENSE.txt",
+      "ui/platforms/Linear-CREDITS.md"
+    ]
+  },
+  "webview": {
+    "group": "bundled",
+    "icon": "panels-top-left",
+    "name": "Microsoft Edge WebView2",
+    "by": "Microsoft Corporation",
+    "use": "The SDK and loader display the Hub and Pad interfaces using the Windows WebView2 Runtime. The runtime is installed separately.",
+    "license": "BSD 3-Clause · SDK 1.0.3650.58",
+    "site": "https://learn.microsoft.com/en-us/microsoft-edge/webview2/",
+    "terms": "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3650.58/License",
+    "notices": [
+      "ui/WebView2-LICENSE.txt",
+      "ui/WebView2-NOTICE.txt"
+    ]
+  },
+  "sdl": {
+    "group": "bundled",
+    "icon": "gamepad-2",
+    "name": "SDL2",
+    "by": "Sam Lantinga and SDL contributors",
+    "use": "Reads controller input for VibeHub and Vibe Pad. The standard Windows build includes SDL 2.32.10. Builds without SDL use XInput.",
+    "license": "zlib",
+    "site": "https://www.libsdl.org/",
+    "terms": "https://github.com/libsdl-org/SDL/blob/release-2.32.10/LICENSE.txt",
+    "notices": [
+      "README-SDL.txt"
+    ]
+  },
+  "grayjay": {
+    "group": "optional",
+    "icon": "tv-minimal-play",
+    "name": "Grayjay Desktop",
+    "by": "FUTO",
+    "use": "Provides video feeds and playback through a separate Grayjay installation. Grayjay manages its own purchases, plugin settings and accounts.",
+    "license": "FUTO Source First License 1.1",
+    "site": "https://grayjay.app/desktop/",
+    "terms": "https://github.com/futo-org/Grayjay.Desktop/blob/master/LICENSE.md"
+  },
+  "plugins": {
+    "group": "optional",
+    "icon": "puzzle",
+    "name": "Grayjay plugins",
+    "by": "FUTO and individual plugin authors",
+    "use": "Connect Grayjay to video and audio sources. Check each plugin’s repository for its license and notices. The desktop license does not establish plugin terms.",
+    "license": "Varies by plugin and version",
+    "site": "https://plugins.grayjay.app/",
+    "notices": [
+      "ui/Grayjay-plugins.txt"
+    ]
+  },
+  "esde": {
+    "group": "optional",
+    "icon": "library",
+    "name": "ES-DE Frontend",
+    "by": "ES-DE contributors and Northwestern Software AB",
+    "use": "Shares local game lists and artwork with the library when you enable ES-DE scanning.",
+    "license": "MIT",
+    "site": "https://es-de.org/",
+    "terms": "https://gitlab.com/es-de/emulationstation-de/-/blob/master/LICENSE"
+  },
+  "jellyfin": {
+    "group": "optional",
+    "icon": "monitor-play",
+    "name": "Jellyfin Desktop",
+    "by": "Jellyfin contributors",
+    "use": "Opens your media library in the installed desktop player. Donations support Jellyfin infrastructure.",
+    "license": "GPL v2 · Desktop",
+    "site": "https://jellyfin.org/",
+    "terms": "https://github.com/jellyfin/jellyfin-desktop/blob/master/LICENSE",
+    "donate": "https://opencollective.com/jellyfin"
+  },
+  "plex": {
+    "group": "optional",
+    "icon": "tv",
+    "name": "Plex",
+    "by": "Plex, Inc.",
+    "use": "Streams your media through Plex and supports playback controls in Vibe Guide.",
+    "license": "Plex Terms of Service",
+    "site": "https://www.plex.tv/",
+    "terms": "https://www.plex.tv/about/privacy-legal/plex-terms-of-service/"
+  },
+  "sponsorblock": {
+    "group": "optional",
+    "icon": "skip-forward",
+    "name": "SponsorBlock",
+    "by": "Ajay Ramachandran and SponsorBlock contributors",
+    "use": "Segment data from the SponsorBlock database lets the player skip community-marked parts of videos when enabled.",
+    "license": "CC BY-NC-SA 4.0 · segment data",
+    "site": "https://sponsor.ajay.app/",
+    "terms": "https://sponsor.ajay.app/database",
+    "donate": "https://sponsor.ajay.app/donate/"
+  },
+  "bttv": {
+    "group": "optional",
+    "icon": "message-square",
+    "name": "BetterTTV",
+    "by": "NightDev, LLC",
+    "use": "Adds Twitch chat features when you enable the BetterTTV integration.",
+    "license": "NightDev custom license",
+    "site": "https://betterttv.com/",
+    "terms": "https://github.com/night/betterttv/blob/master/LICENSE"
+  },
+  "discord": {
+    "group": "optional",
+    "icon": "messages-square",
+    "name": "Discord",
+    "by": "Discord Inc.",
+    "use": "Rich Presence can share your current game and platform when enabled.",
+    "license": "Discord Terms of Service",
+    "site": "https://discord.com/",
+    "terms": "https://discord.com/terms"
+  },
+  "steam": {
+    "group": "optional",
+    "icon": "library",
+    "name": "Steam",
+    "by": "Valve Corporation",
+    "use": "Provides installed game listings, artwork and shortcuts for launching games.",
+    "license": "Steam Subscriber Agreement",
+    "site": "https://store.steampowered.com/",
+    "terms": "https://store.steampowered.com/subscriber_agreement/"
+  },
+  "steamgrid": {
+    "group": "optional",
+    "icon": "image",
+    "name": "SteamGridDB",
+    "by": "SteamGridDB team and contributing artists",
+    "use": "Provides community artwork for library tiles. Individual artists retain rights in their work.",
+    "license": "SteamGridDB Terms of Service",
+    "site": "https://www.steamgriddb.com/",
+    "terms": "https://www.steamgriddb.com/terms",
+    "donate": "https://www.patreon.com/steamgriddb"
+  },
+  "screen": {
+    "group": "optional",
+    "icon": "images",
+    "name": "ScreenScraper",
+    "by": "ScreenScraper team and contributors",
+    "use": "Supplies game descriptions and artwork. Its API page identifies the data license and external sources. Media rights vary.",
+    "license": "CC BY-NC-SA 4.0 · see API credits",
+    "site": "https://www.screenscraper.fr/",
+    "terms": "https://www.screenscraper.fr/webapi2.php",
+    "donate": "https://www.patreon.com/screenscraper"
+  },
+  "achievements": {
+    "group": "optional",
+    "icon": "trophy",
+    "name": "RetroAchievements",
+    "by": "RetroAchievements team and community",
+    "use": "Syncs achievements for linked games and players.",
+    "license": "RetroAchievements Terms of Service",
+    "site": "https://retroachievements.org/",
+    "terms": "https://retroachievements.org/terms",
+    "donate": "https://www.patreon.com/retroachievements"
+  },
+  "ludusavi": {
+    "group": "optional",
+    "icon": "archive",
+    "name": "Ludusavi",
+    "by": "Matthew Kennerly and contributors",
+    "use": "Finds and backs up game saves when installed separately.",
+    "license": "MIT",
+    "site": "https://github.com/mtkennerly/ludusavi",
+    "terms": "https://github.com/mtkennerly/ludusavi/blob/master/LICENSE",
+    "donate": "https://github.com/sponsors/mtkennerly"
+  },
+  "thumbnails": {
+    "group": "optional",
+    "icon": "image",
+    "name": "Libretro Thumbnails",
+    "by": "Libretro Thumbnails contributors",
+    "use": "Supplies cover art from multiple sources. Check the credits for each collection.",
+    "license": "Artwork rights vary by source",
+    "site": "https://github.com/libretro-thumbnails/libretro-thumbnails",
+    "terms": "https://github.com/libretro-thumbnails/libretro-thumbnails#credits"
+  },
+  "github": {
+    "group": "optional",
+    "icon": "github",
+    "name": "GitHub",
+    "by": "GitHub, Inc.",
+    "use": "Hosts upstream releases and provides version information for update checks.",
+    "license": "GitHub Terms of Service",
+    "site": "https://github.com/",
+    "terms": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service"
+  },
+  "brave": {
+    "group": "optional",
+    "icon": "globe",
+    "name": "Brave",
+    "by": "Brave Software",
+    "use": "Opens media websites in a separate Brave profile when selected.",
+    "license": "Brave Terms of Use",
+    "site": "https://brave.com/",
+    "terms": "https://brave.com/terms-of-use/"
+  },
+  "chrome": {
+    "group": "optional",
+    "icon": "globe",
+    "name": "Google Chrome",
+    "by": "Google",
+    "use": "Opens media websites in a separate Google Chrome profile when selected.",
+    "license": "Chrome additional terms",
+    "site": "https://www.google.com/chrome/",
+    "terms": "https://www.google.com/chrome/terms/"
+  },
+  "chromium": {
+    "group": "optional",
+    "icon": "globe",
+    "name": "Chromium",
+    "by": "The Chromium Authors",
+    "use": "Opens media websites in a separate Chromium profile when selected.",
+    "license": "BSD 3-Clause · additional notices apply",
+    "site": "https://www.chromium.org/",
+    "terms": "https://chromium.googlesource.com/chromium/src/+/main/LICENSE"
+  },
+  "edge": {
+    "group": "optional",
+    "icon": "globe",
+    "name": "Microsoft Edge",
+    "by": "Microsoft",
+    "use": "Opens media websites in a separate Microsoft Edge profile when selected.",
+    "license": "Edge license terms",
+    "site": "https://www.microsoft.com/edge",
+    "terms": "https://www.microsoft.com/en-us/edge/terms"
+  },
+  "firefox": {
+    "group": "optional",
+    "icon": "globe",
+    "name": "Firefox",
+    "by": "Mozilla",
+    "use": "Opens media websites in a separate Firefox profile when selected. Donations go to the Mozilla Foundation.",
+    "license": "MPL 2.0 and additional terms",
+    "site": "https://www.firefox.com/",
+    "terms": "https://www.mozilla.org/en-US/about/legal/terms/firefox/",
+    "donate": "https://www.mozillafoundation.org/en/donate/"
+  },
+  "vivaldi": {
+    "group": "optional",
+    "icon": "globe",
+    "name": "Vivaldi",
+    "by": "Vivaldi Technologies",
+    "use": "Opens media websites in a separate Vivaldi profile when selected.",
+    "license": "Vivaldi End User License Agreement",
+    "site": "https://vivaldi.com/",
+    "terms": "https://vivaldi.com/privacy/vivaldi-end-user-license-agreement/",
+    "donate": "https://vivaldi.com/donate/"
+  },
+  "retroarch": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "RetroArch",
+    "by": "Libretro contributors",
+    "use": "Runs games using separately installed emulator cores. Each core has its own license and authors.",
+    "license": "GPL v3",
+    "site": "https://www.retroarch.com/",
+    "terms": "https://github.com/libretro/RetroArch/blob/master/COPYING",
+    "donate": "https://www.retroarch.com/donate.html"
+  },
+  "cores": {
+    "group": "optional",
+    "icon": "cpu",
+    "name": "Libretro cores",
+    "by": "Individual core teams and Libretro contributors",
+    "use": "Provide system emulation in RetroArch. Some cores restrict commercial use, including Genesis Plus GX, PicoDrive and Snes9x. Check each installed version.",
+    "license": "Varies by core",
+    "site": "https://www.libretro.com/",
+    "terms": "https://docs.libretro.com/development/licenses/",
+    "notices": [
+      "ui/Libretro-cores.txt"
+    ],
+    "donate": "https://www.retroarch.com/donate.html"
+  },
+  "azahar": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "Azahar",
+    "by": "Azahar Emulator Project",
+    "use": "Runs Nintendo 3DS games from your library when installed separately.",
+    "license": "GPL v3",
+    "site": "https://azahar-emu.org/",
+    "terms": "https://github.com/azahar-emu/azahar/blob/2127.1.1/LICENSE.txt"
+  },
+  "dolphin": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "Dolphin",
+    "by": "Dolphin Emulator Project",
+    "use": "Runs GameCube and Wii games from your library when installed separately.",
+    "license": "GPL v2+ for most original code · see COPYING",
+    "site": "https://dolphin-emu.org/",
+    "terms": "https://github.com/dolphin-emu/dolphin/blob/master/COPYING"
+  },
+  "duckstation": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "DuckStation",
+    "by": "Connor McLaughlin and contributors",
+    "use": "Runs PlayStation games from your library when installed separately.",
+    "license": "CC BY-NC-ND 4.0 or PolyForm Strict 1.0.0 by file",
+    "site": "https://www.duckstation.org/",
+    "terms": "https://github.com/stenzek/duckstation/blob/v0.1-13173/LICENSE"
+  },
+  "flycast": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "Flycast",
+    "by": "flyinghead and contributors",
+    "use": "Runs Dreamcast and NAOMI games from your library when installed separately.",
+    "license": "GPL v2",
+    "site": "https://www.flyca.st/",
+    "terms": "https://github.com/flyinghead/flycast/blob/v2.7/LICENSE",
+    "donate": "https://www.paypal.com/paypalme/FlycastEmu"
+  },
+  "mgba": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "mGBA",
+    "by": "Vicki Pfau and contributors",
+    "use": "Runs Game Boy Advance games from your library when installed separately.",
+    "license": "MPL 2.0",
+    "site": "https://mgba.io/",
+    "terms": "https://github.com/mgba-emu/mgba/blob/master/LICENSE",
+    "donate": "https://mgba.io/donate.html"
+  },
+  "pcsx2": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "PCSX2",
+    "by": "PCSX2 Dev Team",
+    "use": "Runs PlayStation 2 games from your library when installed separately.",
+    "license": "GPL v3",
+    "site": "https://pcsx2.net/",
+    "terms": "https://github.com/PCSX2/pcsx2/blob/v2.8.2/COPYING.GPLv3",
+    "donate": "https://github.com/sponsors/PCSX2"
+  },
+  "ppsspp": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "PPSSPP",
+    "by": "Henrik Rydgård and contributors",
+    "use": "Runs PlayStation Portable games from your library when installed separately.",
+    "license": "GPL v2 or later",
+    "site": "https://www.ppsspp.org/",
+    "terms": "https://github.com/hrydgard/ppsspp/blob/v2.0.1/LICENSE.TXT"
+  },
+  "rpcs3": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "RPCS3",
+    "by": "RPCS3 team",
+    "use": "Runs PlayStation 3 games from your library when installed separately.",
+    "license": "GPL v2 for most files",
+    "site": "https://github.com/RPCS3/rpcs3",
+    "terms": "https://github.com/RPCS3/rpcs3/blob/291ceaf049480e54ccd23936c05811ef90934062/LICENSE",
+    "donate": "https://www.patreon.com/Nekotekina"
+  },
+  "shadps4": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "shadPS4",
+    "by": "shadPS4 Emulator Project",
+    "use": "Runs PlayStation 4 games from your library when installed separately.",
+    "license": "GPL v2",
+    "site": "https://shadps4.net/",
+    "terms": "https://github.com/shadps4-emu/shadPS4/blob/v.0.21.0/LICENSE",
+    "donate": "https://ko-fi.com/shadps4"
+  },
+  "vita3k": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "Vita3K",
+    "by": "Vita3K team",
+    "use": "Runs PlayStation Vita games from your library when installed separately.",
+    "license": "GPL v2",
+    "site": "https://vita3k.org/",
+    "terms": "https://github.com/Vita3K/Vita3K/blob/continuous/COPYING.txt",
+    "donate": "https://ko-fi.com/vita3k"
+  },
+  "xemu": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "xemu",
+    "by": "Matt Borgerson and contributors",
+    "use": "Runs original Xbox games from your library when installed separately.",
+    "license": "GPL v2 overall · additional terms by file",
+    "site": "https://xemu.app/",
+    "terms": "https://github.com/xemu-project/xemu/blob/v0.8.141/LICENSE",
+    "donate": "https://www.patreon.com/mborgerson"
+  },
+  "xenia": {
+    "group": "optional",
+    "icon": "gamepad-2",
+    "name": "Xenia Canary",
+    "by": "Xenia Canary contributors",
+    "use": "Runs Xbox 360 games from your library when installed separately.",
+    "license": "BSD 3-Clause",
+    "site": "https://github.com/xenia-canary/xenia-canary",
+    "terms": "https://github.com/xenia-canary/xenia-canary/blob/1abdb0b/LICENSE"
+  }
+}

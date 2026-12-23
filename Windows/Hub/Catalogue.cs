@@ -5,13 +5,13 @@ partial class Library
     // A draft reads the previous catalogue but only a committed scan may replace it.
     public void Catalogue(Setup options)
     {
-        Dictionary<string, Title> previous;
-        try { previous = Env.Load("catalog.json")?.Deserialize<Dictionary<string, Title>>() ?? new(); } catch { previous = new(); }
+        var previous = ReadCatalog() ?? new();
         var absent = options.sources.Where(s => !Directory.Exists(s.path)).ToArray();
         foreach (var g in previous.Values)
-            if ((g.kind == "rom" && absent.Any(s => Under(g.path, s.path)) || g.kind is "rom" or "pc" && offlineManual.Contains(g.path))
+            if ((g.kind == "rom" && absent.Any(s => Covers(s, g.path)) || g.kind is "rom" or "pc" && offlineManual.Contains(g.path))
                && !DolphinData(g.path, g.platform, offline: true))
                 games.TryAdd(g.id, g with { online = false, art = "", shots = [] });
+        TrackMissing(options, previous);
         var thumbs = new Dictionary<string, List<(string group, string path)>>(Locations.Same);
         var folders = options.thumbnails != "" ? new[] { options.thumbnails } : options.players.Values.Concat(options.overrides.Values)
          .Where(v => Path.GetFileNameWithoutExtension(v.exe).Equals("retroarch", StringComparison.OrdinalIgnoreCase))
@@ -40,6 +40,7 @@ partial class Library
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         foreach (var g in games.Values.ToArray())
         {
+            cancellation.ThrowIfCancellationRequested();
             string art = g.art;
             if (g.kind == "rom" && g.online && art == "") foreach (var name in new[] { Path.GetFileNameWithoutExtension(g.path), g.name })
                 {
@@ -49,7 +50,7 @@ partial class Library
                     else if (list.Select(x => x.group).Distinct().Count() == 1) art = Media(list[0].path);
                     if (art != "") break;
                 }
-            games[g.id] = g with { art = art, added = previous.GetValueOrDefault(g.id)?.added is > 0 ? previous[g.id].added : now };
+            games[g.id] = g with { fingerprint = g.kind == "rom" && options.sources.Any(s => Covers(s, g.path)) ? Fingerprint(g) : "", art = art, added =  previous.GetValueOrDefault(g.id)?.added is > 0 ? previous[g.id].added : now };
         }
     }
 }

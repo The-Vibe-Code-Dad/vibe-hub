@@ -1,6 +1,6 @@
 <Project>
  <PropertyGroup>
-  <TargetFramework>net8.0-windows</TargetFramework>
+  <TargetFramework>net10.0-windows</TargetFramework>
   <OutputType>WinExe</OutputType>
   <UseWindowsForms>true</UseWindowsForms>
   <UseWPF>true</UseWPF>
@@ -15,11 +15,12 @@
   <NuGetAudit>false</NuGetAudit>
  </PropertyGroup>
  <ItemGroup>
+  <EmbeddedResource Condition="'$(MSBuildProjectName)' == 'Hub' Or '$(MSBuildProjectName)' == 'Tests'" Include="../Hub/Credits.json" LogicalName="Credits.json" />
   <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3650.58" />
   <Compile Include="../MediaKeys.cs" Link="MediaKeys.cs" />
   <Compile Include="../Common.cs" Link="Common.cs" />
   <Compile Include="../Controllers.cs" Link="Controllers.cs" />
   <Content Include="../native/SDL2.dll;../native/README-SDL.txt" Condition="Exists('$(MSBuildThisFileDirectory)native/SDL2.dll')" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-  <Content Include="../ui/**/*" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  <Content Include="../ui/**/*" Exclude="../ui/icons.js" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
  </ItemGroup>
 </Project>

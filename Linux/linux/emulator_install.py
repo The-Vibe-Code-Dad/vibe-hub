@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import hashlib
+import json
 from pathlib import Path
 import platform
 import re
@@ -9,6 +10,8 @@ import shlex
 import subprocess
 import tempfile
 import time
+import zipfile
+from urllib.parse import urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 STABLE = "https://buildbot.libretro.com/stable/1.22.2/linux/x86_64/"
@@ -62,12 +65,20 @@ class Offer:
     reuse: str
     cached: bool
     local: bool
+    release: str = ""
+    args: str = ""
 
     @property
     def dolphin(self):
         return self.component == "Dolphin"
 
     def describe(self, builds):
+        if self.release:
+            pkg = builds["portable"][self.component]
+            version = "Latest build" if pkg.get("rolling") else pkg["tag"]
+            size = (pkg["size"] + 999999) // 1000000
+            return (f"GitHub · {pkg['repo']} · {version}\nAbout {size} MB · SHA-256 checked before use"
+                    f" · Requires AppImage support\n{pkg['note']}")
         if self.dolphin:
             size = (builds["dolphin"]["size"] + 999999) // 1000000
             return f"Dolphin 2609b · dolphin-emu.org\n{size} MB · SHA-256 checked before use · Requires AppImage support"
@@ -90,11 +101,16 @@ class Offer:
         return f"{title}\n{pack}\n{amount} · SHA-256 checked before use"
 
 
-def offer(root, preferred, ras, cfg, system, builds):
+def offer(root, preferred, ras, cfg, system, builds, programs=()):
     if platform.machine().lower() not in ("amd64", "x86_64"):
         return None
     if preferred == "Dolphin":
         return Offer(preferred, "", False, False)
+    if preferred in builds.get("portable", {}):
+        rule = next((r for r in programs if r["name"] == preferred and system in r["systems"]), None)
+        if not rule:
+            raise ValueError("Missing program rule for emulator package.")
+        return Offer(preferred, "", False, False, builds["portable"][preferred]["sha256"], rule["args"])
     current = cfg["players"].get(system, {}).get("exe")
     used = {p["exe"] for p in cfg["players"].values()}
     candidates = [exe for exe, _ in ras if x64(exe)]
@@ -104,9 +120,14 @@ def offer(root, preferred, ras, cfg, system, builds):
     return Offer(preferred, reuse, cached, core(root, preferred).is_file())
 
 
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        raise ValueError("Unexpected emulator download location.")
+class ReleaseRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urlsplit(newurl)
+        if not (code in (302, 307) and req.full_url.startswith("https://github.com/")
+                and target.scheme == "https" and target.netloc == "release-assets.githubusercontent.com"
+                and target.path.startswith("/github-production-release-asset/")):
+            raise ValueError("Unexpected emulator download location.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def fetch(url, pkg, path, check, progress):
@@ -115,7 +136,7 @@ def fetch(url, pkg, path, check, progress):
     count = 0
     last = -1
     req = Request(url, headers={"User-Agent": "VibeHub"})
-    with build_opener(NoRedirect).open(req, timeout=25) as response, path.open("xb") as out:
+    with build_opener(ReleaseRedirect).open(req, timeout=25) as response, path.open("xb") as out:
         if response.status != 200 or int(response.headers.get("Content-Length", size)) != size:
             raise ValueError("Download changed. Check for a VibeHub update.")
         while data := response.read(131072):
@@ -154,6 +175,63 @@ def directory(path):
         raise ValueError("Linked emulator folders are not supported.")
 
 
+def program(root, name, pkg):
+    parts = [name, pkg["tag"], pkg["asset"], *pkg["repo"].split("/")]
+    if len(parts) != 5 or not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", s) for s in parts):
+        raise ValueError("Invalid emulator package.")
+    return root / (name + "-" + pkg["tag"]) / (name + ".AppImage")
+
+
+def release(pkg, url):
+    if not pkg.get("rolling"):
+        return pkg
+    # Only upstreams that replace the same AppImage need a fresh digest at selection time.
+    if (pkg["repo"], pkg["tag"], pkg["asset"]) not in {
+        ("Vita3K/Vita3K", "continuous", "Vita3K-x86_64.AppImage"),
+        ("stenzek/duckstation", "latest", "DuckStation-x64.AppImage"),
+    }:
+        raise ValueError("Unknown continuous build.")
+    api = f"https://api.github.com/repos/{pkg['repo']}/releases/tags/{pkg['tag']}"
+    with build_opener(ReleaseRedirect).open(Request(api, headers={"User-Agent": "VibeHub"}), timeout=25) as r:
+        data = json.loads(r.read(2_000_001))
+    if data.get("tag_name") == pkg["tag"] and data.get("draft") is False:
+        for item in data.get("assets", []):
+            digest = item.get("digest") or ""
+            if (item.get("browser_download_url") == url and item.get("name") == pkg["asset"]
+                    and 0 < item.get("size", 0) <= 220_000_000 and re.fullmatch("sha256:[0-9a-f]{64}", digest)):
+                return dict(pkg, size=item["size"], sha256=digest[7:], exe=digest[7:])
+    raise ValueError("Missing or invalid release checksum.")
+
+
+def install_program(root, plan, pkg, stage, check, progress):
+    exe = program(root, plan.component, pkg)
+    if plan.release != pkg["sha256"] or plan.reuse or not plan.args:
+        raise ValueError("Emulator offer changed. Scan again.")
+    if exe.parent.exists() or exe.parent.is_symlink():
+        raise ValueError("Emulator folder already exists. Rescan or choose a program manually.")
+    url = f"https://github.com/{pkg['repo']}/releases/download/{pkg['tag']}/{pkg['asset']}"
+    pkg = release(pkg, url)
+    check()
+    src = stage / "program"
+    src.mkdir()
+    appfile = src / exe.name
+    if "member" in pkg:
+        archive = stage / "release.zip"
+        fetch(url, pkg, archive, check, progress)
+        with zipfile.ZipFile(archive) as z, z.open(pkg["member"]) as member, appfile.open("xb") as out:
+            while data := member.read(131072):
+                check()
+                out.write(data)
+    else:
+        fetch(url, pkg, appfile, check, progress)
+    if not x64(appfile) or not matches(appfile, pkg["exe"]):
+        raise ValueError("Emulator failed verification.")
+    appfile.chmod(0o700)
+    check()
+    src.rename(exe.parent)
+    return dict(exe=str(exe), args=plan.args)
+
+
 def install(root, plan, builds, stop, progress):
     deadline = time.monotonic() + 900
 
@@ -165,9 +243,10 @@ def install(root, plan, builds, stop, progress):
 
     check()
     name = plan.component
-    if not plan.dolphin and (name not in builds["cores"] or not re.fullmatch("[a-z0-9_]+", name)):
+    portable = builds.get("portable", {}).get(name)
+    if not plan.dolphin and not portable and (name not in builds["cores"] or not re.fullmatch("[a-z0-9_]+", name)):
         raise ValueError("Unknown core.")
-    if not plan.dolphin and not Path(TAR).is_file():
+    if not plan.dolphin and not portable and not Path(TAR).is_file():
         raise ValueError("Install libarchive-tools for RetroArch downloads, then retry.")
     if plan.reuse and not x64(plan.reuse):
         raise ValueError("RetroArch changed. Scan again.")
@@ -180,6 +259,8 @@ def install(root, plan, builds, stop, progress):
     extracted = None
     with tempfile.TemporaryDirectory(dir=root, prefix=".stage-") as tmp:
         stage = Path(tmp)
+        if portable:
+            return install_program(root, plan, portable, stage, check, progress)
         if not plan.dolphin:
             directory(target.parent)
             wanted = builds["cores"][name]["sha256"]

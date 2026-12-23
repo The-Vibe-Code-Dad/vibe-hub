@@ -46,7 +46,7 @@ partial class Hub
             EnsureIdle();
             await UpdateInstaller.Start(work);
             handedOff = true;
-            BeginInvoke(Close);
+            BeginInvoke(() => { trayExit = true; Close(); });
             return true;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)

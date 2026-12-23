@@ -54,7 +54,7 @@ def files():
         if rel.as_posix() not in keep and p.suffix not in allowed.get(rel.parts[0], set()):
             continue
         if (
-            p.name in {"sunrise.png", "horizon.png", "build.py"}
+            p.name in {"sunrise.png", "horizon.png", "icons.js", "build.py"}
             or p.suffix in (".ico", ".pyc")
             or p.name.startswith("WebView2-")
         ):

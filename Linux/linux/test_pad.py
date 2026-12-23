@@ -50,6 +50,8 @@ class Host:
     board_closed = app.Vibe.board_closed
     open_board = app.Vibe.open_board
     monitor = app.Vibe.monitor
+    poll_updates = app.Vibe.poll_updates
+    save_notice = app.Vibe.save_notice
 
     def __init__(self):
         self.views = {"pad": Mock(role="pad"), "hub": Mock(role="hub")}
@@ -86,6 +88,33 @@ class PadTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.tick()
+
+    def test_pad_requests_review_and_defers_notice(self):
+        host = self.host
+        host.notice_busy = host.busy = False
+        host.notice_due = 123
+        host.notice_state = {}
+        host.pending_notice = "3.0.0"
+        host.service.owner = ""
+        self.hub.ready = True
+        self.hub.send.reset_mock()
+        host.action(self.pad, "openUpdates", {})
+        host.show.assert_called_once_with("hub")
+        host.poll_updates()
+        self.assertTrue(host.review_update)
+        self.hub.send.assert_not_called()
+        host.service.owner = "player"
+        host.sessions["game"] = session()
+        self.hub.window.is_active.return_value = True
+        host.poll_updates()
+        self.hub.send.assert_called_once_with(openUpdates=True)
+        self.assertEqual(host.pending_notice, "3.0.0")
+        host.sessions.clear()
+        with patch.object(app, "write") as save:
+            host.poll_updates()
+            self.hub.send.assert_called_with(updateAvailable="3.0.0")
+            save.assert_called_once_with("update-notice", {"next": 123, "shown": "3.0.0"})
+        self.assertEqual(host.pending_notice, "")
 
     def test_back_cancels_dialog_without_clicking_through(self):
         host = self.host

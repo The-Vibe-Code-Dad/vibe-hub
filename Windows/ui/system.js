@@ -32,7 +32,7 @@ const esc = (t) =>
     (k) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[k]
   );
 const icon = (id, n = 21) =>
-  `<svg width="${n}" height="${n}" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${glyphs[id] || ''}</svg>`;
+  `<svg width="${n}" height="${n}" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${iconNames.has(id) ? '<use href="symbols.svg#' + id + '"></use>' : ''}</svg>`;
 function toast(msg) {
   let t = $('#toast');
   t.textContent = msg;

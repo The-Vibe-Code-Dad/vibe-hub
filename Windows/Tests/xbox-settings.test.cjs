@@ -5,7 +5,7 @@ const state={gameBar:'off',guideLogo:true},elements=new Map();
 function $(id){
  if(!elements.has(id)){
   const classes=new Set();
-  elements.set(id,{id,isConnected:true,textContent:'',classList:{contains:c=>classes.has(c),toggle(c,on=!classes.has(c)){if(on)classes.add(c);else classes.delete(c);return on}},
+  elements.set(id,{id,isConnected:true,textContent:'',nextSibling:{textContent:''},classList:{contains:c=>classes.has(c),toggle(c,on=!classes.has(c)){if(on)classes.add(c);else classes.delete(c);return on}},
    insertAdjacentHTML(where,content){this.html=content},closest(){return this},setAttribute(k,v){this[k]=String(v)}});
  }
  return elements.get(id);

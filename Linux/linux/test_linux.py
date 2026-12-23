@@ -80,6 +80,72 @@ def check_upscaling():
             )
 
 
+def check_game_upscaler():
+    from unittest.mock import patch
+    import engine, service
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        with patch.multiple(engine, DATA=root, CONFIG=root), patch.multiple(
+            service, DATA=root, RESUME=root / "Resume"
+        ):
+            svc = object.__new__(service.Service)
+            svc.owner = "first"
+            engine.write("profiles", dict(current="first", players=[
+                dict(id="first", name="One"), dict(id="second", name="Two")
+            ]))
+            svc.save_profile(dict(id="first", meta={"game": {"upscaleTarget": "1440"}}))
+            (root / "profiles.tmp").write_text("{")
+            first, second = svc.profiles()["players"]
+            assert first["meta"]["game"]["upscaleTarget"] == "1440" and "meta" not in second
+            try:
+                svc.save_profile(second)
+                raise AssertionError("Unexpected change to second player")
+            except ValueError:
+                pass
+
+            svc.lib = engine.Library(copy.deepcopy(engine.DEFAULTS))
+            svc.lib.games["game"] = dict(
+                id="game", platform="Game Boy Advance", kind="rom", path=str(root / "game.gba")
+            )
+            player = svc.lib.cfg["overrides"]["game"] = {}
+            request = dict(owner="first", game="game", autoState=True)
+            slot = svc.slot("first", "game")
+            shaders = root / "retroarch/shaders/shaders_slang"
+            shaders.mkdir(parents=True)
+            (shaders / "stock.slang").touch()
+            config = 'video_driver = "vulkan"\nvideo_shader_enable = "false"\n'
+            (root / "retroarch.cfg").write_text(config)
+            for target, dolphin, gba, psp in [
+                (720, 2, 5, 3), (1080, 3, 7, 4), (1440, 4, 9, 5), (2160, 6, 14, 8)
+            ]:
+                d = dict(request, upscaleTarget=str(target))
+                player.update(exe=str(root / "dolphin-emu"), args='-e "{rom}"')
+                assert f"Graphics.Settings.InternalResolution={dolphin}" in svc.checkpoint_args(d)
+                player.update(exe=str(root / "mgba-qt"), args='"{rom}"')
+                assert f"videoScale={gba}" in svc.checkpoint_args(d)
+                player.update(exe=str(root / "PPSSPP-2.0.1.AppImage"))
+                assert svc.checkpoint_args(d) == [f"--resolution-scale={psp}"]
+                player.update(exe=str(root / "retroarch"), args='-L mupen64plus_next_libretro.so "{rom}"')
+                svc.checkpoint_args(d, (1280, 720))
+                options = (slot / "upscale.opt").read_text()
+                assert f"{target * 4 // 3}x{target}" in options
+                assert f"{target * 16 // 9}x{target}" in options
+                player["args"] = '-L mgba_libretro.so "{rom}"'
+                extra = svc.checkpoint_args(d)
+                assert extra[-2] == "--set-shader"
+                preset = Path(extra[-1]).read_text()
+                assert f"scale_x0 = {target * 16 // 9}" in preset and f"scale_y0 = {target}" in preset
+                assert 'video_fullscreen_x = "0"' in (slot / "vibe.cfg").read_text()
+            assert "--set-shader" not in svc.checkpoint_args(dict(d, emulatorUpscaling=False))
+            assert "video_" not in (slot / "vibe.cfg").read_text()
+            assert "--set-shader" not in svc.checkpoint_args(dict(d, upscaleTarget="9999"))
+            player["args"] += " --set-shader=custom"
+            assert "--set-shader" not in svc.checkpoint_args(d)
+            assert (root / "retroarch.cfg").read_text() == config
+            print("PASS four presets, custom options, inactive targets, owner isolation and interrupted save")
+
+
 def check_dolphin_data():
     from engine import classify, dolphin_data
 
@@ -160,7 +226,10 @@ def run():
         svc.setup(dict(cmd="select", system=sys, key=opt["key"], index=opt["key"]))
         assert svc.setup(dict(cmd="finish"))["cfg"]["setupVersion"] == 1
         player = svc.lib.cfg["players"][sys]
-        assert subprocess.check_output(arguments(player, game), text=True) == str(game)
+        command = arguments(player, game)
+        assert command[0] == str(ra) and command[3:] == [str(game)]
+        if os.name == "posix":
+            assert subprocess.check_output(command, text=True) == str(game)
         ident = hashlib.sha256(("E:\\My games\\" + game.name).upper().encode()).hexdigest()[:20].upper()
         assert svc.lib.games[ident]["path"] == str(game)
         state = game.with_suffix(".state1")
@@ -193,7 +262,11 @@ def run():
         ):
             f.write_text("#!/bin/sh\nexit 1\n")
             f.chmod(0o755)
-        (a / "rpcs3").write_text("no execute permission")
+        if os.name == "posix":
+            (a / "rpcs3").write_text("no execute permission")
+        else:
+            # Windows treats every existing file as executable for os.access(X_OK).
+            (a / "rpcs3").mkdir()
         svc.setup(dict(cmd="start"))
         choices.append([a, b, a])
         added = svc.setup(dict(cmd="add", deep=False))
@@ -232,4 +305,5 @@ def run():
 if __name__ == "__main__":
     run()
     check_upscaling()
+    check_game_upscaler()
     check_dolphin_data()
