@@ -62,6 +62,27 @@ assert.equal(extra.roles.has('ok')||extra.roles.has('plus'),false);
 assert.equal(extra.roles.get('sameid'),'dlc');
 assert.deepEqual(ids(extra,'sameid'),['match','sameid']);
 assert.deepEqual(ids(extra,'g'),['g','u','x']);
+// Count insertions to catch repeated indexing of the same folder.
+let inserts=0;
+class CountingSet extends Set {
+ add(value){inserts++;return super.add(value)}
+}
+const measured=vm.runInNewContext(fs.readFileSync(path.join(ui,'game-stacks.js'),'utf8')+';gameStacks',{Set:CountingSet});
+const large=Array.from({length:160},(_,i)=>[
+ rom('game'+i,'Games/Title '+i+'.xci'),rom('update'+i,'Games/Title '+i+' Update v1.nsp')
+]).flat();
+const grouped=measured(large);
+for(let i=0;i<160;i++)assert.deepEqual(ids(grouped,'game'+i),['game'+i,'update'+i]);
+assert.ok(inserts<=large.length*6,'Repeated folder indexing, '+inserts+' insertions for '+large.length+' files');
+const nearby=run([
+ rom('a','One/Cloud.xci'),rom('b','Two/Cloud.xci'),
+ rom('u1','One/Cloud Update v2.nsp'),rom('u2','Two/Cloud Update v2.nsp'),
+ rom('ambiguous','Three/Cloud Update v2.nsp')
+]);
+assert.deepEqual(ids(nearby,'a'),['a','u1']);
+assert.deepEqual(ids(nearby,'b'),['b','u2']);
+assert.equal(nearby.sets.has('ambiguous'),false);
+console.log('PASS Shared folder indexing and independent matches for repeated names');
 console.log('PASS explicit and sibling discs, title IDs, folder boundaries, playlists, aliases, ambiguous names and duplicates');
 if(process.argv.includes('--model'))process.exit();
 const {chromium}=require('playwright');

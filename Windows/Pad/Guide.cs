@@ -2,6 +2,7 @@ partial class PadWindow
 {
     [DllImport("user32")] static extern bool RegisterHotKey(nint h, int id, uint modifiers, uint key);
     [DllImport("user32")] static extern bool UnregisterHotKey(nint h, int id);
+    static readonly InputSignal guideVisible = new("GuideVisible"), guideMouse = new(PadReport.MouseEvent);
     bool guideKey, guideActive, guideNeutral, guideDevice, guideConsumed;
     string? pendingGuideButton;
     long guideHold, guideCheck, testingGuide, waitGuide;
@@ -20,17 +21,28 @@ partial class PadWindow
     }
     bool GuideStep(bool connected, PadState p, int rising, long now)
     {
-        if (now >= guideCheck || !guideActive && Env.Active("GuideVisible"))
+        if (now >= guideCheck || !guideActive && guideVisible.Active)
         {
+            if (priorityChanged.WaitOne(0))
+            {
+                overlayPriority = OverlayPriority.Enabled;
+                ResetInput(); checkAt = report = 0;
+            }
             if (logoChanged.WaitOne(0)) settings["guideLogo"] = GuideButtonSetting.Logo;
             guideCheck = now + (guideActive || now < waitGuide ? 16 : 55);
-            bool shown = Env.Active("GuideVisible");
+            bool shown = guideVisible.Active;
             if (guideActive != shown)
             {
                 guideActive = shown; pad.LockDevice = shown; guideDevice = shown && connected;
                 pendingGuideButton = null; guideNeutral = false; navHeld = 0; menuKey = viewKey = false; rearm = true; block = 0;
                 guideHold = 0; waitGuide = 0; Release(); pending = null;
             }
+        }
+        // A cover can disappear while Select is still held. Drop the entire press.
+        if (guideActive && guideCovered.WaitOne(0))
+        {
+            if (pendingGuideButton == "a") pendingGuideButton = null;
+            guideNeutral = false;
         }
         if (guideActive && guideDevice && (!connected || pad.Changed))
         {

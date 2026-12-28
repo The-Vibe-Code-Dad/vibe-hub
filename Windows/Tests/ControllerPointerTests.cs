@@ -2,6 +2,8 @@
 static class ControllerPointerTests
 {
     [DllImport("user32.dll")] static extern nint WindowFromPoint(Point point);
+    [DllImport("user32.dll")] static extern nint GetWindow(nint window,uint command);
+    sealed class Banner:Form { protected override bool ShowWithoutActivation=>true; }
     public static int Run()
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
@@ -41,10 +43,30 @@ static class ControllerPointerTests
         Check(!arrow.Visible && Native.GetForegroundWindow() == focus, "focus stays in place after dismissal");
         arrow.FollowStick(at, true, false, 10000);
         Check(arrow.Visible && arrow.Bounds.Contains(at), "ring covers the controller click point");
-        arrow.FollowStick(at, false, false, 18000);
+        using (var banner = new Banner { FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false,
+               StartPosition = FormStartPosition.Manual, Bounds = Rectangle.Inflate(arrow.Bounds, 10, 10), TopMost = true })
+        {
+            bool Above()
+            {
+                var h = banner.Handle;
+                for (int i = 0; i < 96 && (h = GetWindow(h, 3)) != 0; i++)
+                    if (h == arrow.Handle) return true;
+                return false;
+            }
+            banner.Show();
+            Check(!Above(), "the test window covers the pointer");
+            arrow.FollowStick(at, false, false, 10500);
+            Check(Above() && WindowFromPoint(at) == banner.Handle && Native.GetForegroundWindow() == focus,
+                "stationary pointer recovers without taking clicks or focus");
+            banner.TopMost = false; banner.TopMost = true;
+            arrow.FollowStick(next, true, false, 10510);
+            Check(Above(), "moving pointer immediately recovers from repeated coverage");
+            arrow.FollowStick(at, true, false, 10520);
+        }
+        arrow.FollowStick(at, false, false, 18520);
         Check(!arrow.Visible, "the controller ring times out");
-        arrow.FollowStick(at, true, false, 18001);
-        arrow.FollowStick(next, false, false, 18002);
+        arrow.FollowStick(at, true, false, 18521);
+        arrow.FollowStick(next, false, false, 18522);
         Check(!arrow.Visible, "physical mouse movement dismisses the ring");
         return 0;
     }

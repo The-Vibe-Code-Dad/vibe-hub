@@ -7,7 +7,10 @@ const homeLayout = (() => {
     media: 'Media',
   };
   const groups = { rows: 'Rows', platforms: 'Platforms', media: 'Media' };
-  const systems = () => platforms().filter((name) => !['Apps', 'Emulators', 'Launchers'].includes(name));
+  function systems(grouped) {
+    const names = grouped ? sortedPlatforms(grouped.keys()) : platforms();
+    return names.filter((name) => !['Apps', 'Emulators', 'Launchers'].includes(name));
+  }
   const ids = (group) => {
     if (group === 'rows') return Object.keys(labels);
     if (group === 'platforms') return systems();
@@ -23,7 +26,12 @@ const homeLayout = (() => {
   }
 
   function page() {
-    if (classicMode()) return classicHome(quickItems(), systems());
+    let visible;
+    const visibleGames = () => (visible ??= shown());
+    if (classicMode()) {
+      const grouped = byPlatform(visibleGames());
+      return classicHome(quickItems(visibleGames()), systems(grouped), grouped);
+    }
     const rows = ordered('rows', P.homeLayout?.rows);
     if (!rows.length) rows.push(...ids('rows'));
     const renderRow = (key, i) => {
@@ -39,7 +47,7 @@ const homeLayout = (() => {
             icon('gamepad-2', 29) +
             '<span>Your last four games will appear here. Open Vibe Guide during a game to return to VibeHub.</span></div>';
       } else if (key === 'quick') {
-        const tiles = quickItems().map((g) =>
+        const tiles = quickItems(visibleGames()).map((g) =>
           g.kind === 'media' ? media.tile(g, true) : tile(g, true)
         );
         content =
@@ -49,16 +57,12 @@ const homeLayout = (() => {
           '</div>';
       } else {
         const platformsRow = key === 'platforms';
-        const available = ids(key);
+        const grouped = platformsRow ? byPlatform(visibleGames()) : null;
+        const available = platformsRow ? systems(grouped) : ids(key);
         const entries = ordered(key, P.homeLayout?.[key], false, available);
-        const all = platformsRow ? shown() : [];
         const cards = entries.map((id, index) =>
           platformsRow
-            ? platformTile(
-                id,
-                index,
-                all.filter((g) => g.platform === id)
-              )
+            ? platformTile(id, index, grouped.get(id))
             : media.tile(media.find(id))
         );
         const action = platformsRow

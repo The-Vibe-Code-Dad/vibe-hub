@@ -9,6 +9,9 @@ partial class PadWindow : Shell
     readonly EventWaitHandle boardRequest = new(false, EventResetMode.AutoReset, Env.Name("ShowBoard"));
     readonly EventWaitHandle hideRequest = new(false, EventResetMode.AutoReset, Env.Name("HideBoard"));
     readonly EventWaitHandle updateExit = new(false, EventResetMode.AutoReset, Env.Name("UpdatePad" + Environment.ProcessId));
+    readonly EventWaitHandle priorityChanged = new(false, EventResetMode.AutoReset, Env.Name(OverlayPriority.Changed));
+    readonly EventWaitHandle guideCovered = new(false, EventResetMode.AutoReset, Env.Name(OverlayPriority.Covered));
+    bool overlayPriority = OverlayPriority.Enabled;
     readonly EventWaitHandle logoChanged = new(false, EventResetMode.AutoReset, Env.Name("GuideLogoChanged"));
     JsonNode settings = Env.Load("pad.json") ?? new JsonObject();
     int previous, block; long lastTime, report, chord, toggleAt, checkAt; IntPtr lastWindow;
@@ -24,9 +27,12 @@ partial class PadWindow : Shell
     readonly PadReport routeReport = new();
     PadRoute routeBeforeGuide = PadRoute.Disconnected;
     long moveFailedUntil;
+    bool motionRefused;
     void MoveFromStick(int x, int y)
     {
         stickMoved = Native.SetCursorPos(x, y);
+        motionRefused = !stickMoved;
+        if (motionRefused) { popupMoved = false; Release(); }
         moveFailedUntil = stickMoved ? 0 : Environment.TickCount64 + 2000;
     }
     PadRoute InputRoute()
@@ -114,6 +120,7 @@ partial class PadWindow : Shell
             return CallNextHookEx(hook, code, msg, data);
         };
         hook = SetWindowsHookEx(14, cb, GetModuleHandle(null), 0);
+        VisibleChanged += (_, _) => report = 0;
         board.VisibleChanged += (_, _) => { ResetInput(); report = 0; };
         tick.Tick += (_, _) =>
         {
@@ -135,7 +142,7 @@ partial class PadWindow : Shell
             if (hideRequest.WaitOne(0)) { pending = null; boardRequest.Reset(); board.Hide(); }
             if (boardRequest.WaitOne(0) && !paused) { Detect(Native.GetForegroundWindow()); if (hub) ShowBoard(); }
         };
-        FormClosed += (_, _) => { updateExit.Dispose(); logoChanged.Dispose(); };
+        FormClosed += (_, _) => { updateExit.Dispose(); logoChanged.Dispose(); priorityChanged.Dispose(); guideCovered.Dispose(); };
     }
     bool resumed;
     protected override void WndProc(ref Message m)
@@ -283,6 +290,8 @@ partial class PadWindow : Shell
         bool changed = win != lastWindow || pid != lastPid, wasPicker = picker;
         if (changed)
         {
+            motionRefused = false;
+            moveFailedUntil = 0;
             if (hub) boardRequest.Reset();
             // A new foreground must never inherit a drag, delayed click or menu release.
             if (mouseControl || popupRoute != PopupRoute.None || left || right || pending != null || menuKey || viewKey || tvEnter ||
@@ -340,6 +349,7 @@ partial class PadWindow : Shell
         return fullscreen ? PadRoute.Fullscreen : null;
     }
     bool rearm = true;
+    object? lastStatus;
     bool heldForGame, pointerOnly;
     void Step()
     {
@@ -350,7 +360,7 @@ partial class PadWindow : Shell
             boardRequest.Reset(); board.Hide(); ResetInput(); checkAt = report = 0;
         }
         var fg = Native.GetForegroundWindow();
-        bool useMouse = Env.Active(PadReport.MouseEvent);
+        bool useMouse = guideMouse.Active;
         if (useMouse != mouseControl)
         {
             mouseControl = useMouse; boardRequest.Reset(); board.Hide(); ResetInput(); UpdateTray(); checkAt = report = 0;
@@ -380,10 +390,13 @@ partial class PadWindow : Shell
         if (pad.Changed || now >= nextPower) PowerStep(connected, now);
         if (ready && Visible && WindowState != FormWindowState.Minimized && (now > report || p.Keys != previous))
         {
-            report = now + 280; Send(new { status = true, connected, paused, game, mouseControl, route = InputRoute().ToString(), media = mediaScheme != null, family = pad.Family, detected = pad.Detected, device = pad.DeviceName, typing = board.Visible, battery = powerLevel, slot = pad.index + 1, buttons = p.Keys, x = p.lx / 32768d, y = p.ly / 32768d, rx = p.rx / 32768d, ry = p.ry / 32768d });
+            var status = new { status = true, connected, paused, game, mouseControl, route = InputRoute().ToString(), media = mediaScheme != null, family = pad.Family, detected = pad.Detected, device = pad.DeviceName, typing = board.Visible, battery = powerLevel, slot = pad.index + 1, buttons = p.Keys, x = p.lx / 32768d, y = p.ly / 32768d, rx = p.rx / 32768d, ry = p.ry / 32768d };
+            // Compare all fields. Open, save and reconnect still force a complete report.
+            if (report == 0 || !status.Equals(lastStatus)) { Send(status); lastStatus = status; }
+            report = now + 280;
         }
         var keys = p.Keys; int rising = keys & ~previous; previous = keys;
-        if (!picker || guideActive || Env.Active("GuideVisible"))
+        if (!picker || guideActive || guideVisible.Active)
         {
             bool before = guideActive;
             bool handled = GuideStep(connected, p, rising, now);
@@ -391,7 +404,7 @@ partial class PadWindow : Shell
             if (guideActive != before) { checkAt = 0; popupMoved = false; return; }
             if (handled) return;
         }
-        if (mediaScheme != null && Env.Active("GuideVisible")) { ResetInput(); return; }
+        if (mediaScheme != null && guideVisible.Active) { ResetInput(); return; }
         // A topmost video can briefly become foreground when it moves. Suppress
         // all desktop and media actions, including repeated LT/RT volume events.
         // Read the reservation every tick, even if the foreground HWND is unchanged.
@@ -414,7 +427,7 @@ partial class PadWindow : Shell
             menuKey = viewKey = false; block = 48; return;
         }
         else chord = 0;
-        if (pointerOnly || mouseControl || popupRoute == PopupRoute.Pointer)
+        if (pointerOnly || mouseControl || popupRoute == PopupRoute.Pointer || PriorityPointer)
         {
             if (!paused && !game) DesktopPointer(fg, p, rising, dt);
             return;
@@ -432,6 +445,7 @@ partial class PadWindow : Shell
         if ((rising & 16384) != 0) { Release(); ShowBoard(); return; }
         pointerRoute = true; var motion = pointer.Read(p, dt, settings, mediaScheme != null);
         if (motion.x != 0 || motion.y != 0) { var c = Cursor.Position; MoveFromStick(c.X + motion.x, c.Y + motion.y); }
+        if (motionRefused) return;
         if (motion.wheel != 0) Native.mouse_event(2048, 0, 0, 120 * motion.wheel, 0);
         if (mediaScheme == "Grayjay")
         {
@@ -507,7 +521,7 @@ partial class PadWindow : Shell
         if (!bounds.Contains(at)) { Release(); click = false; }
         if (at != next && (x != 0 || y != 0 || wheel != 0 || (rising & PickerControls.Click) != 0))
             MoveFromStick(next.X, next.Y);
-        if (!SameWindow(win, next)) { Release(); return; }
+        if (motionRefused || !SameWindow(win, next)) { Release(); return; }
         if (wheel != 0) { pending = null; Native.mouse_event(2048, 0, 0, 120 * wheel, 0); }
         ControllerClick(click, (p.Keys & PickerControls.Click) != 0);
     }

@@ -13,6 +13,9 @@ partial class Hub
         }
         public void Zoom(double z) => view.ZoomFactor = z * 96 / DeviceDpi;
         public void Notify(object state) => Send(state);
+#if SHIELD_TEST
+        public bool Initialized => ready;
+#endif
 #if GUIDE_LAB
   public Task<string> Read(string js)=>view.CoreWebView2!.ExecuteScriptAsync(js);
   public Task CapturePanel(Stream file)=>view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
@@ -58,7 +61,18 @@ partial class Hub
     readonly EventWaitHandle guideOpen = new(false, EventResetMode.ManualReset, Env.Name("GuideVisible"));
     readonly EventWaitHandle mouseMode = new(false, EventResetMode.ManualReset, Env.Name(PadReport.MouseEvent));
     GuideWindow? guideOrigin;
-    long guideFocusDeadline;
+    bool overlayPriority = OverlayPriority.Enabled, guideHadFocus, changingNavigation;
+    long guideFocusDeadline, nextLayerCheck;
+
+    bool CheckLayer(bool select = false)
+    {
+        long now = Environment.TickCount64;
+        if (drawer?.Visible != true || (!select && now < nextLayerCheck)) return false;
+        nextLayerCheck = now + (overlayPriority ? 60 : 180);
+        if (!GuideWindow.RaiseIfCovered(drawer, overlayPriority)) return false;
+        Env.Signal(OverlayPriority.Covered);
+        return true;
+    }
     bool waitForAppRelease;
     long checkMousePadAt;
     void SetMouseMode(bool enabled)
@@ -118,17 +132,28 @@ partial class Hub
             if (offlinePause == null) ProtectGuideFocus();
             CheckOfflinePause();
             if (drawer?.Visible != true) return true;
-            // A utility can take foreground while the Guide is up. Give transient
-            // activation changes time to settle, then yield without stealing focus.
-            if (GuideForeground()) guideFocusDeadline = Environment.TickCount64 + 500;
-            else if (!awaitingPause && Environment.TickCount64 >= guideFocusDeadline && Native.GetForegroundWindow() != 0)
+            bool covered = CheckLayer();
+            if (GuideForeground()) { guideHadFocus = true; guideFocusDeadline = Environment.TickCount64 + 500; }
+            else if (!changingNavigation && !(overlayPriority && guideHadFocus) && !awaitingPause &&
+                Environment.TickCount64 >= guideFocusDeadline && Native.GetForegroundWindow() != 0)
             {
                 DismissGuide(0); return true;
             }
             foreach (var (key, ev) in guideButtons) if (ev.WaitOne(0))
             {
                 if (key == "backAll") { DismissGuide(guideTarget); break; }
-                if (!GuideForeground() || awaitingPause) continue;
+                if (awaitingPause || changingNavigation) continue;
+                if (key == "a" && (covered || CheckLayer(select: true))) continue;
+                if (!GuideForeground())
+                {
+                    if (overlayPriority && guideHadFocus)
+                    {
+                        if (key == "b") DismissGuide(0);
+                        else Native.SetForegroundWindow(drawer.Handle);
+                        break; // Never replay the press that returned focus.
+                    }
+                    continue;
+                }
                 // An unpaused native menu can also accept A or a D-pad command.
                 // Allow Back, but never dispatch a second selection in this state.
                 if (pauseWindow != null && pauseGames && offlinePause?.Live != true && key != "b") continue;
@@ -187,6 +212,8 @@ partial class Hub
         drawer ??= new Drawer(this); PositionDrawer();
         foreach (var ev in guideButtons.Values) ev.Reset();
         drawer.Open(); drawer.BringToFront(); drawer.Activate(); PositionDrawer();
+        guideHadFocus = GuideForeground();
+        nextLayerCheck = 0;
         guideFocusDeadline = Environment.TickCount64 + 1200;
         nextGuideFocus = 0; ProtectGuideFocus(); guideOpen.Set();
         CheckOfflinePause();
@@ -371,6 +398,8 @@ partial class Hub
         return new
         {
             mouseControl = mouseMode.WaitOne(0),
+            overlayPriority,
+            controllerNavigation = ControllerNavigation.Read(),
             padRoute = PadReport.Read()?.ToString(),
             side = smartSide,
             cap = duckLevel,
@@ -552,6 +581,31 @@ partial class Hub
         int.TryParse(d.S("value"), out var value);
         if (op == "init") { PositionDrawer(); return GuideState(); }
         if (drawer?.Visible != true || routingControls) throw new IOException("Reopen the Guide.");
+        if (op == "guideAction" && action == "overlayPriority")
+        {
+            if (!GuideForeground() || BusyForTray || changingNavigation || key is not ("on" or "off"))
+                throw new IOException("Return to the Guide to change overlay priority.");
+            OverlayPriority.Save(key == "on");
+            overlayPriority = OverlayPriority.Enabled;
+            return GuideState();
+        }
+        if (op == "guideAction" && action == "controllerNavigation")
+        {
+            if (changingNavigation || offlinePause != null || awaitingPause)
+                throw new IOException("Finish the current task or resume the game before changing Windows navigation.");
+            int revision = guideRevision;
+            changingNavigation = true;
+            try
+            {
+                await ControllerNavigation.Apply(d, GuideForeground(), BusyForTray);
+                return revision == guideRevision && drawer?.Visible == true ? GuideState() : null;
+            }
+            finally
+            {
+                changingNavigation = false;
+                guideFocusDeadline = Environment.TickCount64 + 1200;
+            }
+        }
         if (action == "controls")
         {
             if (key is not ("app" or "mouse") || !GuideForeground() || switching || installing || awaitingPause)

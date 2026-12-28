@@ -13,6 +13,48 @@ sealed class GuideWindow
     [DllImport("user32")] static extern bool SetWindowPos(nint h, nint z, int x, int y, int w, int height, uint flags);
     [DllImport("user32")] static extern int GetWindowLongW(nint h, int index);
     [DllImport("user32")] static extern bool GetWindowRect(nint h, out Box b);
+    [DllImport("user32")] static extern nint WindowFromPoint(Point point);
+    [DllImport("user32")] static extern nint GetAncestor(nint h, uint flags);
+    [DllImport("user32")] static extern bool GetLayeredWindowAttributes(nint h, out uint color, out byte alpha, out uint flags);
+    [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(nint h, int attribute, out int value, int size);
+
+    // Only reorder the live drawer owned by this process. Hit testing ignores
+    // click-through banners, which can still hide a selection from the player.
+    internal static bool RaiseIfCovered(Form panel, bool priority)
+    {
+        if (!panel.Visible || !panel.IsHandleCreated || Native.IsIconic(panel.Handle)) return false;
+        var window = panel.Handle;
+        if (!GetWindowRect(window, out var box)) return true;
+        var bounds = Rectangle.FromLTRB(box.l, box.t, box.r, box.b);
+        bool covered = false;
+        var above = window;
+        for (int i = 0; i < 96; i++)
+        {
+            above = GetWindow(above, 3); // GW_HWNDPREV
+            if (above == 0 || above == window) break;
+            if (!IsWindowVisible(above) || Native.IsIconic(above) || !GetWindowRect(above, out var other)) continue;
+            var area = Rectangle.Intersect(bounds, Rectangle.FromLTRB(other.l, other.t, other.r, other.b));
+            if (area.Width <= 0 || area.Height <= 0) continue;
+            if (DwmGetWindowAttribute(above, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+            const int transparentTopmost = 0x80000 | 0x20 | 8;
+            if (priority && (GetWindowLongW(above, -20) & transparentTopmost) == transparentTopmost)
+            {
+                if (GetLayeredWindowAttributes(above, out _, out byte alpha, out uint flags) &&
+                    (flags & 2) != 0 && alpha == 0) continue;
+            }
+            else
+            {
+                var hit = WindowFromPoint(new Point(area.Left + area.Width / 2, area.Top + area.Height / 2));
+                if (hit == 0 || GetAncestor(hit, 2) == window) continue;
+            }
+            covered = true;
+            break;
+        }
+        if (covered || (GetWindowLongW(window, -20) & 8) == 0)
+            SetWindowPos(window, -1, 0, 0, 0, 0, 0x213); // No activation, movement, resize or owner changes.
+        return covered;
+    }
+
     [DllImport("user32")] static extern bool GetClientRect(nint h, out Box b);
     [DllImport("user32")] static extern bool ClientToScreen(nint h, ref Point p);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(nint h, StringBuilder s, int n);

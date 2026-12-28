@@ -50,7 +50,7 @@ function inputModes() {
     MoveFailed: 'Windows refused pointer movement. Check the active window.',
     Hub: 'VibeHub navigation',
     Media: 'Media controls',
-    Desktop: 'Desktop pointer',
+    Desktop: s.overlayPriority ? 'Overlay priority · Mouse only on desktop' : 'Desktop pointer',
     Mouse: s.mouseControl
       ? 'Left stick moves · ' +
         (padGuide.label?.('A') || 'A') +
@@ -71,6 +71,12 @@ function inputModes() {
     ),
     '<p class="sub" role="status">' + q(info) + '</p>'
   );
+}
+function priorityRow() {
+  return typeof s.overlayPriority === 'boolean'
+    ? row('priorityOptions', 'Overlay priority', 'mouse-pointer-2',
+        (s.overlayPriority ? 'On' : 'Off') + ' · Mouse and Windows navigation')
+    : '';
 }
 function home() {
   const windowControls = group(
@@ -93,6 +99,7 @@ function home() {
         'pause',
         s.pauseGames ? 'On · Supported offline games' : 'Off'
       ) +
+      priorityRow() +
       system() +
       windowControls
     );
@@ -382,6 +389,43 @@ function subPage() {
       title = 'Audio outputs';
       content = routes();
       break;
+    case 'priorityOptions': {
+      title = 'Overlay priority';
+      const mode = s.controllerNavigation;
+      const state = { on: 'On', off: 'Off', default: 'Default · On' }[mode];
+      content =
+        heading('Overlay priority', s.overlayPriority ? 'On' : 'Off') +
+        group('flex block',
+          button('overlayPriority:off', 'Off', '', '', !s.overlayPriority),
+          button('overlayPriority:on', 'On', '', '', s.overlayPriority)) +
+        text('Keep the Guide above desktop apps. Use the controller as a mouse on the desktop without sending keyboard shortcuts. Games and media keep their own controls.') +
+        text('Windows may block input in administrator windows or exclusive full screen.') +
+        heading('Windows controller navigation', state || 'Unavailable') +
+        text('If moving the pointer also changes the highlighted setting, turn Windows navigation off. This affects all users, even after Pad closes.') +
+        (state ? group('trio block', ...['off', 'on', 'default'].map((key, i) =>
+          button('askNavigation:' + key, ['Off', 'On', 'Default'][i], '', '', mode === key)))
+          : tip('Windows navigation settings are unavailable on this PC.')) +
+        text('Apps that read the controller directly can still respond.');
+      break;
+    }
+    case 'askNavigation': {
+      title = 'Windows navigation';
+      const [before, target] = confirmKey.split('/');
+      const change = target === 'off' ? 'Turn off navigation' :
+        target === 'on' ? 'Turn on navigation' : 'Restore Windows default';
+      content =
+        heading(change) +
+        tip('This changes controller navigation for everyone on this PC and requires administrator approval.') +
+        text(target === 'off'
+          ? 'Windows will stop turning gamepad input into navigation keys in supported apps. Use Pad for mouse clicks.'
+          : 'Supported Windows apps can respond to the controller and the mouse at the same time.') +
+        text('Save your work before restarting Windows if the change does not take effect.') +
+        row('back', 'Cancel', 'arrow-left') +
+        (s.controllerNavigation === before
+          ? row('applyNavigation', change, 'settings-2', 'Apply to all Windows users', 'cta')
+          : tip('The Windows setting changed. Go back to review it.'));
+      break;
+    }
     case 'pauseOptions':
       title = 'Pause game in Guide';
       content =
@@ -466,6 +510,7 @@ function subPage() {
           'pause',
           s.pauseGames ? 'On · Supported offline games' : 'Off'
         ) +
+        priorityRow() +
         (s.stickShortcuts === undefined
           ? ''
           : row(
@@ -735,10 +780,11 @@ function locationInGuide(action = document.activeElement.dataset?.action) {
     scroll: body.scrollTop,
   };
 }
-function visit(next, list = []) {
-  if (next !== page) trail.push(locationInGuide(next));
+function visit(next, list = [], from = next) {
+  if (next !== page) trail.push(locationInGuide(from));
   page = next;
   items = list;
+  if (next === 'askNavigation') confirmKey = s.controllerNavigation + '/' + list[0];
   if (next === 'askGame') confirmKey = s.game;
   if (next === 'askVideo') confirmKey = s.video;
   paint(true);
@@ -841,6 +887,21 @@ async function act(a) {
       paint();
       return;
     }
+    if (kind === 'askNavigation' && page === 'priorityOptions') {
+      if (s.controllerNavigation !== k) visit('askNavigation', [k], a);
+      return;
+    }
+    if (a === 'applyNavigation' && page === 'askNavigation') {
+      const [previous, target] = confirmKey.split('/');
+      if (s.controllerNavigation !== previous) throw Error('Windows settings changed. Go back to review.');
+      const updated = await request('controllerNavigation', target, 0, { previous, confirmed: true });
+      if (updated) {
+        s = updated;
+        returnToParent();
+        toast('Saved. Restart Windows if navigation has not changed.');
+      }
+      return;
+    }
     if (kind === 'controls') {
       await request(kind, k);
       return;
@@ -857,6 +918,7 @@ async function act(a) {
         'more',
         'xboxOptions',
         'pauseOptions',
+        'priorityOptions',
         'outputs',
         'services',
         'music',

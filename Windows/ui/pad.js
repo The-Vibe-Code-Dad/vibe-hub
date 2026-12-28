@@ -17,6 +17,7 @@ function tab(v) {
   $('#prefs').setAttribute('aria-pressed', v);
   $('#dash').setAttribute('aria-pressed', !v);
 }
+let lastStatus = null, liveDeadZone = 0.21;
 let keyGuide = false,
   wasTyping = false,
   knownFamily = '';
@@ -72,6 +73,7 @@ function guide(showKeys = keyGuide) {
       ? '<small>Caps affects letters on this keyboard until you close it.</small>'
       : '');
   $('#tryHint').textContent = fmt('Select with A or RT, or press X.');
+  paintStatus();
 }
 $('#mediaGuide').onclick = () => guide('media');
 $('#desktopGuide').onclick = () => guide(false);
@@ -223,12 +225,20 @@ window.receive = (d) => {
     return;
   }
   if (!d.status) return;
-  const { paused, connected, game, buttons } = d;
+  lastStatus = null;
   if (d.family && d.family !== knownFamily) layout(d.family);
   if (!!d.typing !== wasTyping) {
     wasTyping = !!d.typing;
     guide(wasTyping);
   }
+  lastStatus = d;
+  paintStatus();
+};
+// Reapply held input after changing guides or settings, even if Pad is idle.
+function paintStatus() {
+  const d = lastStatus;
+  if (!d) return;
+  const { connected, buttons } = d;
   connectionState(d);
   tell(
     '#state',
@@ -245,7 +255,7 @@ window.receive = (d) => {
     connected
       ? buttons
         ? 'Button pressed'
-        : Math.max(Math.abs(d.x), Math.abs(d.y), Math.abs(d.rx), Math.abs(d.ry)) > 0.21
+        : Math.max(Math.abs(d.x), Math.abs(d.y), Math.abs(d.rx), Math.abs(d.ry)) > liveDeadZone
           ? 'Stick moving'
           : 'No input'
       : '—'
@@ -253,7 +263,7 @@ window.receive = (d) => {
   $$('[data-k]').forEach((b) => b.classList.toggle('lit', !!(+b.dataset.k & buttons)));
   $('#ls').setAttribute('transform', `translate(${d.x * 10} ${-d.y * 10})`);
   $('#rs').setAttribute('transform', `translate(${d.rx * 10} ${-d.ry * 10})`);
-};
+}
 api('init').then(({ settings, startup, version, guideKey, gameBar, pauseGames }) => {
   $('footer span').textContent = 'v' + version + '  ·  ' + $('footer span').textContent;
   const defaults = {
@@ -270,6 +280,7 @@ api('init').then(({ settings, startup, version, guideKey, gameBar, pauseGames })
     fullscreen: true,
   };
   let s = { ...defaults, ...settings };
+  liveDeadZone = s.dead / 100;
   const options = [
     [
       'batteryAlerts',
@@ -324,6 +335,10 @@ api('init').then(({ settings, startup, version, guideKey, gameBar, pauseGames })
   async function saveField(id, value) {
     await api('save', { v: { ...s, [id]: value } });
     s[id] = value;
+    if (id === 'dead') {
+      liveDeadZone = value / 100;
+      paintStatus();
+    }
   }
   function bindValue(id, range = false) {
     const el = $('#' + id);
@@ -481,8 +496,11 @@ api('init').then(({ settings, startup, version, guideKey, gameBar, pauseGames })
       await api('save', { v: defaults, reset: true });
       // Keep focused nodes and any queued edits alive through a slow reset.
       s = { ...defaults };
+      liveDeadZone = s.dead / 100;
+      paintStatus();
       refreshControls.forEach((render) => render());
     });
   }
   draw();
+  paintStatus();
 });

@@ -152,6 +152,10 @@ partial class Hub
         try
         {
             var player = "dev-player";
+            if (Environment.GetEnvironmentVariable("VIBE_PRIORITY_CHECKS") == "1")
+            {
+                await CheckOverlayPriority(); Environment.ExitCode = 0; return;
+            }
             if (Environment.GetEnvironmentVariable("VIBE_CARE_CHECKS") == "1")
             {
                 await CheckEmulatorCare(); Environment.ExitCode = 0; return;

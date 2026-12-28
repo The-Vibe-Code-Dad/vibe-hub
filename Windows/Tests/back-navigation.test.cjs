@@ -94,6 +94,39 @@ const {installBridge,guideState,library,owner}=require('./bridge.cjs');
   assert.equal(await page.evaluate(()=>testCalls.some(x=>['stop','close','leaveProfile','parkProfile','play'].includes(x.op))),false);
   console.log('PASS',os,'picker, Home (no focus and minimize focused), dialogs, all tabs, filters, bulk, search, save guard, media, mouse, Alt+Left, Escape, B and three explicit minimize routes');
   if(os==='Windows'){
+   const work=await page.evaluate(()=>{
+    // Count reads instead of imposing a time budget on a particular computer.
+    let reads=0;
+    const games=Array.from({length:640},(_,i)=>({
+     id:'g'+i,kind:'rom',online:true,name:'Item '+i,path:'Test/'+i+'.rom',
+     get platform(){reads++;return 'System '+(i%32)}
+    }));
+    setLib({...lib,games});
+    P.hidden=['g0','g1'];P.fav=['g0','g1','g2'];P.folders=[{id:'folder',name:'Sample',ids:['g0','g2','g3']}];
+    P.homeLayout={platforms:{order:['System 2'],hidden:['System 4']}};
+    go('Home');
+    const measure=fn=>{reads=0;fn();return reads/games.length};
+    const normal=measure(()=>homeLayout.page());
+    const cards=[...document.querySelectorAll('.platform')];
+    const first=cards[0].dataset.v,hidden=cards.some(el=>el.dataset.v==='System 4');
+    const count=cards.find(el=>el.dataset.v==='System 0').querySelector('small').innerText;
+    P.menu=menuStyles[1];classicGroup=2;
+    const classic=measure(()=>homeLayout.page());
+    const folders=measure(collections),recommendations=measure(()=>suggestedSystems(true));
+    const list=(name,group='')=>{filter=name;folder=group;return results().map(g=>g.id)};
+    const before=[list('Hidden'),list('Favorites'),list('All','folder')];
+    P.hidden.splice(0,1,'g2');P.fav.splice(1,1,'g3');
+    const after=[list('Hidden'),list('Favorites'),list('All','folder')];
+    P={...P,id:'next',hidden:[],fav:['g1']};
+    return {normal,classic,folders,recommendations,first,hidden,count,before,after,other:list('Favorites')};
+   });
+   assert.deepEqual([work.first,work.hidden,work.count],['System 2',false,'19 games']);
+   assert.deepEqual(work.before,[['g0','g1'],['g2'],['g2','g3']]);
+   assert.deepEqual(work.after,[['g1','g2'],['g0','g3'],['g0','g3']]);
+   assert.deepEqual(work.other,['g1']);
+   for(const name of ['normal','classic','folders','recommendations'])
+    assert.ok(work[name]<16,name+' read each game platform '+work[name]+' times on average');
+   console.log('PASS Platform counts, Home order, hidden titles, collections and fresh per-player lookups');
    for(const active of [false,true]){
     const guide=await context.newPage();guide.setDefaultTimeout(3500);
     guide.on('pageerror',e=>{console.error(e);errors.push(e.message)});

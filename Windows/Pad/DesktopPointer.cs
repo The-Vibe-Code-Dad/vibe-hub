@@ -1,13 +1,17 @@
 partial class PadWindow
 {
+    // Preserve game reservations, media shortcuts and dialog boundaries in App control.
+    bool PriorityPointer => overlayPriority && !game && !hub && !picker && !board.Visible &&
+        mediaScheme == null && popupRoute == PopupRoute.None;
+
     // Minimized windows, temporary pop-ups and explicit mouse control share mouse-only input.
     // No navigation, volume changes or playback shortcuts reach the app.
     void DesktopPointer(nint foreground, PadState p, int rising, double dt)
     {
         bool popup = popupRoute != PopupRoute.None;
         if (foreground == 0 || foreground != Native.GetForegroundWindow() ||
-            (!mouseControl && !popup && !Native.IsIconic(foreground)) || MediaKeys.GameOwnsPad(foreground) ||
-            ((mouseControl || popup) && Env.Active("Playing" + lastPid)) ||
+            (!mouseControl && !popup && !PriorityPointer && !Native.IsIconic(foreground)) || MediaKeys.GameOwnsPad(foreground) ||
+            ((mouseControl || popup || PriorityPointer) && Env.Active("Playing" + lastPid)) ||
             (popup && (!InteractivePopup(foreground) || (!mouseControl && FullGameActive()))))
         {
             ResetInput();
@@ -42,8 +46,9 @@ partial class PadWindow
             var at = Cursor.Position;
             MoveFromStick(at.X + x, at.Y + y);
         }
+        if (motionRefused) return;
         if (wheel != 0) Native.mouse_event(2048, 0, 0, 120 * wheel, 0);
-        if (mouseControl || popup)
+        if (mouseControl || popup || PriorityPointer)
         {
             if ((rising & PickerControls.Click) != 0 && !left) LeftDown();
             if ((p.Keys & PickerControls.Click) == 0 && left) { Native.mouse_event(4, 0, 0, 0, PadMarker); left = false; }

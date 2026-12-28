@@ -1,5 +1,37 @@
 using System.IO.MemoryMappedFiles;
 
+// Only cache names. An open handle would keep a dead owner's reservation alive.
+readonly struct InputSignal(string key)
+{
+    readonly string name = Env.Name(key);
+    public bool Active
+    {
+        get
+        {
+            try
+            {
+                if (!EventWaitHandle.TryOpenExisting(name, out var signal)) return false;
+                using (signal) return signal.WaitOne(0);
+            }
+            catch { return false; }
+        }
+    }
+}
+
+static class OverlayPriority
+{
+    const string FileName = "overlay-priority.json";
+    public const string Changed = "OverlayPriorityChanged";
+    public const string Covered = "GuideCovered";
+    public static bool Enabled => Env.Load(FileName) is JsonObject settings &&
+        settings["enabled"] is JsonValue v && v.TryGetValue<bool>(out var on) && on;
+    public static void Save(bool enabled)
+    {
+        Env.Save(FileName, new { enabled });
+        Env.Signal(Changed);
+    }
+}
+
 // Both processes agree on a single recording of the active browser window.
 // No browser URL, account data or arbitrary keystrokes cross this boundary.
 static class MediaKeys
@@ -8,8 +40,20 @@ static class MediaKeys
     public static string Marker(IntPtr window, string scheme) => "Media." + window + "." + scheme;
     // A player can be selected while the game is still waking or being paused.
     // Pad must also stop during a Hub stall, before the independent watchdog resumes play.
-    public static bool GameOwnsPad(nint window) => window != 0 && (Env.Active(Marker(window, "GameOwnsPad")) ||
-     Env.Active(Marker(window, "PauseRequired")) && !Env.Active(Marker(window, "GamePaused")));
+    [ThreadStatic] static Reservation? lastReservation;
+    sealed class Reservation(nint window)
+    {
+        public readonly nint Window = window;
+        readonly InputSignal owns = new(Marker(window, "GameOwnsPad")),
+            required = new(Marker(window, "PauseRequired")), paused = new(Marker(window, "GamePaused"));
+        public bool Active => owns.Active || required.Active && !paused.Active;
+    }
+    public static bool GameOwnsPad(nint window)
+    {
+        if (window == 0) return false;
+        if (lastReservation?.Window != window) lastReservation = new(window);
+        return lastReservation.Active;
+    }
     public static bool CanRouteMedia(nint player, nint foreground) => player != 0 && player == foreground && !GameOwnsPad(player);
     public static string? Scheme(IntPtr window) => Env.Active(Marker(window, "Grayjay")) ? "Grayjay" : Schemes.FirstOrDefault(k => Env.Active(Marker(window, k)));
     public static (int key, int modifier) Binding(string scheme, string command) => command switch

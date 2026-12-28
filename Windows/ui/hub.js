@@ -82,12 +82,25 @@ let db,
   audioCtx;
 const q = esc,
   nm = (g) => P.meta[g.id]?.name || g.name,
-  shown = () => G.filter((g) => !P.hidden.includes(g.id)),
-  sortedLog = () => [...P.log].sort((a, b) => b.begin - a.begin),
-  recent = () =>
-    [...new Set(sortedLog().map((x) => x.id))]
-      .map((id) => byID[id])
-      .filter((g) => g && !P.hidden.includes(g.id));
+  sortedLog = () => [...P.log].sort((a, b) => b.begin - a.begin);
+
+// Profiles can change in place. Keep lookups local and always sort a copy.
+function withIds(games, ids) {
+  if (!ids.length) return [];
+  const wanted = new Set(ids);
+  return games.filter((g) => wanted.has(g.id));
+}
+function shown() {
+  if (!P.hidden.length) return G.slice();
+  const hidden = new Set(P.hidden);
+  return G.filter((g) => !hidden.has(g.id));
+}
+function recent() {
+  const hidden = new Set(P.hidden);
+  return [...new Set(sortedLog().map((x) => x.id))]
+    .map((id) => byID[id])
+    .filter((g) => g && !hidden.has(g.id));
+}
 const time = (s) =>
   !Number.isFinite(s)
     ? '0s'
@@ -237,8 +250,17 @@ function tile(g, compact = false) {
   const size = ratio ? `data-library-cover style="--ratio:${ratio}"` : '';
   return `<button ${size} class="tile ${selected.has(g.id) ? 'chosen' : ''}" ${data('game', g.id)} title="${q(title)} · ${q(displayTools.caption(g))} · Hold ${padGuide.label('A')}, press ${padGuide.label('Y')} or right-click for options" draggable="true">${cover(g)}${ratio ? '' : badge}<b>${q(title)}</b>${compact ? '' : `<small>${platform}</small>`}</button>`;
 }
-const platforms = () =>
-  [...new Set(shown().map((g) => g.platform))].sort(
+function byPlatform(games) {
+  const groups = new Map();
+  for (const game of games) {
+    if (!groups.has(game.platform)) groups.set(game.platform, []);
+    groups.get(game.platform).push(game);
+  }
+  return groups;
+}
+const platforms = (games = shown()) => sortedPlatforms(new Set(games.map((g) => g.platform)));
+const sortedPlatforms = (names) =>
+  [...names].sort(
     (a, b) =>
       Number(['Apps', 'Emulators'].includes(a)) - Number(['Apps', 'Emulators'].includes(b)) ||
       a.localeCompare(b)
@@ -373,7 +395,7 @@ function classicMove(k) {
   classicIndex = (classicIndex + (k == 'down' ? 1 : classicCount - 1)) % classicCount;
   render(true);
 }
-function classicHome(games, systems) {
+function classicHome(games, systems, grouped) {
   const mode = classicMode(),
     rows = resumeGames().map(resumeInfo);
   classicGroup ??= rows.length ? 0 : 1;
@@ -426,7 +448,7 @@ function classicHome(games, systems) {
           x,
           x,
           ((n) => n + (n == 1 ? ' title' : ' titles'))(
-            displayTools.group(shown().filter((g) => g.platform == x)).length
+            displayTools.group(grouped.get(x)).length
           ),
           'gamepad-2',
         ]),
@@ -598,9 +620,9 @@ function resumeCard(row) {
   <span class="resume-copy"><span class="resume-action">${live ? '<i></i>' : icon(!g.online ? 'hard-drive' : state ? 'history' : 'play', 14)}${q(action)}</span><b>${q(nm(g))}</b><span class="resume-time">${q(line)}</span></span>
  </button>`;
 }
-function quickItems() {
-  const all = shown(),
-    online = all.filter((g) => g.online && !P.quickHidden.includes(g.id) && !displayTools.addon(g));
+function quickItems(all = shown()) {
+  const excluded = new Set(P.quickHidden);
+  const online = all.filter((g) => g.online && !excluded.has(g.id) && !displayTools.addon(g));
   const pins = P.dock
     .map((id) => byID[id] || media.find(id))
     .filter((g) => g && !P.hidden.includes(g.id));
@@ -611,38 +633,39 @@ function quickItems() {
     ])
     .slice(0, Math.max(12, displayTools.group([...new Set([...pins, ...launchers])]).length));
 }
-function results() {
-  let pool = filter == 'Hidden' ? G.filter((g) => P.hidden.includes(g.id)) : shown(),
+function results(visible = shown(), systems) {
+  let pool = filter == 'Hidden' ? withIds(G, P.hidden) : visible,
     f = P.folders.find((t) => t.id == folder);
-  if (f) pool = pool.filter((g) => f.ids.includes(g.id));
-  if (filter == 'Favorites') pool = pool.filter((g) => P.fav.includes(g.id));
+  if (f) pool = withIds(pool, f.ids);
+  if (filter == 'Favorites') pool = withIds(pool, P.fav);
   else if (filter == 'Recent') pool = recent();
   else if (filter == 'Ready') pool = pool.filter((g) => extraTools.health(g) === 'Ready');
   else if (filter == 'Offline') pool = displayTools.group(pool).filter((g) => !g.online);
   else if (filter == 'Games') pool = pool.filter((g) => g.kind != 'app');
-  else if (platforms().includes(filter)) pool = pool.filter((x) => x.platform == filter);
+  else if (systems ? systems.includes(filter) : visible.some((g) => g.platform === filter))
+    pool = pool.filter((x) => x.platform === filter);
   if (displayTools.smart.includes(filter)) pool = displayTools.match(filter, pool);
   if (query) {
     const text = query.toLowerCase();
     pool = pool.filter(g => libraryMatch(g, text));
   }
-  let order = P.orders[P.layout + P.cols] || [],
-    map = new Map(order.map((k, i) => [k, i])),
-    dur = {},
-    last = {};
-  for (let l of P.log) {
-    dur[l.id] = (dur[l.id] || 0) + l.seconds;
-    last[l.id] = Math.max(last[l.id] || 0, l.begin);
-  }
-  if (P.sort === 'Default' && !displayTools.automatic(filter))
+  if (P.sort === 'Default' && !displayTools.automatic(filter)) {
+    const order = P.orders[P.layout + P.cols] || [];
+    const map = new Map(order.map((k, i) => [k, i]));
     pool.sort(
       (a, b) =>
         (map.get(a.id) ?? 999999) - (map.get(b.id) ?? 999999) || Number(b.online) - Number(a.online)
     );
+  }
   pool = displayTools.group(pool);
   if (P.sort === 'Title')
     pool.sort((a, b) => displayTools.label(a).localeCompare(displayTools.label(b)));
   else if (P.sort === 'Most played' || P.sort === 'Last played') {
+    const dur = Object.create(null), last = Object.create(null);
+    for (const entry of P.log) {
+      dur[entry.id] = (dur[entry.id] || 0) + entry.seconds;
+      last[entry.id] = Math.max(last[entry.id] || 0, entry.begin);
+    }
     const score = new Map(
       pool.map((g) => [
         g.id,
@@ -673,12 +696,9 @@ function consoleEmulators(focus = '') {
     'Xbox 360',
     'Xbox One',
   ];
-  const games = shown().filter((g) => g.kind === 'rom' && g.online);
+  const games = byPlatform(shown().filter((g) => g.kind === 'rom' && g.online));
   const cards = keys.map((sys) => {
-    const pick = emulatorPicks.summary(
-      sys,
-      games.filter((g) => g.platform === sys)
-    );
+    const pick = emulatorPicks.summary(sys, games.get(sys) || []);
     return option('playerConfig', sys, pick.icon, lib.romFolders?.[sys]?.name || sys, pick.label);
   });
   show(
@@ -759,12 +779,7 @@ function romFolderMenu(section = 'games', focus = '') {
   if (section === 'installLibrary' || section === 'installSettings')
     return recommendedInstalls(section);
   if (section === 'consoles') return consoleEmulators(focus);
-  const games = new Map();
-  for (const game of shown()) {
-    if (game.kind !== 'rom') continue;
-    if (!games.has(game.platform)) games.set(game.platform, []);
-    games.get(game.platform).push(game);
-  }
+  const games = byPlatform(shown().filter((g) => g.kind === 'rom'));
   const groups = { games: [], empty: [], apps: [] };
   for (const [key, row] of Object.entries(lib.romFolders || {})) {
     const count = displayTools.group(games.get(key) || []).length;
@@ -843,8 +858,9 @@ function backToRomFolders() {
 }
 
 function library() {
+  const visible = shown(), systems = platforms(visible);
   let f = P.folders.find((a) => a.id == folder),
-    pool = results(),
+    pool = results(visible, systems),
     opts = [
       'All',
       'Ready',
@@ -854,7 +870,7 @@ function library() {
       'Offline',
       'Hidden',
       ...displayTools.smart,
-      ...platforms(),
+      ...systems,
     ],
     pg = '',
     title =
@@ -873,19 +889,27 @@ function library() {
  ${pool.length ? `<div class="grid ${P.layout == 'Row' ? 'strip' : P.layout == 'Cover flow' ? 'flow' : P.layout == 'Posters' ? 'posters' : ''}">${pool.map((g) => tile(g)).join('')}</div>` : empty('library', 'No titles here', f ? 'Open a game’s details to add it to this collection.' : 'Try another filter or add games to your library.', btn('filter', 'All', 'layout-grid', 'View all'))}`;
 }
 function collections() {
-  let all = shown();
+  const all = shown(), groups = byPlatform(all);
+  const names = ['Favorites', 'Recent', 'Ready', 'Offline', ...displayTools.smart, ...sortedPlatforms(groups.keys())];
+  function items(name) {
+    if (name === 'Favorites') return withIds(all, P.fav);
+    if (name === 'Recent') return recent();
+    if (name === 'Ready') return all.filter((g) => extraTools.health(g) === 'Ready');
+    if (name === 'Offline') return all.filter((g) => !g.online);
+    return displayTools.smart.includes(name) ? displayTools.match(name, all) : groups.get(name);
+  }
   return `<div class="title row between"><h1>Collections</h1>${btn('newFolder', '', 'folder-plus', 'New collection', 'primary')}</div>${sect('My collections')}<div class="systems">${P.folders
     .map((f, i) =>
       systemTile(
         f.name,
         i,
-        all.filter((g) => f.ids.includes(g.id)),
+        withIds(all, f.ids),
         f.id
       )
     )
     .join(
       ''
-    )}${btn('newFolder', '', 'plus', 'Create collection')}</div>${sect('Smart folders')}<div class="systems">${['Favorites', 'Recent', 'Ready', 'Offline', ...displayTools.smart, ...platforms()].map((n, i) => systemTile(n, i, n == 'Favorites' ? all.filter((g) => P.fav.includes(g.id)) : n == 'Recent' ? recent() : n == 'Ready' ? all.filter((g) => extraTools.health(g) === 'Ready') : n == 'Offline' ? all.filter((g) => !g.online) : displayTools.match(n, all))).join('')}</div>`;
+    )}${btn('newFolder', '', 'plus', 'Create collection')}</div>${sect('Smart folders')}<div class="systems">${names.map((n, i) => systemTile(n, i, items(n))).join('')}</div>`;
 }
 function stats(log) {
   return `<div class="stats">${[
@@ -1354,13 +1378,14 @@ function suggestedSystems(all = false) {
     shown().filter((g) => g.kind === 'rom' && (all || g.online)),
     true
   );
+  const grouped = byPlatform(games);
   const keys = [
-    ...new Set([...games.map((g) => g.platform), ...(all ? Object.keys(lib.cfg.players) : [])]),
+    ...new Set([...grouped.keys(), ...(all ? Object.keys(lib.cfg.players) : [])]),
   ];
   const recent = (sys) => !all && scannedSystems.has(sys);
   keys.sort((a, b) => Number(recent(b)) - Number(recent(a)) || a.localeCompare(b));
   const cards = keys.map((sys) => {
-    const found = games.filter((g) => g.platform === sys);
+    const found = grouped.get(sys) || [];
     const pick = emulatorPicks.summary(sys, found);
     const title = lib.romFolders?.[sys]?.name || sys;
     const caption =

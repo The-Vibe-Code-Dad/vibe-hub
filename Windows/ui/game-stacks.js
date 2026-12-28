@@ -130,16 +130,21 @@ function gameStacks(games) {
     names = new Map(),
     folders = new Map();
   const attach = (key, p) => add(groups, key, p);
-  const keys = (map, k) => new Set(map.get(k) || []);
+  // Index each distinct base once. Narrow ambiguous matches on a separate set.
+  const empty = new Set();
+  function remember(map, key, base) {
+    if (!map.has(key)) map.set(key, new Set());
+    map.get(key).add(base);
+  }
   function base(p, key) {
     attach(key, p);
-    if (p.name) add(names, p.name, key);
-    add(folders, p.dir, key);
+    if (p.name) remember(names, p.name, key);
+    remember(folders, p.dir, key);
   }
   for (const p of packages) if (p.role === 'base' && p.family) base(p, p.family);
   for (const p of packages)
     if (p.role === 'base' && !p.family) {
-      const same = [...keys(names, p.name)].filter((k) =>
+      const same = [...(names.get(p.name) || empty)].filter((k) =>
         groups.get(k).some((other) => other.family && other.dir === p.dir)
       );
       base(p, same.length === 1 ? same[0] : p.g.id);
@@ -151,8 +156,8 @@ function gameStacks(games) {
       attach(p.family, p);
       continue;
     }
-    let candidates = keys(names, p.name);
-    const local = keys(folders, p.dir);
+    let candidates = names.get(p.name) || empty;
+    const local = folders.get(p.dir) || empty;
     if (candidates.size !== 1) {
       const nearby = [...candidates].filter((k) => local.has(k));
       if (nearby.length) candidates = new Set(nearby);
@@ -164,7 +169,7 @@ function gameStacks(games) {
       )
         candidates = local;
     }
-    const key = [...candidates][0];
+    const key = candidates.values().next().value;
     if (candidates.size === 1 && (!p.family || !groups.get(key)[0].family)) attach(key, p);
     else if (p.family) add(orphans, p.family, p);
   }

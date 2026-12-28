@@ -8,6 +8,8 @@ sealed class ControllerPointer : Form
     [StructLayout(LayoutKind.Sequential)]
     struct CursorInfo { public int size, flags; public nint cursor; public Point position; }
     [DllImport("user32.dll")] static extern bool GetCursorInfo(ref CursorInfo info);
+    [DllImport("user32.dll")] static extern nint GetWindow(nint window,uint command);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(nint window,nint after,int x,int y,int width,int height,uint flags);
 
     public ControllerPointer()
     {
@@ -53,7 +55,7 @@ sealed class ControllerPointer : Form
 
     readonly Point spot = Cursors.Arrow.HotSpot;
     Point? last;
-    long hideAt;
+    long hideAt, nextLayerCheck;
     public void Follow(bool enabled, bool media, bool dragging, bool moved = false)
     {
         if (!enabled) { Dismiss(); return; }
@@ -89,7 +91,7 @@ sealed class ControllerPointer : Form
         if (moved || dragging) hideAt = now + 8000;
         last = at;
         if (now >= hideAt) { if (Visible) Hide(); return; }
-        PositionAt(at, true);
+        PositionAt(at, true, now);
     }
 
     internal void Track(Point at, bool media, bool dragging, long now)
@@ -102,15 +104,21 @@ sealed class ControllerPointer : Form
             if (Visible) Hide();
             return;
         }
-        PositionAt(at, false);
+        PositionAt(at, false, now);
     }
 
-    void PositionAt(Point at, bool showRing)
+    void PositionAt(Point at, bool showRing, long now)
     {
         var offset = showRing ? Center : spot;
         var origin = new Point(at.X - offset.X, at.Y - offset.Y);
         if (ring != showRing) { ring = showRing; Invalidate(); }
-        if (Location != origin) Location = origin;
-        if (!Visible) Show();
+        if (!Visible) { Location = origin; Show(); nextLayerCheck = 0; }
+        bool moved = Location != origin;
+        if (!moved && now < nextLayerCheck) return;
+        nextLayerCheck = now + 100;
+        // Combine movement and z-order in one call. A second topmost app can
+        // also cover a stationary drag. Never activate or resize the marker.
+        if (moved || GetWindow(Handle,3) != 0)
+            SetWindowPos(Handle,-1,origin.X,origin.Y,0,0,0x1|0x10|0x200);
     }
 }

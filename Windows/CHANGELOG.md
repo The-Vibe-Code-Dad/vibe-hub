@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [Overlay priority](docs/overlay-priority.md) keeps the Guide above desktop apps and gives Pad mouse-only desktop controls. A separate, confirmed Windows setting can stop double navigation in supported apps.
+- Hub reuses platform lists when rendering the library. Pad skips unchanged dashboard messages and restores a covered pointer without taking focus.
+
 - Search by system abbreviation and recognize single-track PS2 images. Keep player history when a drive is unlinked and one matching copy remains.
 - Review optional setup choices for 55 systems. Link EmuDeck folders, review missing emulators together and restore an earlier selection. Vibe Guide and Pad now handle full-screen app pop-ups and interrupted controller input.
 - See the [patch review](docs/patch-review.md) for additional changes and test results.

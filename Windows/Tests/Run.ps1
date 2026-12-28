@@ -5,7 +5,7 @@ $source=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $labRoot=if ((Split-Path $source -Leaf) -eq 'Windows') {Split-Path $source -Parent} else {$source}
 $lab=Join-Path $labRoot ('work\case-'+[Guid]::NewGuid().ToString('N'))
 $previous=@{}
-foreach($key in 'VIBE_TEST_DATA','WINGAMES','VIBE_LAB','VIBE_PAIR_CHILD','VIBE_CARE_CHECKS','VIBE_STARTUP_CHECKS','VIBE_LAUNCH_CHECKS','VIBE_ROM_CHECKS'){
+foreach($key in 'VIBE_TEST_DATA','WINGAMES','VIBE_LAB','VIBE_PAIR_CHILD','VIBE_CARE_CHECKS','VIBE_PRIORITY_CHECKS','VIBE_STARTUP_CHECKS','VIBE_LAUNCH_CHECKS','VIBE_ROM_CHECKS'){
     $previous[$key]=[Environment]::GetEnvironmentVariable($key)
 }
 try {
@@ -13,7 +13,7 @@ try {
     $env:WINGAMES=$source
     $env:VIBE_LAB='1'
     $env:VIBE_PAIR_CHILD=$null
-    $env:VIBE_CARE_CHECKS=$env:VIBE_STARTUP_CHECKS=$env:VIBE_LAUNCH_CHECKS=$env:VIBE_ROM_CHECKS=$null
+    $env:VIBE_CARE_CHECKS=$env:VIBE_PRIORITY_CHECKS=$env:VIBE_STARTUP_CHECKS=$env:VIBE_LAUNCH_CHECKS=$env:VIBE_ROM_CHECKS=$null
     [IO.File]::WriteAllText((Join-Path $lab '.vibehubignore'),'')
     dotnet build "$PSScriptRoot/Tests.csproj" -c Release -v:q
     if($LASTEXITCODE){throw 'Test build failed'}
@@ -23,7 +23,7 @@ try {
         & $exe "--$check"
         if($LASTEXITCODE){throw "$check failed"}
     }
-    foreach($check in 'CARE','STARTUP','LAUNCH'){
+    foreach($check in 'PRIORITY','CARE','STARTUP','LAUNCH'){
         $name="VIBE_$($check)_CHECKS"
         $env:VIBE_TEST_DATA=[IO.Directory]::CreateDirectory((Join-Path $lab $check)).FullName
         [Environment]::SetEnvironmentVariable($name, $(if($check -eq 'STARTUP'){'smoke'}else{'1'}))

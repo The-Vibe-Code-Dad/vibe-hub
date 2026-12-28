@@ -37,7 +37,10 @@ const check=(key,value)=>{
  assert.match(rows,/Xbox button opens Vibe Guide/);assert.match(rows,/Xbox button opens Game Bar/);
  prefs.paint();check('guideLogo',true);check('gameBar',false);
  await prefs.sync('guideLogo');check('guideLogo',false);check('gameBar',false);
- await vm.runInContext(pad.slice(pad.indexOf("api('init')")),env);
+ // Settings can repaint an existing report. Start this isolated menu with no device report.
+ const paint=pad.indexOf('function paintStatus()');
+ assert.ok(paint>0);
+ await vm.runInContext('let lastStatus=null, liveDeadZone=0.21;\n'+pad.slice(paint),env);
  assert.equal($('#logoToggle')['aria-checked'],'false');
  await $('#barSwitch').onclick();await win.focus();check('gameBar',true);check('guideLogo',false);
  await prefs.sync('gameBar');await prefs.sync('guideLogo');await win.onfocus();

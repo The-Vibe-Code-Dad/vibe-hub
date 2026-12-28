@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows adds optional overlay priority, separate controller navigation settings and fewer repeated library scans and controller updates.
+
 - Both platforms add Home customization, library cover layouts, per-game scaling, clearer scan results and update notices.
 - Windows adds a tray Guide, optional picture-in-picture shortcuts, more reliable player and controller settings recovery, a controller pointer, cached startup, ROM organization, local firmware checks and offline credits. The Windows source now targets .NET 10.
 - On both platforms, search by system abbreviation, recognize single-track PS2 disc images and keep player history when unlinking a drive with one matching replacement.

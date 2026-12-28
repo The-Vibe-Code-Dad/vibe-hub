@@ -97,7 +97,7 @@ static class Env
     public static bool B(this JsonNode? node, string key, bool def = false) => node?[key]?.GetValue<bool>() ?? def;
     public static string Name(string s) => "Local\\VibePC." + (Test ? "Lab." : "") + s;
     public static bool Signal(string s) { try { using var ev = EventWaitHandle.OpenExisting(Name(s)); ev.Set(); return true; } catch { return false; } }
-    public static bool Active(string s) { try { if (!EventWaitHandle.TryOpenExisting(Name(s), out var ev)) return false; using (ev) return ev.WaitOne(0); } catch { return false; } }
+    public static bool Active(string s) => new InputSignal(s).Active;
     public static Process? Start(string file, params string[] args)
     {
         var info = new ProcessStartInfo(file) { UseShellExecute = true };
@@ -154,7 +154,14 @@ struct PadState
 }
 static class Native
 {
+#if SHIELD_TEST
+    // Only the private test desktop supplies simulated foreground changes.
+    public static Func<nint>? FixtureForeground;
+    [DllImport("user32", EntryPoint = "GetForegroundWindow")] static extern nint SystemForeground();
+    public static nint GetForegroundWindow() => FixtureForeground?.Invoke() ?? SystemForeground();
+#else
     [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
+#endif
     [DllImport("user32")] public static extern bool AllowSetForegroundWindow(int pid);
     [DllImport("user32")] public static extern bool IsZoomed(IntPtr w);
     [DllImport("user32")] public static extern bool SetForegroundWindow(IntPtr w);

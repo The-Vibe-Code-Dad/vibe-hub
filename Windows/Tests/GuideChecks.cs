@@ -11,6 +11,41 @@ static class GuideChecks
             Console.WriteLine("PASS " + name);
         }
         Check(GuideButtonSetting.PauseGames, "pause defaults on");
+        Check(!OverlayPriority.Enabled && ControllerNavigation.Read() == "default", "priority defaults off and keeps Windows unchanged");
+        OverlayPriority.Save(true);
+        Check(OverlayPriority.Enabled && ControllerNavigation.Read() == "default", "priority is independent of Windows navigation");
+        OverlayPriority.Save(false);
+        JsonObject Navigation(string target) => new()
+        {
+            ["key"] = target,
+            ["confirmed"] = true,
+            ["previous"] = ControllerNavigation.Read()
+        };
+        void RefuseNavigation(JsonObject request, string reason, bool foreground = true, bool busy = false)
+        {
+            try { ControllerNavigation.Command(request, foreground, busy, ControllerNavigation.Read()); throw new Exception("Unexpected navigation acceptance"); }
+            catch (IOException) { Check(true, "Refuse Windows navigation change with " + reason); }
+        }
+        RefuseNavigation(new() { ["key"] = "off", ["previous"] = "default" }, "no confirmation");
+        RefuseNavigation(new() { ["key"] = "off", ["previous"] = "default", ["confirmed"] = "true" }, "string confirmation");
+        RefuseNavigation(new() { ["key"] = "off", ["previous"] = "on", ["confirmed"] = true }, "stale state");
+        RefuseNavigation(Navigation("off /f"), "invalid target");
+        RefuseNavigation(Navigation("off"), "lost focus", false);
+        RefuseNavigation(Navigation("off"), "pending work", busy: true);
+        RefuseNavigation(Navigation("default"), "unchanged setting");
+        foreach (var target in new[] { "off", "on", "default" })
+        {
+            var request = Navigation(target);
+            var start = ControllerNavigation.Command(request, true, false, ControllerNavigation.Read());
+            const string navPath = @"HKLM\SOFTWARE\Microsoft\Input\Settings\ControllerProcessor\ControllerToVKMapping";
+            string[] args = target == "default" ? ["delete", navPath, "/v", "Enabled", "/f"] :
+             ["add", navPath, "/v", "Enabled", "/t", "REG_DWORD", "/d", target == "off" ? "0" : "1", "/f"];
+            Check(start.FileName == Path.Combine(Environment.SystemDirectory, "reg.exe") &&
+              start.UseShellExecute && start.Verb == "runas" && start.ArgumentList.SequenceEqual(args),
+              "approval is scoped to the fixed Windows navigation value for " + target);
+            ControllerNavigation.Apply(request, true, false).GetAwaiter().GetResult();
+            Check(ControllerNavigation.Read() == target && !OverlayPriority.Enabled, "isolated Windows setting reads back " + target);
+        }
         nint window = Environment.ProcessId + 200000;
         using (var marker = new EventWaitHandle(true, EventResetMode.ManualReset, Env.Name(MediaKeys.Marker(window, "Standard"))))
         using (var self = Process.GetCurrentProcess())
