@@ -215,7 +215,7 @@ Installing a clean copy of a supported emulator for the selected system. The pla
 The usual setting in Vibe Guide. The active app determines whether the controller navigates VibeHub, controls a player, moves the desktop pointer or stays with a game. A pop-up over an ordinary full-screen app can temporarily use the pointer inside its window. Move the left stick before clicking.
 
 **Overlay priority**
-An optional Windows account setting that keeps a previously focused Guide visible above desktop apps and limits Pad to mouse actions on the desktop. Windows controller navigation is a separate PC-wide setting.
+A Windows account setting enabled by default that keeps a previously focused Guide visible above desktop apps and limits Pad to mouse actions on the desktop. Windows controller navigation is a separate PC-wide setting.
 
 **Mouse control**
 A temporary choice in Vibe Guide that lets the active controller move, scroll and click in apps and pop-ups. Protected games keep their controller input.

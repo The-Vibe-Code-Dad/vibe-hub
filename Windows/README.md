@@ -40,7 +40,7 @@ The packaged [catalog](ui/emulators.json) defines folder aliases, recognized ext
 
 ## Setup and controller tips
 
-- Choose **Vibe Guide → More → Overlay priority** for mouse-only desktop controls. If moving the pointer also changes the highlighted item, review **Windows controller navigation** on the same page. That change requires administrator approval and affects all Windows users. [Setup, limits and undo](docs/overlay-priority.md)
+- Desktop controls default to mouse only. Review **Vibe Guide → More → Overlay priority** to change this. If moving the pointer also changes the highlighted item, review **Windows controller navigation** on the same page. That change requires administrator approval and affects all Windows users. [Setup, limits and undo](docs/overlay-priority.md)
 
 - In **Settings → Emulators**, choose **Review setup** to see missing choices, skip groups and confirm the total. Choose a configured system and **Manage emulator** to repair it or restore your previous selection.
 - Use **Library setup** to link the ROMs folder from an existing EmuDeck installation. Choose **Finish** to keep the link or **Cancel** to discard it.

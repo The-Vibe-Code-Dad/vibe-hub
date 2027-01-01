@@ -23,8 +23,8 @@ static class OverlayPriority
     const string FileName = "overlay-priority.json";
     public const string Changed = "OverlayPriorityChanged";
     public const string Covered = "GuideCovered";
-    public static bool Enabled => Env.Load(FileName) is JsonObject settings &&
-        settings["enabled"] is JsonValue v && v.TryGetValue<bool>(out var on) && on;
+    public static bool Enabled => Env.Load(FileName) is not JsonObject settings ||
+        settings["enabled"] is not JsonValue v || !v.TryGetValue<bool>(out var on) || on;
     public static void Save(bool enabled)
     {
         Env.Save(FileName, new { enabled });

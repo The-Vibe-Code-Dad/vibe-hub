@@ -11,7 +11,9 @@ static class GuideChecks
             Console.WriteLine("PASS " + name);
         }
         Check(GuideButtonSetting.PauseGames, "pause defaults on");
-        Check(!OverlayPriority.Enabled && ControllerNavigation.Read() == "default", "priority defaults off and keeps Windows unchanged");
+        Check(OverlayPriority.Enabled && ControllerNavigation.Read() == "default", "mouse-only desktop defaults on and keeps Windows unchanged");
+        OverlayPriority.Save(false);
+        Check(!OverlayPriority.Enabled, "explicit desktop shortcut preference survives reload");
         OverlayPriority.Save(true);
         Check(OverlayPriority.Enabled && ControllerNavigation.Read() == "default", "priority is independent of Windows navigation");
         OverlayPriority.Save(false);
