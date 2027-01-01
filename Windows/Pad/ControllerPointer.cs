@@ -2,6 +2,40 @@
 // Keep the marker in a non-activating, click-through window at that same point.
 sealed class ControllerPointer : Form
 {
+    // Start and Search can be composited above a topmost desktop window.
+    // Give Windows a real mouse motion event there, without altering its cursor scheme.
+    [StructLayout(LayoutKind.Sequential)]
+    struct MousePacket
+    {
+        public uint type;
+        public MouseInput mouse;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct MouseInput
+    {
+        public int x, y;
+        public uint data, flags, time;
+        public nuint extra;
+    }
+    [DllImport("user32.dll")] static extern uint SendInput(uint count, ref MousePacket input, int size);
+
+    internal static int Absolute(int pixel, int start, int span) =>
+        (int)((Math.Clamp((long)pixel - start, 0, span - 1) * 65536 + 32768) / span);
+
+    internal static bool MoveShell(int x, int y, nuint marker)
+    {
+        var screen = SystemInformation.VirtualScreen;
+        if (screen.Width is <= 0 or > 65536 || screen.Height is <= 0 or > 65536) return false;
+        var input = new MouseInput
+        {
+            x = Absolute(x, screen.Left, screen.Width),
+            y = Absolute(y, screen.Top, screen.Height),
+            flags = 0x8000 | 0x4000 | 1, // absolute, virtual desktop, move only
+            extra = marker
+        };
+        var packet = new MousePacket { mouse = input };
+        return SendInput(1, ref packet, Marshal.SizeOf<MousePacket>()) == 1;
+    }
     const int Radius = 23;
     static readonly Point Center = new(Radius, Radius);
     bool ring;
@@ -56,7 +90,7 @@ sealed class ControllerPointer : Form
     readonly Point spot = Cursors.Arrow.HotSpot;
     Point? last;
     long hideAt, nextLayerCheck;
-    public void Follow(bool enabled, bool media, bool dragging, bool moved = false)
+    public void Follow(bool enabled, bool media, bool dragging, bool moved = false, bool desktop = false)
     {
         if (!enabled) { Dismiss(); return; }
         long now = Environment.TickCount64;
@@ -64,7 +98,7 @@ sealed class ControllerPointer : Form
         // or CURSOR_SHOWING doesn't guarantee the user can see the system arrow.
         if (moved || dragging || ring)
         {
-            FollowStick(Cursor.Position, moved, dragging, now);
+            FollowStick(Cursor.Position, moved, dragging, now, desktop && !media);
             return;
         }
         // Preserve the original idle desktop fallback on a PC without a mouse.
@@ -84,11 +118,11 @@ sealed class ControllerPointer : Form
         if (Visible) Hide();
     }
 
-    internal void FollowStick(Point at, bool moved, bool dragging, long now)
+    internal void FollowStick(Point at, bool moved, bool dragging, long now, bool desktop = false)
     {
         // A mouse or touch changed the point without any motion from this controller.
         if (!moved && !dragging && (!ring || last != at)) { Dismiss(); return; }
-        if (moved || dragging) hideAt = now + 8000;
+        if (moved || dragging || desktop) hideAt = now + 8000;
         last = at;
         if (now >= hideAt) { if (Visible) Hide(); return; }
         PositionAt(at, true, now);
@@ -115,7 +149,7 @@ sealed class ControllerPointer : Form
         if (!Visible) { Location = origin; Show(); nextLayerCheck = 0; }
         bool moved = Location != origin;
         if (!moved && now < nextLayerCheck) return;
-        nextLayerCheck = now + 100;
+        nextLayerCheck = now + 50;
         // Combine movement and z-order in one call. A second topmost app can
         // also cover a stationary drag. Never activate or resize the marker.
         if (moved || GetWindow(Handle,3) != 0)

@@ -68,6 +68,15 @@ static class ControllerPointerTests
         arrow.FollowStick(at, true, false, 18521);
         arrow.FollowStick(next, false, false, 18522);
         Check(!arrow.Visible, "physical mouse movement dismisses the ring");
+        arrow.FollowStick(at, true, false, 19000, desktop: true);
+        arrow.FollowStick(at, false, false, 39000, desktop: true);
+        Check(arrow.Visible && arrow.Bounds.Contains(at), "desktop ring stays at the click point during a long pause");
+        arrow.FollowStick(next, false, false, 39001, desktop: true);
+        Check(!arrow.Visible, "a real mouse still dismisses a persistent desktop ring");
+        foreach (var width in new[] { 1080, 1920, 3840, 5760 })
+            Check(Enumerable.Range(0, width).All(i =>
+                (long)ControllerPointer.Absolute(i - 1920, -1920, width) * width / 65536 == i),
+                $"shell movement preserves every pixel across {width} pixels with a negative origin");
         return 0;
     }
 }

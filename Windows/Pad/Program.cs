@@ -30,7 +30,8 @@ partial class PadWindow : Shell
     bool motionRefused;
     void MoveFromStick(int x, int y)
     {
-        stickMoved = Native.SetCursorPos(x, y);
+        bool shell = current is "startmenuexperiencehost" or "searchhost" or "shellexperiencehost";
+        stickMoved = (shell && ControllerPointer.MoveShell(x, y, PadMarker)) || Native.SetCursorPos(x, y);
         motionRefused = !stickMoved;
         if (motionRefused) { popupMoved = false; Release(); }
         moveFailedUntil = stickMoved ? 0 : Environment.TickCount64 + 2000;
@@ -128,7 +129,8 @@ partial class PadWindow : Shell
             Step();
             if (!guideActive && Environment.TickCount64 >= waitGuide) routeBeforeGuide = InputRoute();
             routeReport.Publish(pad.index < 0 ? PadRoute.Disconnected : routeBeforeGuide);
-            arrow.Follow(pointerRoute && !board.Visible && lastWindow != 0, mediaScheme != null, left || right, stickMoved);
+            arrow.Follow(pointerRoute && !board.Visible && lastWindow != 0, mediaScheme != null, left || right, stickMoved,
+                         desktop: PriorityPointer || mouseControl || pointerOnly);
         }; tick.Start();
         FormClosed += (_, _) => { arrow.Dispose(); routeReport.Dispose(); };
         FormClosed += (_, _) => { powerToast?.Dispose(); powerChannel.Dispose(); };
